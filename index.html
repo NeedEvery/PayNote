@@ -2739,6 +2739,21 @@
           <button class="button button-primary" type="submit" data-admin-name-submit>Save name</button>
         </div>
       </form>
+    </div>
+    <div class="modal" data-admin-delete-modal hidden>
+      <div class="modal-backdrop" data-admin-delete-cancel></div>
+      <div class="modal-card" data-admin-delete-dialog role="dialog" aria-modal="true" aria-labelledby="admin-delete-title">
+        <div>
+          <h2 class="card-title" id="admin-delete-title">Delete user</h2>
+          <p class="card-description" data-admin-delete-description>Delete this account and its workspace data.</p>
+        </div>
+        <p class="field-hint">This action cannot be undone.</p>
+        <p class="form-error" data-admin-delete-error role="alert" hidden></p>
+        <div class="form-actions">
+          <button class="button button-secondary" type="button" data-admin-delete-cancel>Cancel</button>
+          <button class="button button-danger" type="button" data-admin-delete-confirm>Delete user</button>
+        </div>
+      </div>
     </div></div></div>
 
     <dialog

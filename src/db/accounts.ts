@@ -94,7 +94,11 @@ export function listAccounts(db: Database, options: AccountListOptions = {}): Li
   const where = ['a.profile=?']
   const bind: any[] = [profile]
   const search = normalizeSearch(options.search)
-  if (search) { const p = `%${escapeLike(search)}%`; where.push('(a.name LIKE ? ESCAPE \'\\' OR a.account_type LIKE ? ESCAPE \'\\' OR a.notes LIKE ? ESCAPE \'\\')'); bind.push(p,p,p) }
+  if (search) {
+    const p = `%${escapeLike(search)}%`
+    where.push("(a.name LIKE ? ESCAPE '\\' OR a.account_type LIKE ? ESCAPE '\\' OR a.notes LIKE ? ESCAPE '\\')")
+    bind.push(p, p, p)
+  }
   const whereSql = `WHERE ${where.join(' AND ')}`
   const total = toNumber(db.selectValue(`SELECT COUNT(*) FROM accounts a ${whereSql}`, bind))
   const rows = db.selectObjects(`${SELECT} ${whereSql} ORDER BY a.name COLLATE NOCASE ASC LIMIT ? OFFSET ?`, [...bind, limit, offset])

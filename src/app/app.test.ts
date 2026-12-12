@@ -38,7 +38,7 @@ function createFixture(): Fixture {
   const view = new FakeWindow()
   const document = new FakeDocument(view)
   const dashboard = document.add(new FakeElement({ route: '/' }, { id: 'page-dashboard' }))
-  const customers = document.add(new FakeElement({ route: '/customers' }, { id: 'page-customers' }))
+  const customers = document.add(new FakeElement({ route: '/contacts', routeAlias: '/customers' }, { id: 'page-customers' }))
   const notFound = document.add(new FakeElement({ route: '*' }, { id: 'page-not-found' }))
   const sectionTitle = document.add(new FakeElement({ sectionTitle: '' }))
   const storageStatus = document.add(new FakeElement({ storageStatus: '' }))
@@ -132,18 +132,18 @@ describe('App shell', () => {
     expect(fixture.storageBadge.textContent).toBe('Available')
   })
 
-  it('navigates to the customer module', () => {
+  it('navigates to the contacts module', () => {
     const { app: currentApp, fixture } = mountApp()
 
-    currentApp.navigate('/customers')
+    currentApp.navigate('/contacts')
 
     expect(fixture.customers.hidden).toBe(false)
     expect(fixture.dashboard.hidden).toBe(true)
-    expect(fixture.sectionTitle.textContent).toBe('Customers')
-    expect(fixture.document.title).toBe('Customers · PayNote')
+    expect(fixture.sectionTitle.textContent).toBe('Contacts')
+    expect(fixture.document.title).toBe('Contacts · PayNote')
     expect(fixture.customers.textContent).toContain('Customer records')
     expect(
-      fixture.navLinks.find((element) => element.getAttribute('href') === '#/customers')?.getAttribute('aria-current'),
+      fixture.navLinks.find((element) => element.getAttribute('href') === '#/contacts')?.getAttribute('aria-current'),
     ).toBe('page')
   })
 

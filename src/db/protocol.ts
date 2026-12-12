@@ -20,6 +20,7 @@ import type {
   Receipt,
   ReceiptInput,
   ReceiptListOptions,
+  ReceiptPaymentInput,
   ReceiptSummary,
 } from './types.ts'
 
@@ -61,6 +62,8 @@ const DB_METHODS = [
   'receipts.create',
   'receipts.update',
   'receipts.delete',
+  'receipts.addPayment',
+  'receipts.deletePayment',
   'transactions.list',
   'transactions.get',
   'transactions.create',
@@ -136,6 +139,14 @@ export interface DbMethodMap {
     result: Receipt
   }
   'receipts.delete': { params: { id: string }; result: null }
+  'receipts.addPayment': {
+    params: { id: string; input: ReceiptPaymentInput }
+    result: Receipt
+  }
+  'receipts.deletePayment': {
+    params: { id: string; paymentId: string }
+    result: Receipt
+  }
   'transactions.list': { params: any; result: ListResult<any> }
   'transactions.get': { params: { id: string }; result: any }
   'transactions.create': { params: any; result: any }

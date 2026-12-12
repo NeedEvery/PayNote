@@ -1,4 +1,5 @@
 import type { ReceiptStatus } from '../domain/receipt-status.ts'
+import type { ReceiptDirection } from '../domain/receipt-direction.ts'
 import type { ContactType } from '../domain/contacts.ts'
 import type { TransactionKind } from '../domain/transactions.ts'
 import type { LoanDirection, LoanStatus } from '../domain/loans.ts'
@@ -109,10 +110,33 @@ interface ReceiptItemInput {
   discountPaise?: number
 }
 
+export interface ReceiptPayment {
+  id: string
+  receiptId: string
+  amountPaise: number
+  paymentDate: string
+  paymentMethod: string
+  account: string
+  referenceNumber: string | null
+  notes: string | null
+  transactionId: string | null
+  createdAt: string
+}
+
+export interface ReceiptPaymentInput {
+  amountPaise: number
+  paymentDate?: string | null
+  paymentMethod?: string | null
+  account?: string | null
+  referenceNumber?: string | null
+  notes?: string | null
+}
+
 export interface ReceiptSummary {
   id: string
   receiptNumber: string
   receiptType: string
+  direction: ReceiptDirection
   customerId: string | null
   customerName: string | null
   propertyId: string | null
@@ -121,6 +145,8 @@ export interface ReceiptSummary {
   receiptDate: string
   paymentPeriod: string | null
   amountPaise: number
+  paidPaise: number
+  outstandingPaise: number
   paymentMethod: string
   status: ReceiptStatus
   referenceNumber: string | null
@@ -133,10 +159,12 @@ export interface ReceiptSummary {
 export interface Receipt extends ReceiptSummary {
   details: ReceiptDetail[]
   items: ReceiptItem[]
+  payments: ReceiptPayment[]
 }
 
 export interface ReceiptInput {
   receiptType: string
+  direction?: ReceiptDirection
   customerId?: string | null
   propertyId?: string | null
   receiptDate?: string | null
@@ -147,6 +175,7 @@ export interface ReceiptInput {
   description?: string | null
   notes?: string | null
   status?: ReceiptStatus
+  initialPayment?: ReceiptPaymentInput | null
   details?: ReceiptDetailInput[]
   items?: ReceiptItemInput[]
 }
@@ -154,6 +183,7 @@ export interface ReceiptInput {
 export interface ReceiptListOptions extends PageOptions {
   search?: string | null
   receiptType?: string | null
+  direction?: ReceiptDirection | null
   customerId?: string | null
   propertyId?: string | null
   fromDate?: string | null

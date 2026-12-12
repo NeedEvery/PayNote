@@ -110,7 +110,82 @@ export function getReportSummary(
     bind,
   )
 
+  const paymentWhere =
+    where === '' ? "WHERE r.status != 'cancelled'" : `${where} AND r.status != 'cancelled'`
+  const paymentTotals =
+    db.selectObject(
+      `SELECT
+        COALESCE(SUM(CASE WHEN r.direction = 'received' THEN rp.amount_paise ELSE 0 END), 0) AS income_paise,
+        COALESCE(SUM(CASE WHEN r.direction = 'paid' THEN rp.amount_paise ELSE 0 END), 0) AS expense_paise
+       FROM receipt_payments rp
+       JOIN receipts r ON r.id = rp.receipt_id
+       LEFT JOIN customers c ON c.id = r.customer_id AND c.profile = r.profile
+       LEFT JOIN properties p ON p.id = r.property_id AND p.profile = r.profile
+       ${paymentWhere}`,
+      bind.length > 0 ? bind : undefined,
+    ) ?? {}
+
+  const outstandingWhere =
+    where === ''
+      ? "WHERE r.status IN ('issued', 'partial')"
+      : `${where} AND r.status IN ('issued', 'partial')`
+  const outstanding =
+    db.selectObject(
+      `SELECT
+        COALESCE(SUM(CASE WHEN r.direction = 'received' AND paid.paid_paise < r.amount_paise
+          THEN r.amount_paise - paid.paid_paise ELSE 0 END), 0) AS receivable_paise,
+        COALESCE(SUM(CASE WHEN r.direction = 'paid' AND paid.paid_paise < r.amount_paise
+          THEN r.amount_paise - paid.paid_paise ELSE 0 END), 0) AS payable_paise
+       FROM receipts r
+       LEFT JOIN (
+         SELECT receipt_id, SUM(amount_paise) AS paid_paise
+         FROM receipt_payments
+         GROUP BY receipt_id
+       ) paid ON paid.receipt_id = r.id
+       LEFT JOIN customers c ON c.id = r.customer_id AND c.profile = r.profile
+       LEFT JOIN properties p ON p.id = r.property_id AND p.profile = r.profile
+       ${outstandingWhere}`,
+      bind.length > 0 ? bind : undefined,
+    ) ?? {}
+
+  summary.incomePaise = toNumber(paymentTotals.income_paise)
+  summary.expensePaise = toNumber(paymentTotals.expense_paise)
+  summary.netPaise = summary.incomePaise - summary.expensePaise
+  summary.receivablePaise = toNumber(outstanding.receivable_paise)
+  summary.payablePaise = toNumber(outstanding.payable_paise)
+  summary.byIncomeCategory = paymentGroupBy(db, 'received', paymentWhere, bind)
+  summary.byExpenseCategory = paymentGroupBy(db, 'paid', paymentWhere, bind)
+
   return summary
+}
+
+function paymentGroupBy(
+  db: Database,
+  direction: 'received' | 'paid',
+  where: string,
+  bind: SqlValue[],
+): ReportBreakdownRow[] {
+  const rows = db.selectObjects(
+    `SELECT r.receipt_type AS key,
+            COALESCE(r.receipt_type, '—') AS label,
+            COUNT(*) AS count,
+            COALESCE(SUM(rp.amount_paise), 0) AS total_paise
+     FROM receipt_payments rp
+     JOIN receipts r ON r.id = rp.receipt_id
+     LEFT JOIN customers c ON c.id = r.customer_id AND c.profile = r.profile
+     LEFT JOIN properties p ON p.id = r.property_id AND p.profile = r.profile
+     ${where} AND r.direction = ?
+     GROUP BY r.receipt_type
+     ORDER BY total_paise DESC`,
+    [...bind, direction],
+  )
+
+  return rows.map((row) => ({
+    key: rowText(row, 'key'),
+    label: rowText(row, 'label'),
+    count: rowNumber(row, 'count'),
+    totalPaise: rowNumber(row, 'total_paise'),
+  }))
 }
 
 function groupBy(

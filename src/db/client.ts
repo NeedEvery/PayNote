@@ -36,6 +36,7 @@ import type {
   Receipt,
   ReceiptInput,
   ReceiptListOptions,
+  ReceiptPaymentInput,
   ReceiptSummary,
   SettingRecord,
 } from './types.ts'
@@ -259,6 +260,14 @@ export class SqliteClient implements DataStore {
 
   async deleteReceipt(id: string): Promise<void> {
     await this.request('receipts.delete', { id })
+  }
+
+  addReceiptPayment(id: string, input: ReceiptPaymentInput): Promise<Receipt> {
+    return this.request('receipts.addPayment', { id, input })
+  }
+
+  deleteReceiptPayment(id: string, paymentId: string): Promise<Receipt> {
+    return this.request('receipts.deletePayment', { id, paymentId })
   }
 
   listTransactions(options?: any): Promise<ListResult<any>> { return this.request('transactions.list', options) }

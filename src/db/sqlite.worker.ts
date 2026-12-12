@@ -65,8 +65,10 @@ import {
   updateProperty,
 } from './properties.ts'
 import {
+  addReceiptPayment,
   createReceipt,
   deleteReceipt,
+  deleteReceiptPayment,
   getReceipt,
   listReceipts,
   updateReceipt,
@@ -118,6 +120,8 @@ const PERSISTED_METHODS = new Set<DbRequest['method']>([
   'receipts.create',
   'receipts.update',
   'receipts.delete',
+  'receipts.addPayment',
+  'receipts.deletePayment',
   'transactions.create',
   'transactions.update',
   'transactions.delete',
@@ -626,6 +630,14 @@ async function handleMutation(
     }
     case 'receipts.delete':
       return deleteReceipt(db, requireParams(request.params).id)
+    case 'receipts.addPayment': {
+      const params = requireParams(request.params)
+      return addReceiptPayment(db, params.id, params.input)
+    }
+    case 'receipts.deletePayment': {
+      const params = requireParams(request.params)
+      return deleteReceiptPayment(db, params.id, params.paymentId)
+    }
     case 'transactions.create':
       return createTransaction(db, requireObject(request.params) as any)
     case 'transactions.update': {

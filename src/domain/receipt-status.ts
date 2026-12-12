@@ -1,18 +1,26 @@
-const RECEIPT_STATUSES = ['draft', 'issued', 'paid', 'cancelled'] as const
+const RECEIPT_STATUSES = [
+  'draft',
+  'issued',
+  'partial',
+  'paid',
+  'cancelled',
+] as const
 
 export type ReceiptStatus = (typeof RECEIPT_STATUSES)[number]
 
 export const RECEIPT_STATUS_LABELS: Record<ReceiptStatus, string> = {
   draft: 'Draft',
   issued: 'Issued',
+  partial: 'Partially paid',
   paid: 'Paid',
   cancelled: 'Cancelled',
 }
 
 const TRANSITIONS: Record<ReceiptStatus, readonly ReceiptStatus[]> = {
   draft: ['issued', 'cancelled'],
-  issued: ['paid', 'cancelled'],
-  paid: ['cancelled'],
+  issued: ['partial', 'paid', 'cancelled'],
+  partial: ['issued', 'paid', 'cancelled'],
+  paid: ['partial', 'cancelled'],
   cancelled: [],
 }
 
@@ -29,7 +37,9 @@ export function normalizeReceiptStatus(value: unknown): ReceiptStatus {
   }
 
   if (!isReceiptStatus(value)) {
-    throw new Error('Receipt status must be draft, issued, paid, or cancelled.')
+    throw new Error(
+      'Receipt status must be draft, issued, partial, paid, or cancelled.',
+    )
   }
 
   return value
@@ -56,4 +66,24 @@ export function assertTransition(from: ReceiptStatus, to: ReceiptStatus): void {
 
 export function isTerminalStatus(status: ReceiptStatus): boolean {
   return status === 'cancelled'
+}
+
+export function deriveReceiptStatus(
+  storedStatus: ReceiptStatus,
+  paidPaise: number,
+  amountPaise: number,
+): ReceiptStatus {
+  if (storedStatus === 'draft' || storedStatus === 'cancelled') {
+    return storedStatus
+  }
+
+  if (paidPaise <= 0) {
+    return 'issued'
+  }
+
+  if (paidPaise >= amountPaise) {
+    return 'paid'
+  }
+
+  return 'partial'
 }

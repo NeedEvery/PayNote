@@ -21,6 +21,7 @@ import type {
   Receipt,
   ReceiptInput,
   ReceiptListOptions,
+  ReceiptPaymentInput,
   ReceiptSummary,
   SettingRecord,
 } from './types.ts'
@@ -59,6 +60,8 @@ export interface DataStore {
   createReceipt(input: ReceiptInput): Promise<Receipt>
   updateReceipt(id: string, input: ReceiptInput): Promise<Receipt>
   deleteReceipt(id: string): Promise<void>
+  addReceiptPayment(id: string, input: ReceiptPaymentInput): Promise<Receipt>
+  deleteReceiptPayment(id: string, paymentId: string): Promise<Receipt>
 
   listTransactions(options?: any): Promise<ListResult<any>>
   getTransaction(id: string): Promise<any>

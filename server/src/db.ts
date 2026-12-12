@@ -290,6 +290,64 @@ function migrate(db: DatabaseSync): void {
          WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.workspace_id=p.workspace_id AND a.profile=p.profile)`,
       ],
     },
+    {
+      version: 7,
+      name: 'receipt_direction_and_payments',
+      sql: [
+        `ALTER TABLE receipts ADD COLUMN direction TEXT NOT NULL DEFAULT 'received'`,
+        'CREATE INDEX IF NOT EXISTS idx_receipts_workspace_profile_direction ON receipts(workspace_id, profile, direction)',
+        `CREATE TABLE IF NOT EXISTS receipt_payments (
+          id TEXT PRIMARY KEY,
+          workspace_id TEXT NOT NULL DEFAULT 'default',
+          profile TEXT NOT NULL DEFAULT 'business',
+          receipt_id TEXT NOT NULL,
+          amount_paise INTEGER NOT NULL DEFAULT 0,
+          payment_date TEXT NOT NULL,
+          payment_method TEXT NOT NULL DEFAULT 'cash',
+          account TEXT NOT NULL DEFAULT 'cash',
+          reference_number TEXT,
+          notes TEXT,
+          transaction_id TEXT,
+          created_at TEXT NOT NULL,
+          deleted_at TEXT,
+          FOREIGN KEY (receipt_id) REFERENCES receipts(id) ON DELETE CASCADE
+        )`,
+        'CREATE INDEX IF NOT EXISTS idx_receipt_payments_workspace_receipt ON receipt_payments(workspace_id, profile, receipt_id)',
+        'CREATE INDEX IF NOT EXISTS idx_receipt_payments_transaction ON receipt_payments(transaction_id)',
+        `INSERT INTO receipt_payments (
+          id, workspace_id, profile, receipt_id, amount_paise, payment_date,
+          payment_method, account, reference_number, notes, transaction_id, created_at
+        )
+        SELECT
+          lower(hex(randomblob(16))),
+          r.workspace_id,
+          r.profile,
+          r.id,
+          r.amount_paise,
+          r.receipt_date,
+          r.payment_method,
+          COALESCE((
+            SELECT t.account FROM transactions t
+            WHERE t.workspace_id = r.workspace_id AND t.profile = r.profile AND t.receipt_id = r.id
+            ORDER BY t.created_at ASC LIMIT 1
+          ), 'cash'),
+          r.reference_number,
+          r.notes,
+          (
+            SELECT t.id FROM transactions t
+            WHERE t.workspace_id = r.workspace_id AND t.profile = r.profile AND t.receipt_id = r.id
+            ORDER BY t.created_at ASC LIMIT 1
+          ),
+          r.created_at
+        FROM receipts r
+        WHERE r.status != 'cancelled'
+          AND r.amount_paise > 0
+          AND r.deleted_at IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM receipt_payments rp WHERE rp.receipt_id = r.id
+          )`,
+      ],
+    },
   ]
 
   for (const migration of migrations) {
@@ -366,7 +424,7 @@ export function setAppSetting(db: DatabaseSync, key: string, value: string): voi
 
 function reassignLegacyWorkspace(db: DatabaseSync, ownerId: string): void {
   const legacy = 'default'
-  for (const table of ['customers', 'properties', 'receipts']) {
+  for (const table of ['customers', 'properties', 'receipts', 'receipt_payments']) {
     db.prepare(`UPDATE ${table} SET workspace_id = ? WHERE workspace_id = ?`).run(ownerId, legacy)
   }
   db.prepare(

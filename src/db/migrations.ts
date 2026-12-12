@@ -17,6 +17,7 @@ const REQUIRED_TABLES = [
   'receipts',
   'receipt_details',
   'receipt_items',
+  'receipt_payments',
   'receipt_sequences',
   'transactions',
   'loans',
@@ -333,6 +334,61 @@ const MIGRATIONS: readonly Migration[] = [
        SELECT lower(hex(randomblob(16))), p.profile, 'Cash', 'cash', 0, NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now')
        FROM (SELECT DISTINCT profile FROM settings) p
        WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.profile = p.profile)`,
+    ],
+  },
+  {
+    version: 7,
+    name: 'receipt_direction_and_payments',
+    statements: [
+      `ALTER TABLE receipts ADD COLUMN direction TEXT NOT NULL DEFAULT 'received'
+        CHECK (direction IN ('received', 'paid'))`,
+      'CREATE INDEX IF NOT EXISTS idx_receipts_direction ON receipts(direction)',
+      `CREATE TABLE IF NOT EXISTS receipt_payments (
+        id TEXT PRIMARY KEY,
+        profile TEXT NOT NULL DEFAULT 'business',
+        receipt_id TEXT NOT NULL,
+        amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),
+        payment_date TEXT NOT NULL,
+        payment_method TEXT NOT NULL DEFAULT 'cash',
+        account TEXT NOT NULL DEFAULT 'cash',
+        reference_number TEXT,
+        notes TEXT,
+        transaction_id TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (receipt_id) REFERENCES receipts(id) ON DELETE CASCADE
+      )`,
+      'CREATE INDEX IF NOT EXISTS idx_receipt_payments_receipt ON receipt_payments(receipt_id)',
+      'CREATE INDEX IF NOT EXISTS idx_receipt_payments_transaction ON receipt_payments(transaction_id)',
+      `INSERT INTO receipt_payments (
+        id, profile, receipt_id, amount_paise, payment_date, payment_method,
+        account, reference_number, notes, transaction_id, created_at
+      )
+      SELECT
+        lower(hex(randomblob(16))),
+        r.profile,
+        r.id,
+        r.amount_paise,
+        r.receipt_date,
+        r.payment_method,
+        COALESCE((
+          SELECT t.account FROM transactions t
+          WHERE t.profile = r.profile AND t.receipt_id = r.id
+          ORDER BY t.created_at ASC LIMIT 1
+        ), 'cash'),
+        r.reference_number,
+        r.notes,
+        (
+          SELECT t.id FROM transactions t
+          WHERE t.profile = r.profile AND t.receipt_id = r.id
+          ORDER BY t.created_at ASC LIMIT 1
+        ),
+        r.created_at
+      FROM receipts r
+      WHERE r.status != 'cancelled'
+        AND r.amount_paise > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM receipt_payments rp WHERE rp.receipt_id = r.id
+        )`,
     ],
   },
 ]

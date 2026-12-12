@@ -3,6 +3,7 @@ import type {
   Receipt,
   ReceiptInput,
   ReceiptListOptions,
+  ReceiptPaymentInput,
   ReceiptSummary,
 } from '../db/types.ts'
 import { getDatabaseClient } from './database.ts'
@@ -34,4 +35,18 @@ export function updateReceipt(
 
 export function deleteReceipt(id: string): Promise<void> {
   return getDatabaseClient().deleteReceipt(id)
+}
+
+export function addReceiptPayment(
+  id: string,
+  input: ReceiptPaymentInput,
+): Promise<Receipt> {
+  return getDatabaseClient().addReceiptPayment(id, input)
+}
+
+export function deleteReceiptPayment(
+  id: string,
+  paymentId: string,
+): Promise<Receipt> {
+  return getDatabaseClient().deleteReceiptPayment(id, paymentId)
 }

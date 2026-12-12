@@ -81,7 +81,7 @@ export class ServerStore {
   claimLegacyWorkspace(ownerId: string): void {
     if (!ownerId) return
     this.db.transaction('IMMEDIATE', () => {
-      for (const table of ['customers', 'properties', 'receipts']) {
+      for (const table of ['customers', 'properties', 'receipts', 'receipt_payments']) {
         this.db.exec(
           `UPDATE ${table} SET workspace_id=? WHERE workspace_id=?`,
           [ownerId, LEGACY_WORKSPACE],

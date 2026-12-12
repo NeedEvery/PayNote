@@ -6,13 +6,17 @@ import {
   formatReceiptNumber,
 } from '../domain/receipt-number.ts'
 import {
+  normalizeReceiptDirection,
+  type ReceiptDirection,
+} from '../domain/receipt-direction.ts'
+import {
   assertTransition,
+  deriveReceiptStatus,
   type ReceiptStatus,
 } from '../domain/receipt-status.ts'
 
 import { writeAuditLog } from './audit.ts'
 import { getDatabaseProfile } from './context.ts'
-import { syncReceiptIncomeTransaction } from './transactions.ts'
 import { DbNotFoundError, DbValidationError } from './errors.ts'
 import {
   rowNullableText,
@@ -27,6 +31,8 @@ import type {
   ReceiptInput,
   ReceiptItem,
   ReceiptListOptions,
+  ReceiptPayment,
+  ReceiptPaymentInput,
   ReceiptSummary,
 } from './types.ts'
 import {
@@ -48,9 +54,15 @@ import {
   requireText,
 } from './validation.ts'
 
+const RECEIPT_PAID_PAISE = `COALESCE((
+  SELECT SUM(rp.amount_paise) FROM receipt_payments rp
+  WHERE rp.receipt_id = r.id
+), 0)`
+
 const RECEIPT_COLUMNS = `r.id,
   r.receipt_number,
   r.receipt_type,
+  r.direction,
   r.customer_id,
   c.full_name AS customer_name,
   r.property_id,
@@ -59,6 +71,8 @@ const RECEIPT_COLUMNS = `r.id,
   r.receipt_date,
   r.payment_period,
   r.amount_paise,
+  ${RECEIPT_PAID_PAISE} AS paid_paise,
+  (r.amount_paise - ${RECEIPT_PAID_PAISE}) AS outstanding_paise,
   r.payment_method,
   r.status,
   r.reference_number,
@@ -71,6 +85,17 @@ const RECEIPT_FROM = `FROM receipts r
   LEFT JOIN customers c ON c.id = r.customer_id AND c.profile = r.profile
   LEFT JOIN properties p ON p.id = r.property_id AND p.profile = r.profile`
 
+const PAYMENT_COLUMNS = `id,
+  receipt_id,
+  amount_paise,
+  payment_date,
+  payment_method,
+  account,
+  reference_number,
+  notes,
+  transaction_id,
+  created_at`
+
 export function listReceipts(
   db: Database,
   options: ReceiptListOptions = {},
@@ -78,7 +103,10 @@ export function listReceipts(
   const { limit, offset } = normalizePage(options)
   const search = normalizeSearch(options.search)
   const receiptType = optionalText(options.receiptType, 'Receipt type', 80)
-  const customerId = optionalId(options.customerId, 'Customer ID')
+  const direction = options.direction
+    ? normalizeReceiptDirection(options.direction)
+    : null
+  const customerId = optionalId(options.customerId, 'Contact ID')
   const propertyId = optionalId(options.propertyId, 'Property ID')
   const fromDate = optionalDate(options.fromDate, 'From date')
   const toDate = optionalDate(options.toDate, 'To date')
@@ -110,6 +138,11 @@ export function listReceipts(
   if (receiptType) {
     conditions.push('r.receipt_type = ?')
     bind.push(receiptType)
+  }
+
+  if (direction) {
+    conditions.push('r.direction = ?')
+    bind.push(direction)
   }
 
   if (customerId) {
@@ -196,11 +229,13 @@ export function getReceipt(db: Database, id: string): Receipt {
      ORDER BY sort_order ASC, id ASC`,
     [receiptId],
   )
+  const payments = selectPayments(db, receiptId)
 
   return {
     ...mapReceiptSummary(row),
     details: details.map(mapReceiptDetail),
     items: items.map(mapReceiptItem),
+    payments: payments.map(mapReceiptPayment),
   }
 }
 
@@ -208,7 +243,7 @@ export function createReceipt(db: Database, input: ReceiptInput): Receipt {
   const receipt = normalizeReceipt(input)
 
   return db.transaction('IMMEDIATE', () => {
-    assertReference(db, 'customers', receipt.customerId, 'Customer')
+    assertReference(db, 'customers', receipt.customerId, 'Contact')
     assertReference(db, 'properties', receipt.propertyId, 'Property')
 
     const id = newId()
@@ -221,6 +256,7 @@ export function createReceipt(db: Database, input: ReceiptInput): Receipt {
         profile,
         receipt_number,
         receipt_type,
+        direction,
         customer_id,
         property_id,
         receipt_date,
@@ -233,12 +269,13 @@ export function createReceipt(db: Database, input: ReceiptInput): Receipt {
         notes,
         created_at,
         updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       bind: [
         id,
         getDatabaseProfile(),
         receiptNumber,
         receipt.receiptType,
+        receipt.direction,
         receipt.customerId,
         receipt.propertyId,
         receipt.receiptDate,
@@ -256,14 +293,20 @@ export function createReceipt(db: Database, input: ReceiptInput): Receipt {
 
     insertDetails(db, id, receipt.details)
     insertItems(db, id, receipt.items)
+
+    const initialPayment = resolveInitialPayment(receipt)
+    if (initialPayment) {
+      insertPayment(db, receiptTarget(db, id), initialPayment)
+    }
+
+    applyReceiptStatus(db, id, receipt.status)
     writeAuditLog(db, 'create', 'receipt', id, {
       receiptNumber,
       amountPaise: receipt.amountPaise,
+      direction: receipt.direction,
     })
 
-    const saved = getReceipt(db, id)
-    syncReceiptIncomeTransaction(db, saved as any)
-    return saved
+    return getReceipt(db, id)
   })
 }
 
@@ -280,12 +323,19 @@ export function updateReceipt(
 
     assertTransition(existing.status, receipt.status)
 
-    assertReference(db, 'customers', receipt.customerId, 'Customer')
+    if (receipt.amountPaise < existing.paidPaise) {
+      throw new DbValidationError(
+        'Amount cannot be less than the amount already paid on this receipt.',
+      )
+    }
+
+    assertReference(db, 'customers', receipt.customerId, 'Contact')
     assertReference(db, 'properties', receipt.propertyId, 'Property')
 
     db.exec({
       sql: `UPDATE receipts
         SET receipt_type = ?,
+            direction = ?,
             customer_id = ?,
             property_id = ?,
             receipt_date = ?,
@@ -300,6 +350,7 @@ export function updateReceipt(
         WHERE id = ? AND profile = ?`,
       bind: [
         receipt.receiptType,
+        receipt.direction,
         receipt.customerId,
         receipt.propertyId,
         receipt.receiptDate,
@@ -326,15 +377,17 @@ export function updateReceipt(
     })
     insertDetails(db, receiptId, receipt.details)
     insertItems(db, receiptId, receipt.items)
+
+    applyReceiptStatus(db, receiptId, receipt.status)
+    syncPaymentTransactions(db, receiptId)
     writeAuditLog(db, 'update', 'receipt', receiptId, {
       receiptNumber: existing.receiptNumber,
       amountPaise: receipt.amountPaise,
       status: receipt.status,
+      direction: receipt.direction,
     })
 
-    const saved = getReceipt(db, receiptId)
-    syncReceiptIncomeTransaction(db, saved as any)
-    return saved
+    return getReceipt(db, receiptId)
   })
 }
 
@@ -344,6 +397,22 @@ export function deleteReceipt(db: Database, id: string): void {
   db.transaction('IMMEDIATE', () => {
     const receipt = getReceipt(db, receiptId)
 
+    db.exec({
+      sql: 'DELETE FROM transactions WHERE receipt_id = ? AND profile = ?',
+      bind: [receiptId, getDatabaseProfile()],
+    })
+    db.exec({
+      sql: 'DELETE FROM receipt_payments WHERE receipt_id = ? AND profile = ?',
+      bind: [receiptId, getDatabaseProfile()],
+    })
+    db.exec({
+      sql: 'DELETE FROM receipt_details WHERE receipt_id = ?',
+      bind: [receiptId],
+    })
+    db.exec({
+      sql: 'DELETE FROM receipt_items WHERE receipt_id = ?',
+      bind: [receiptId],
+    })
     db.exec({
       sql: 'DELETE FROM receipts WHERE id = ? AND profile = ?',
       bind: [receiptId, getDatabaseProfile()],
@@ -355,11 +424,92 @@ export function deleteReceipt(db: Database, id: string): void {
   })
 }
 
-function normalizeReceipt(
-  input: ReceiptInput,
-  currentStatus?: ReceiptStatus,
-): {
+export function addReceiptPayment(
+  db: Database,
+  id: string,
+  input: ReceiptPaymentInput,
+): Receipt {
+  const receiptId = requireId(id, 'Receipt ID')
+
+  return db.transaction('IMMEDIATE', () => {
+    const receipt = getReceipt(db, receiptId)
+
+    if (receipt.status === 'cancelled') {
+      throw new DbValidationError('Cancelled receipts cannot receive payments.')
+    }
+
+    if (receipt.status === 'draft') {
+      throw new DbValidationError('Issue the receipt before recording a payment.')
+    }
+
+    if (receipt.outstandingPaise <= 0) {
+      throw new DbValidationError('This receipt is already fully paid.')
+    }
+
+    const payment = normalizePaymentInput(input, receipt)
+    if (payment.amountPaise > receipt.outstandingPaise) {
+      throw new DbValidationError(
+        'Payment cannot be more than the outstanding amount.',
+      )
+    }
+
+    insertPayment(db, receipt, payment)
+    applyReceiptStatus(db, receiptId, receipt.status)
+    writeAuditLog(db, 'payment', 'receipt', receiptId, {
+      receiptNumber: receipt.receiptNumber,
+      amountPaise: payment.amountPaise,
+      direction: receipt.direction,
+    })
+
+    return getReceipt(db, receiptId)
+  })
+}
+
+export function deleteReceiptPayment(
+  db: Database,
+  id: string,
+  paymentId: string,
+): Receipt {
+  const receiptId = requireId(id, 'Receipt ID')
+  const recordId = requireId(paymentId, 'Payment ID')
+
+  return db.transaction('IMMEDIATE', () => {
+    const receipt = getReceipt(db, receiptId)
+    const payment = db.selectObject(
+      `SELECT ${PAYMENT_COLUMNS} FROM receipt_payments
+       WHERE id = ? AND receipt_id = ? AND profile = ?`,
+      [recordId, receiptId, getDatabaseProfile()],
+    )
+
+    if (!payment) {
+      throw new DbNotFoundError('Receipt payment not found.')
+    }
+
+    const transactionId = rowNullableText(payment, 'transaction_id')
+    if (transactionId) {
+      db.exec({
+        sql: 'DELETE FROM transactions WHERE id = ? AND profile = ?',
+        bind: [transactionId, getDatabaseProfile()],
+      })
+    }
+
+    db.exec({
+      sql: 'DELETE FROM receipt_payments WHERE id = ? AND receipt_id = ? AND profile = ?',
+      bind: [recordId, receiptId, getDatabaseProfile()],
+    })
+    applyReceiptStatus(db, receiptId, receipt.status)
+    writeAuditLog(db, 'payment-delete', 'receipt', receiptId, {
+      receiptNumber: receipt.receiptNumber,
+      paymentId: recordId,
+    })
+
+    return getReceipt(db, receiptId)
+  })
+}
+
+interface NormalizedReceipt {
   receiptType: string
+  direction: ReceiptDirection
   customerId: string | null
   propertyId: string | null
   receiptDate: string
@@ -370,9 +520,24 @@ function normalizeReceipt(
   description: string | null
   notes: string | null
   status: ReceiptStatus
+  initialPayment: ReceiptPaymentInput | null | undefined
   details: ReceiptDetail[]
   items: ReceiptItem[]
-} {
+}
+
+interface NormalizedPayment {
+  amountPaise: number
+  paymentDate: string
+  paymentMethod: string
+  account: string
+  referenceNumber: string | null
+  notes: string | null
+}
+
+function normalizeReceipt(
+  input: ReceiptInput,
+  currentStatus?: ReceiptStatus,
+): NormalizedReceipt {
   const items = normalizeItems(input.items)
   const amountPaise =
     items.length > 0
@@ -385,7 +550,8 @@ function normalizeReceipt(
 
   return {
     receiptType: requireText(input.receiptType, 'Receipt type', 80),
-    customerId: optionalId(input.customerId, 'Customer ID'),
+    direction: normalizeReceiptDirection(input.direction),
+    customerId: optionalId(input.customerId, 'Contact ID'),
     propertyId: optionalId(input.propertyId, 'Property ID'),
     receiptDate: requireDate(input.receiptDate, 'Receipt date'),
     paymentPeriod: optionalText(input.paymentPeriod, 'Payment period', 100),
@@ -395,9 +561,310 @@ function normalizeReceipt(
     description: optionalText(input.description, 'Description', 2000),
     notes: optionalText(input.notes, 'Notes', 2000),
     status,
+    initialPayment: normalizeInitialPayment(input.initialPayment),
     details: normalizeDetails(input.details),
     items,
   }
+}
+
+function normalizeInitialPayment(
+  value: ReceiptPaymentInput | null | undefined,
+): ReceiptPaymentInput | null | undefined {
+  if (value === undefined || value === null) {
+    return value
+  }
+
+  return {
+    amountPaise: requireNonNegativeInteger(value.amountPaise, 'Payment amount'),
+    paymentDate: optionalDate(value.paymentDate, 'Payment date'),
+    paymentMethod: optionalText(value.paymentMethod, 'Payment method', 80),
+    account: optionalText(value.account, 'Account', 40),
+    referenceNumber: optionalText(value.referenceNumber, 'Reference number', 100),
+    notes: optionalText(value.notes, 'Payment notes', 2000),
+  }
+}
+
+function resolveInitialPayment(
+  receipt: NormalizedReceipt,
+): NormalizedPayment | null {
+  if (receipt.status === 'cancelled' || receipt.amountPaise <= 0) {
+    return null
+  }
+
+  const initial =
+    receipt.initialPayment === undefined
+      ? { amountPaise: receipt.amountPaise }
+      : receipt.initialPayment
+
+  if (!initial) {
+    return null
+  }
+
+  const amountPaise = initial.amountPaise
+
+  if (amountPaise <= 0) {
+    return null
+  }
+
+  if (amountPaise > receipt.amountPaise) {
+    throw new DbValidationError(
+      'Payment cannot be more than the receipt amount.',
+    )
+  }
+
+  return {
+    amountPaise,
+    paymentDate: initial.paymentDate ?? receipt.receiptDate,
+    paymentMethod: initial.paymentMethod ?? receipt.paymentMethod,
+    account: normalizeAccount(initial.account),
+    referenceNumber: initial.referenceNumber ?? receipt.referenceNumber,
+    notes: initial.notes ?? null,
+  }
+}
+
+function normalizePaymentInput(
+  input: ReceiptPaymentInput,
+  receipt: Receipt,
+): NormalizedPayment {
+  const amountPaise = requireNonNegativeInteger(
+    input.amountPaise,
+    'Payment amount',
+  )
+
+  if (amountPaise <= 0) {
+    throw new DbValidationError('Payment amount must be greater than zero.')
+  }
+
+  return {
+    amountPaise,
+    paymentDate: requireDate(input.paymentDate ?? receipt.receiptDate, 'Payment date'),
+    paymentMethod:
+      optionalText(input.paymentMethod, 'Payment method', 80) ??
+      receipt.paymentMethod,
+    account: normalizeAccount(input.account),
+    referenceNumber: optionalText(input.referenceNumber, 'Reference number', 100),
+    notes: optionalText(input.notes, 'Payment notes', 2000),
+  }
+}
+
+function normalizeAccount(value: unknown): string {
+  return optionalText(value, 'Account', 40) ?? 'cash'
+}
+
+function receiptTarget(
+  db: Database,
+  id: string,
+): Pick<
+  Receipt,
+  | 'id'
+  | 'direction'
+  | 'receiptType'
+  | 'customerId'
+  | 'propertyId'
+  | 'description'
+  | 'notes'
+> {
+  const receipt = getReceipt(db, id)
+  return {
+    id: receipt.id,
+    direction: receipt.direction,
+    receiptType: receipt.receiptType,
+    customerId: receipt.customerId,
+    propertyId: receipt.propertyId,
+    description: receipt.description,
+    notes: receipt.notes,
+  }
+}
+
+function insertPayment(
+  db: Database,
+  receipt: Pick<
+    Receipt,
+    | 'id'
+    | 'direction'
+    | 'receiptType'
+    | 'customerId'
+    | 'propertyId'
+    | 'description'
+    | 'notes'
+  >,
+  payment: NormalizedPayment,
+): string {
+  const id = newId()
+  const now = nowIso()
+  const transactionId = newId()
+  const kind = receipt.direction === 'paid' ? 'expense' : 'income'
+
+  db.exec({
+    sql: `INSERT INTO transactions (
+      id, profile, kind, category, account, counterparty_account,
+      amount_paise, transaction_date, payment_method, contact_id,
+      property_id, receipt_id, loan_id, description, notes, status,
+      created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    bind: [
+      transactionId,
+      getDatabaseProfile(),
+      kind,
+      receipt.receiptType,
+      payment.account,
+      null,
+      payment.amountPaise,
+      payment.paymentDate,
+      payment.paymentMethod,
+      receipt.customerId,
+      receipt.propertyId,
+      receipt.id,
+      null,
+      receipt.description,
+      payment.notes ?? receipt.notes,
+      'active',
+      now,
+      now,
+    ],
+  })
+
+  db.exec({
+    sql: `INSERT INTO receipt_payments (
+      id, profile, receipt_id, amount_paise, payment_date, payment_method,
+      account, reference_number, notes, transaction_id, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    bind: [
+      id,
+      getDatabaseProfile(),
+      receipt.id,
+      payment.amountPaise,
+      payment.paymentDate,
+      payment.paymentMethod,
+      payment.account,
+      payment.referenceNumber,
+      payment.notes,
+      transactionId,
+      now,
+    ],
+  })
+
+  return id
+}
+
+function syncPaymentTransactions(db: Database, receiptId: string): void {
+  const receipt = getReceipt(db, receiptId)
+  const status = receipt.status === 'cancelled' ? 'void' : 'active'
+  const kind = receipt.direction === 'paid' ? 'expense' : 'income'
+  const now = nowIso()
+
+  for (const payment of receipt.payments) {
+    if (payment.transactionId) {
+      db.exec({
+        sql: `UPDATE transactions
+          SET kind = ?, category = ?, account = ?, amount_paise = ?,
+              transaction_date = ?, payment_method = ?, contact_id = ?,
+              property_id = ?, description = ?, notes = ?, status = ?,
+              updated_at = ?
+          WHERE id = ? AND profile = ?`,
+        bind: [
+          kind,
+          receipt.receiptType,
+          payment.account,
+          payment.amountPaise,
+          payment.paymentDate,
+          payment.paymentMethod,
+          receipt.customerId,
+          receipt.propertyId,
+          receipt.description,
+          payment.notes ?? receipt.notes,
+          status,
+          now,
+          payment.transactionId,
+          getDatabaseProfile(),
+        ],
+      })
+      continue
+    }
+
+    const transactionId = newId()
+    db.exec({
+      sql: `INSERT INTO transactions (
+        id, profile, kind, category, account, counterparty_account,
+        amount_paise, transaction_date, payment_method, contact_id,
+        property_id, receipt_id, loan_id, description, notes, status,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      bind: [
+        transactionId,
+        getDatabaseProfile(),
+        kind,
+        receipt.receiptType,
+        payment.account,
+        null,
+        payment.amountPaise,
+        payment.paymentDate,
+        payment.paymentMethod,
+        receipt.customerId,
+        receipt.propertyId,
+        receipt.id,
+        null,
+        receipt.description,
+        payment.notes ?? receipt.notes,
+        status,
+        now,
+        now,
+      ],
+    })
+    db.exec({
+      sql: 'UPDATE receipt_payments SET transaction_id = ? WHERE id = ? AND profile = ?',
+      bind: [transactionId, payment.id, getDatabaseProfile()],
+    })
+  }
+}
+
+function applyReceiptStatus(
+  db: Database,
+  receiptId: string,
+  storedStatus: ReceiptStatus,
+): ReceiptStatus {
+  const row = db.selectObject(
+    `SELECT r.status,
+            r.amount_paise,
+            ${RECEIPT_PAID_PAISE} AS paid_paise
+     FROM receipts r
+     WHERE r.id = ? AND r.profile = ?`,
+    [receiptId, getDatabaseProfile()],
+  )
+
+  if (!row) {
+    throw new DbNotFoundError('Receipt not found.')
+  }
+
+  const baseStatus =
+    storedStatus === 'cancelled' || storedStatus === 'draft'
+      ? storedStatus
+      : normalizeStatus(rowNullableText(row, 'status') ?? storedStatus)
+  const derived = deriveReceiptStatus(
+    baseStatus,
+    rowNumber(row, 'paid_paise'),
+    rowNumber(row, 'amount_paise'),
+  )
+
+  db.exec({
+    sql: 'UPDATE receipts SET status = ?, updated_at = ? WHERE id = ? AND profile = ?',
+    bind: [derived, nowIso(), receiptId, getDatabaseProfile()],
+  })
+
+  return derived
+}
+
+function selectPayments(
+  db: Database,
+  receiptId: string,
+): Record<string, SqlValue>[] {
+  return db.selectObjects(
+    `SELECT ${PAYMENT_COLUMNS}
+     FROM receipt_payments
+     WHERE receipt_id = ? AND profile = ?
+     ORDER BY payment_date ASC, created_at ASC`,
+    [receiptId, getDatabaseProfile()],
+  )
 }
 
 function nextReceiptNumber(db: Database, receiptDate: string, now: string): string {
@@ -515,6 +982,7 @@ function mapReceiptSummary(row: Record<string, SqlValue>): ReceiptSummary {
     id: rowText(row, 'id'),
     receiptNumber: rowText(row, 'receipt_number'),
     receiptType: rowText(row, 'receipt_type'),
+    direction: normalizeReceiptDirection(rowNullableText(row, 'direction')),
     customerId: rowNullableText(row, 'customer_id'),
     customerName: rowNullableText(row, 'customer_name'),
     propertyId: rowNullableText(row, 'property_id'),
@@ -523,6 +991,8 @@ function mapReceiptSummary(row: Record<string, SqlValue>): ReceiptSummary {
     receiptDate: rowText(row, 'receipt_date'),
     paymentPeriod: rowNullableText(row, 'payment_period'),
     amountPaise: rowNumber(row, 'amount_paise'),
+    paidPaise: rowNumber(row, 'paid_paise'),
+    outstandingPaise: Math.max(0, rowNumber(row, 'outstanding_paise')),
     paymentMethod: rowText(row, 'payment_method'),
     status: normalizeStatus(rowNullableText(row, 'status') ?? 'issued'),
     referenceNumber: rowNullableText(row, 'reference_number'),
@@ -547,5 +1017,20 @@ function mapReceiptItem(row: Record<string, SqlValue>): ReceiptItem {
     ratePaise: rowNumber(row, 'rate_paise'),
     discountPaise: rowNumber(row, 'discount_paise'),
     lineTotalPaise: rowNumber(row, 'line_total_paise'),
+  }
+}
+
+function mapReceiptPayment(row: Record<string, SqlValue>): ReceiptPayment {
+  return {
+    id: rowText(row, 'id'),
+    receiptId: rowText(row, 'receipt_id'),
+    amountPaise: rowNumber(row, 'amount_paise'),
+    paymentDate: rowText(row, 'payment_date'),
+    paymentMethod: rowText(row, 'payment_method'),
+    account: rowText(row, 'account') || 'cash',
+    referenceNumber: rowNullableText(row, 'reference_number'),
+    notes: rowNullableText(row, 'notes'),
+    transactionId: rowNullableText(row, 'transaction_id'),
+    createdAt: rowText(row, 'created_at'),
   }
 }

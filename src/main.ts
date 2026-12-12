@@ -6,7 +6,7 @@ import { createDashboard } from './app/dashboard.ts'
 import { createPropertyPage } from './app/property-page.ts'
 import { createReceiptPage } from './app/receipt-page.ts'
 import { createReports } from './app/reports.ts'
-import { createTransactionsPage, createLoansPage } from './app/finance-page.ts'
+import { createTransactionsPage, createLoansPage, createAccountsPage } from './app/finance-page.ts'
 import { applyTheme, createSettingsPage, readTheme } from './app/settings.ts'
 import { installGlobalErrorHandling } from './app/error-handling.ts'
 import { applyModeCopy } from './app/mode-copy.ts'
@@ -492,6 +492,7 @@ function bootstrapWorkspace() {
   createSettingsPage(document)
   createTransactionsPage(document, 'income')
   createTransactionsPage(document, 'expense')
+  createAccountsPage(document)
   createLoansPage(document)
 }
 

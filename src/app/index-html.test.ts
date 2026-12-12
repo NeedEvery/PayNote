@@ -198,6 +198,21 @@ describe('index.html shell', () => {
     }
   })
 
+  it('declares the dashboard financial overview controls', () => {
+    for (const marker of [
+      'data-dashboard-income',
+      'data-dashboard-expense',
+      'data-dashboard-net',
+      'data-dashboard-receivable',
+      'data-dashboard-payable',
+      'Financial overview',
+      'Receipt activity',
+      '<th scope="col">Direction</th>',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+  })
+
   it('tags mode-dependent copy so wording can follow the runtime mode', () => {
     for (const key of [
       'sidebar-note',

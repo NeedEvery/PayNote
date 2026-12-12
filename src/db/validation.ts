@@ -1,3 +1,4 @@
+import { isContactType, type ContactType } from '../domain/contacts.ts'
 import { computeLineItem } from '../domain/money.ts'
 import {
   normalizeReceiptStatus,
@@ -89,6 +90,24 @@ export function requireNonNegativeInteger(value: unknown, field: string): number
   }
 
   return value
+}
+
+export function requireContactType(value: unknown): ContactType {
+  if (!isContactType(value)) {
+    throw new DbValidationError(
+      'Contact type must be customer, supplier, employee, or other.',
+    )
+  }
+
+  return value
+}
+
+export function optionalContactType(value: unknown): ContactType | null {
+  if (value === undefined || value === null || value === '') {
+    return null
+  }
+
+  return requireContactType(value)
 }
 
 export function requirePropertyType(value: unknown): PropertyType {

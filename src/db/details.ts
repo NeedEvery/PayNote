@@ -15,13 +15,40 @@ const RECENT_RECEIPT_LIMIT = 5
 
 export function getCustomerDetail(db: Database, id: string): CustomerDetail {
   const customer = getCustomer(db, id)
+  const profile = getDatabaseProfile()
   const summary =
     db.selectObject(
       `SELECT COUNT(*) AS receipt_count,
               COALESCE(SUM(amount_paise), 0) AS total_paise
        FROM receipts
        WHERE customer_id = ? AND profile = ?`,
-      [customer.id, getDatabaseProfile()],
+      [customer.id, profile],
+    ) ?? {}
+  const payments =
+    db.selectObject(
+      `SELECT
+        COALESCE(SUM(CASE WHEN r.direction = 'received' THEN rp.amount_paise ELSE 0 END), 0) AS received_paise,
+        COALESCE(SUM(CASE WHEN r.direction = 'paid' THEN rp.amount_paise ELSE 0 END), 0) AS paid_paise
+       FROM receipt_payments rp
+       JOIN receipts r ON r.id = rp.receipt_id AND r.profile = rp.profile
+       WHERE r.customer_id = ? AND r.profile = ? AND r.status != 'cancelled'`,
+      [customer.id, profile],
+    ) ?? {}
+  const outstanding =
+    db.selectObject(
+      `SELECT
+        COALESCE(SUM(CASE WHEN r.direction = 'received' AND paid.paid_paise < r.amount_paise
+          THEN r.amount_paise - paid.paid_paise ELSE 0 END), 0) AS receivable_paise,
+        COALESCE(SUM(CASE WHEN r.direction = 'paid' AND paid.paid_paise < r.amount_paise
+          THEN r.amount_paise - paid.paid_paise ELSE 0 END), 0) AS payable_paise
+       FROM receipts r
+       LEFT JOIN (
+         SELECT receipt_id, profile, SUM(amount_paise) AS paid_paise
+         FROM receipt_payments
+         GROUP BY receipt_id, profile
+       ) paid ON paid.receipt_id = r.id AND paid.profile = r.profile
+       WHERE r.customer_id = ? AND r.profile = ? AND r.status IN ('issued', 'partial')`,
+      [customer.id, profile],
     ) ?? {}
   const recent = listReceipts(db, {
     customerId: customer.id,
@@ -33,6 +60,10 @@ export function getCustomerDetail(db: Database, id: string): CustomerDetail {
     customer,
     receiptCount: rowNumber(summary, 'receipt_count'),
     totalPaise: rowNumber(summary, 'total_paise'),
+    receivedPaise: rowNumber(payments, 'received_paise'),
+    paidPaise: rowNumber(payments, 'paid_paise'),
+    receivablePaise: rowNumber(outstanding, 'receivable_paise'),
+    payablePaise: rowNumber(outstanding, 'payable_paise'),
     recentReceipts: recent.items,
   }
 }

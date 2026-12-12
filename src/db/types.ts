@@ -197,6 +197,10 @@ export interface CustomerDetail {
   customer: Customer
   receiptCount: number
   totalPaise: number
+  receivedPaise: number
+  paidPaise: number
+  receivablePaise: number
+  payablePaise: number
   recentReceipts: ReceiptSummary[]
 }
 

@@ -317,6 +317,7 @@ function insertCustomer(
 ): void {
   const conflict = mode === 'merge'
     ? `ON CONFLICT(id) DO UPDATE SET
+        contact_type = excluded.contact_type,
         full_name = excluded.full_name,
         phone = excluded.phone,
         email = excluded.email,
@@ -328,12 +329,13 @@ function insertCustomer(
 
   db.exec(
     `INSERT INTO customers (
-      id, profile, full_name, phone, email, address, notes, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ${conflict}`,
+      id, profile, contact_type, full_name, phone, email, address, notes, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ${conflict}`,
     {
       bind: [
         customer.id,
         profile,
+        customer.contactType ?? 'customer',
         customer.fullName,
         customer.phone ?? '',
         customer.email ?? null,

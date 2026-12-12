@@ -1,5 +1,6 @@
 import type { Database, SqlValue } from '@sqlite.org/sqlite-wasm'
 
+import { isContactType, type ContactType } from '../domain/contacts.ts'
 import { writeAuditLog } from './audit.ts'
 import { getDatabaseProfile } from './context.ts'
 import {
@@ -22,6 +23,7 @@ import {
   normalizeSearch,
   normalizeSortDirection,
   nowIso,
+  optionalContactType,
   optionalText,
   requireId,
   requireText,
@@ -46,7 +48,7 @@ export function listCustomers(
   const sortColumn = CUSTOMER_SORT_COLUMNS[sortBy]
   const conditions: string[] = ['profile = ?']
   const bind: SqlValue[] = [getDatabaseProfile()]
-  const contactType = (options as any).contactType as string | undefined
+  const contactType = optionalContactType(options.contactType)
 
   if (contactType) {
     conditions.push('contact_type = ?')
@@ -133,7 +135,7 @@ export function createCustomer(db: Database, input: CustomerInput): Customer {
 
     const id = newId()
     const now = nowIso()
-    const contactType = (input as any).contactType || 'customer'
+    const contactType = customer.contactType ?? 'customer'
 
     db.exec({
       sql: `INSERT INTO customers (
@@ -179,7 +181,7 @@ export function updateCustomer(
   const customer = normalizeCustomer(input)
 
   return db.transaction('IMMEDIATE', () => {
-    getCustomer(db, customerId)
+    const existing = getCustomer(db, customerId)
 
     if (isCustomerNameTaken(db, customer.fullName, customerId)) {
       throw new DbConflictError(
@@ -187,7 +189,7 @@ export function updateCustomer(
       )
     }
 
-    const contactType = (input as any).contactType || (getCustomer(db, customerId) as any).contactType || 'customer'
+    const contactType = customer.contactType ?? existing.contactType
     db.exec({
       sql: `UPDATE customers
         SET full_name = ?,
@@ -259,6 +261,7 @@ function normalizeCustomerSortField(value: unknown): CustomerSortField {
 }
 
 function normalizeCustomer(input: CustomerInput): {
+  contactType: ContactType | null
   fullName: string
   phone: string
   email: string | null
@@ -266,6 +269,7 @@ function normalizeCustomer(input: CustomerInput): {
   notes: string | null
 } {
   return {
+    contactType: optionalContactType(input.contactType),
     fullName: requireText(input.fullName, 'Customer name'),
     phone: optionalText(input.phone, 'Phone', 40) ?? '',
     email: optionalText(input.email, 'Email', 200),
@@ -275,9 +279,11 @@ function normalizeCustomer(input: CustomerInput): {
 }
 
 function mapCustomer(row: Record<string, SqlValue>): Customer {
+  const contactType = rowText(row, 'contact_type')
+
   return {
     id: rowText(row, 'id'),
-    contactType: (rowText(row, 'contact_type') as any) || 'customer',
+    contactType: isContactType(contactType) ? contactType : 'customer',
     fullName: rowText(row, 'full_name'),
     phone: rowText(row, 'phone'),
     email: rowNullableText(row, 'email'),

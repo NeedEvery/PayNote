@@ -260,7 +260,7 @@
             <div class="page-header">
               <div>
                 <h1 class="page-title" id="dashboard-title">Dashboard</h1>
-                <p class="page-description">A browser-based overview of your PayNote workspace.</p>
+                <p class="page-description">Track income, expenses, outstanding balances, and recent receipt activity.</p>
               </div>
             </div>
 
@@ -291,36 +291,76 @@
                 <a class="button button-secondary" href="#/reports">Open reports</a>
               </div>
 
-              <div class="stat-grid stat-grid-wide">
-                <div class="stat">
-                  <span class="stat-value" data-dashboard-today-total>₹0.00</span>
-                  <span class="stat-label">Today</span>
-                  <span class="stat-detail" data-dashboard-today-count>0 receipts</span>
+              <section class="dashboard-section" aria-labelledby="dashboard-financial-title">
+                <h2 class="section-heading" id="dashboard-financial-title">Financial overview</h2>
+                <p class="field-hint dashboard-section-hint">
+                  All-time payments received and made, plus open balances.
+                </p>
+                <div class="stat-grid">
+                  <div class="stat">
+                    <span class="stat-value stat-value-income" data-dashboard-income>₹0.00</span>
+                    <span class="stat-label">Income received</span>
+                    <span class="stat-detail">All-time payments</span>
+                  </div>
+                  <div class="stat">
+                    <span class="stat-value stat-value-expense" data-dashboard-expense>₹0.00</span>
+                    <span class="stat-label">Expenses paid</span>
+                    <span class="stat-detail">All-time payments</span>
+                  </div>
+                  <div class="stat">
+                    <span class="stat-value" data-dashboard-net>₹0.00</span>
+                    <span class="stat-label">Net</span>
+                    <span class="stat-detail">Income minus expenses</span>
+                  </div>
+                  <div class="stat">
+                    <span class="stat-value" data-dashboard-receivable>₹0.00</span>
+                    <span class="stat-label">Receivable</span>
+                    <span class="stat-detail">Open balances</span>
+                  </div>
+                  <div class="stat">
+                    <span class="stat-value" data-dashboard-payable>₹0.00</span>
+                    <span class="stat-label">Payable</span>
+                    <span class="stat-detail">Open balances</span>
+                  </div>
                 </div>
-                <div class="stat">
-                  <span class="stat-value" data-dashboard-month-total>₹0.00</span>
-                  <span class="stat-label">This month</span>
-                  <span class="stat-detail" data-dashboard-month-count>0 receipts</span>
+              </section>
+
+              <section class="dashboard-section" aria-labelledby="dashboard-activity-title">
+                <h2 class="section-heading" id="dashboard-activity-title">Receipt activity</h2>
+                <p class="field-hint dashboard-section-hint">
+                  Active receipt face value and counts by receipt date.
+                </p>
+                <div class="stat-grid">
+                  <div class="stat">
+                    <span class="stat-value" data-dashboard-today-total>₹0.00</span>
+                    <span class="stat-label">Today</span>
+                    <span class="stat-detail" data-dashboard-today-count>0 receipts</span>
+                  </div>
+                  <div class="stat">
+                    <span class="stat-value" data-dashboard-month-total>₹0.00</span>
+                    <span class="stat-label">This month</span>
+                    <span class="stat-detail" data-dashboard-month-count>0 receipts</span>
+                  </div>
+                  <div class="stat">
+                    <span class="stat-value" data-dashboard-year-total>₹0.00</span>
+                    <span class="stat-label">This year</span>
+                    <span class="stat-detail" data-dashboard-year-count>0 receipts</span>
+                  </div>
+                  <div class="stat">
+                    <span class="stat-value" data-dashboard-all-total>₹0.00</span>
+                    <span class="stat-label">All time</span>
+                    <span class="stat-detail" data-dashboard-all-count>0 receipts</span>
+                  </div>
+                  <div class="stat">
+                    <span class="stat-value" data-dashboard-average>₹0.00</span>
+                    <span class="stat-label">Average receipt</span>
+                  </div>
+                  <div class="stat">
+                    <span class="stat-value" data-dashboard-cancelled>0</span>
+                    <span class="stat-label">Cancelled receipts</span>
+                  </div>
                 </div>
-                <div class="stat">
-                  <span class="stat-value" data-dashboard-year-total>₹0.00</span>
-                  <span class="stat-label">This year</span>
-                  <span class="stat-detail" data-dashboard-year-count>0 receipts</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-value" data-dashboard-all-total>₹0.00</span>
-                  <span class="stat-label">All time</span>
-                  <span class="stat-detail" data-dashboard-all-count>0 receipts</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-value" data-dashboard-average>₹0.00</span>
-                  <span class="stat-label">Average receipt</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-value" data-dashboard-cancelled>0</span>
-                  <span class="stat-label">Cancelled receipts</span>
-                </div>
-              </div>
+              </section>
 
               <div class="card">
                 <div class="card-header">
@@ -338,6 +378,7 @@
                         <tr>
                           <th scope="col">Number</th>
                           <th scope="col">Date</th>
+                          <th scope="col">Direction</th>
                           <th scope="col">Customer</th>
                           <th scope="col">Category</th>
                           <th scope="col">Amount</th>
@@ -1613,13 +1654,13 @@
               <div>
                 <h1 class="page-title" id="customers-title">Contacts</h1>
                 <p class="page-description">
-                  Manage the people and businesses you issue receipts to.
+                  Manage customers, suppliers, employees, and other contacts.
                 </p>
               </div>
               <div class="page-actions">
                 <button class="button button-primary" type="button" data-customer-add>
                   <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
-                  Add customer
+                  Add contact
                 </button>
               </div>
             </div>
@@ -1629,9 +1670,9 @@
             <div class="card form-card" data-customer-form-panel hidden>
               <div class="card-header">
                 <div>
-                  <h2 class="card-title" data-customer-form-title>Add customer</h2>
+                  <h2 class="card-title" data-customer-form-title>Add contact</h2>
                   <p class="card-description">
-                    Name is required. Phone, email, address, and notes are optional.
+                    Name and contact type are required. Phone, email, address, and notes are optional.
                   </p>
                 </div>
               </div>
@@ -1648,6 +1689,16 @@
                       data-customer-input="fullName"
                     />
                     <span class="field-error" data-customer-field-error="fullName" hidden></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Contact type <span class="required">*</span></span>
+                    <select class="input" name="contactType" data-customer-input="contactType">
+                      <option value="customer">Customer</option>
+                      <option value="supplier">Supplier</option>
+                      <option value="employee">Employee</option>
+                      <option value="other">Other</option>
+                    </select>
+                    <span class="field-error" data-customer-field-error="contactType" hidden></span>
                   </label>
                   <label class="field">
                     <span class="field-label">Phone</span>
@@ -1700,7 +1751,7 @@
                 <p class="form-error" data-customer-form-error role="alert" hidden></p>
                 <div class="form-actions">
                   <button class="button button-primary" type="submit" data-customer-save>
-                    Save customer
+                    Save contact
                   </button>
                   <button class="button button-secondary" type="button" data-customer-cancel>
                     Cancel
@@ -1712,7 +1763,7 @@
             <div class="card" data-customer-detail-panel hidden>
               <div class="card-header">
                 <div>
-                  <h2 class="card-title" data-customer-detail-name tabindex="-1">Customer</h2>
+                  <h2 class="card-title" data-customer-detail-name tabindex="-1">Contact</h2>
                   <p class="card-description" data-customer-detail-meta></p>
                 </div>
                 <div class="page-actions">
@@ -1746,20 +1797,23 @@
                   <h3 class="section-heading">Recent receipts</h3>
                   <div class="table-scroll">
                     <table class="table">
-                      <caption class="sr-only">Recent receipts for this customer</caption>
+                      <caption class="sr-only">Recent receipts for this contact</caption>
                       <thead>
                         <tr>
                           <th scope="col">Number</th>
                           <th scope="col">Date</th>
+                          <th scope="col">Direction</th>
                           <th scope="col">Type</th>
                           <th scope="col">Amount</th>
+                          <th scope="col">Paid</th>
+                          <th scope="col">Status</th>
                         </tr>
                       </thead>
                       <tbody data-customer-detail-receipts></tbody>
                     </table>
                   </div>
                   <p class="list-status" data-customer-detail-empty hidden>
-                    No receipts have been issued to this customer yet.
+                    No receipts are linked to this contact yet.
                   </p>
                 </div>
               </div>
@@ -1776,7 +1830,7 @@
                 <use href="#icon-alert"></use>
               </svg>
               <div>
-                <h2 class="card-title" id="customer-delete-title">Delete customer</h2>
+                <h2 class="card-title" id="customer-delete-title">Delete contact</h2>
                 <p class="card-description" data-customer-delete-message></p>
                 <div class="form-actions">
                   <button
@@ -1784,7 +1838,7 @@
                     type="button"
                     data-customer-delete-confirm
                   >
-                    Delete customer
+                    Delete contact
                   </button>
                   <button
                     class="button button-secondary"
@@ -1800,7 +1854,7 @@
             <div data-customer-list>
               <div class="list-toolbar" role="search">
                 <label class="field field-grow">
-                  <span class="field-label">Search customers</span>
+                  <span class="field-label">Search contacts</span>
                   <input
                     class="input"
                     type="search"
@@ -1810,6 +1864,16 @@
                     spellcheck="false"
                     data-customer-search
                   />
+                </label>
+                <label class="field">
+                  <span class="field-label">Type</span>
+                  <select class="input" name="customer-type" data-customer-type>
+                    <option value="">All types</option>
+                    <option value="customer">Customer</option>
+                    <option value="supplier">Supplier</option>
+                    <option value="employee">Employee</option>
+                    <option value="other">Other</option>
+                  </select>
                 </label>
                 <label class="field">
                   <span class="field-label">Sort by</span>
@@ -1825,15 +1889,16 @@
               </div>
 
               <p class="list-status" data-customer-status aria-live="polite">
-                Loading customers…
+                Loading contacts…
               </p>
 
               <div class="card table-scroll" data-customer-table hidden>
                 <table class="table">
-                  <caption class="sr-only">Customers</caption>
+                  <caption class="sr-only">Contacts</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Customer</th>
+                      <th scope="col">Contact</th>
+                      <th scope="col">Type</th>
                       <th scope="col">Phone</th>
                       <th scope="col">Email</th>
                       <th scope="col">Address</th>
@@ -1849,19 +1914,19 @@
                 <span class="empty-icon">
                   <svg class="icon" aria-hidden="true"><use href="#icon-users"></use></svg>
                 </span>
-                <h2 data-customer-empty-title>No customers yet</h2>
-                <p data-customer-empty-message>Customer records will appear here once you add them.</p>
+                <h2 data-customer-empty-title>No contacts yet</h2>
+                <p data-customer-empty-message>Contact records will appear here once you add them.</p>
                 <button class="button button-primary" type="button" data-customer-empty-add>
-                  Add your first customer
+                  Add your first contact
                 </button>
               </div>
 
               <div class="card error-card" data-customer-error role="alert" hidden>
                 <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
                 <div>
-                  <h2 class="card-title">Could not load customers</h2>
+                  <h2 class="card-title">Could not load contacts</h2>
                   <p class="card-description" data-customer-error-message>
-                    The customer list could not be loaded.
+                    The contact list could not be loaded.
                   </p>
                   <button class="button button-secondary" type="button" data-customer-retry>
                     Try again
@@ -1869,7 +1934,7 @@
                 </div>
               </div>
 
-              <nav class="pagination" data-customer-pagination aria-label="Customer pages" hidden>
+              <nav class="pagination" data-customer-pagination aria-label="Contact pages" hidden>
                 <button class="button button-secondary" type="button" data-customer-previous>
                   Previous
                 </button>

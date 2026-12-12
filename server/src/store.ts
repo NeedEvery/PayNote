@@ -28,10 +28,26 @@ function nowIso() {
 }
 
 const RECEIPT_STATUSES = ['draft', 'issued', 'partial', 'paid', 'cancelled'] as const
+const CONTACT_TYPES = ['customer', 'supplier', 'employee', 'other'] as const
 
 function normalizeReceiptStatus(value: unknown): string {
   const status = String(value ?? '').trim()
   return (RECEIPT_STATUSES as readonly string[]).includes(status) ? status : 'issued'
+}
+
+function requireContactType(value: unknown): string {
+  const contactType = String(value ?? '').trim()
+  if (!(CONTACT_TYPES as readonly string[]).includes(contactType)) {
+    throw new Error('Contact type must be customer, supplier, employee, or other.')
+  }
+  return contactType
+}
+
+function optionalContactType(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') {
+    return null
+  }
+  return requireContactType(value)
 }
 
 function receiptColumns(): string {
@@ -188,9 +204,20 @@ export class ServerStore {
     const limit = Math.min(Math.max(Number(options.limit ?? 50), 1), 200)
     const offset = Math.max(Number(options.offset ?? 0), 0)
     const search = typeof options.search === 'string' ? options.search.trim() : ''
+    const contactType = optionalContactType(options.contactType)
+    const sortColumn =
+      options.sortBy === 'createdAt'
+        ? 'created_at'
+        : options.sortBy === 'updatedAt'
+          ? 'updated_at'
+          : 'full_name COLLATE NOCASE'
+    const sortDirection = options.sortDirection === 'desc' ? 'DESC' : 'ASC'
     const where = ['workspace_id=?', 'profile=?', 'deleted_at IS NULL']
     const bind: unknown[] = [ctx.userId, ctx.profile]
-    if (options.contactType) { where.push("COALESCE(contact_type,'customer')=?"); bind.push(options.contactType) }
+    if (contactType) {
+      where.push("COALESCE(contact_type,'customer')=?")
+      bind.push(contactType)
+    }
     if (search) {
       const p = `%${search}%`
       where.push('(full_name LIKE ? OR phone LIKE ? OR email LIKE ?)')
@@ -200,7 +227,9 @@ export class ServerStore {
     const total = Number(this.db.selectValue(`SELECT COUNT(*) FROM customers ${whereSql}`, bind) ?? 0)
     const items = this.db.selectObjects(
       `SELECT id, COALESCE(contact_type,'customer') as contactType, full_name as fullName, phone, email, address, notes, created_at as createdAt, updated_at as updatedAt
-       FROM customers ${whereSql} ORDER BY full_name COLLATE NOCASE ASC LIMIT ? OFFSET ?`,
+       FROM customers ${whereSql}
+       ORDER BY ${sortColumn} ${sortDirection}, full_name COLLATE NOCASE ASC
+       LIMIT ? OFFSET ?`,
       [...bind, limit, offset],
     )
     return { items, total, limit, offset }
@@ -211,7 +240,9 @@ export class ServerStore {
     const id = randomUUID()
     const fullName = String(input.fullName ?? '').trim()
     if (!fullName) throw new Error('Customer name is required.')
-    const contactType = String(input.contactType ?? 'customer')
+    const contactType = input.contactType === undefined || input.contactType === null
+      ? 'customer'
+      : requireContactType(input.contactType)
     return this.db.transaction('IMMEDIATE', () => {
       if (this.isCustomerNameTaken(ctx, fullName)) {
         throw new Error('A customer with this name already exists.')
@@ -244,7 +275,9 @@ export class ServerStore {
       if (this.isCustomerNameTaken(ctx, fullName, id)) {
         throw new Error('A customer with this name already exists.')
       }
-      const contactType = String(input.contactType ?? existing.contactType ?? 'customer')
+      const contactType = input.contactType === undefined || input.contactType === null
+        ? String(existing.contactType ?? 'customer')
+        : requireContactType(input.contactType)
       this.db.exec(
         `UPDATE customers SET contact_type=?, full_name=?, phone=?, email=?, address=?, notes=?, updated_at=?
          WHERE workspace_id=? AND profile=? AND id=?`,
@@ -265,16 +298,12 @@ export class ServerStore {
   getCustomerDetail(ctx: StoreContext, id: string) {
     const customer = this.getCustomer(ctx, id)
     const recentReceipts = this.db.selectObjects(
-      `SELECT r.id, r.receipt_number as receiptNumber, r.receipt_type as receiptType, r.customer_id as customerId,
-              c.full_name as customerName, r.property_id as propertyId, p.name as propertyName,
-              r.receipt_date as receiptDate, r.payment_period as paymentPeriod, r.amount_paise as amountPaise,
-              r.payment_method as paymentMethod, r.status, r.reference_number as referenceNumber,
-              r.description, r.notes, r.created_at as createdAt, r.updated_at as updatedAt
+      `SELECT ${receiptColumns()}
        FROM receipts r
-       LEFT JOIN customers c ON c.id=r.customer_id
-       LEFT JOIN properties p ON p.id=r.property_id
+       LEFT JOIN customers c ON c.id=r.customer_id AND c.workspace_id=r.workspace_id AND c.profile=r.profile
+       LEFT JOIN properties p ON p.id=r.property_id AND p.workspace_id=r.workspace_id AND p.profile=r.profile
        WHERE r.workspace_id=? AND r.profile=? AND r.customer_id=? AND r.deleted_at IS NULL
-       ORDER BY r.receipt_date DESC LIMIT 20`,
+       ORDER BY r.receipt_date DESC, r.created_at DESC LIMIT 20`,
       [ctx.userId, ctx.profile, id],
     )
     const totals = this.db.selectObject(
@@ -282,7 +311,43 @@ export class ServerStore {
        FROM receipts WHERE workspace_id=? AND profile=? AND customer_id=? AND deleted_at IS NULL`,
       [ctx.userId, ctx.profile, id],
     ) as any
-    return { customer, receiptCount: Number(totals?.receiptCount ?? 0), totalPaise: Number(totals?.totalPaise ?? 0), recentReceipts }
+    const payments = this.db.selectObject(
+      `SELECT
+        COALESCE(SUM(CASE WHEN r.direction = 'received' THEN rp.amount_paise ELSE 0 END), 0) as receivedPaise,
+        COALESCE(SUM(CASE WHEN r.direction = 'paid' THEN rp.amount_paise ELSE 0 END), 0) as paidPaise
+       FROM receipt_payments rp
+       JOIN receipts r ON r.id=rp.receipt_id AND r.workspace_id=rp.workspace_id AND r.profile=rp.profile
+       WHERE r.workspace_id=? AND r.profile=? AND r.customer_id=? AND r.deleted_at IS NULL
+         AND rp.deleted_at IS NULL AND r.status != 'cancelled'`,
+      [ctx.userId, ctx.profile, id],
+    ) as any
+    const outstanding = this.db.selectObject(
+      `SELECT
+        COALESCE(SUM(CASE WHEN r.direction = 'received' AND paid.paid_paise < r.amount_paise
+          THEN r.amount_paise - paid.paid_paise ELSE 0 END), 0) as receivablePaise,
+        COALESCE(SUM(CASE WHEN r.direction = 'paid' AND paid.paid_paise < r.amount_paise
+          THEN r.amount_paise - paid.paid_paise ELSE 0 END), 0) as payablePaise
+       FROM receipts r
+       LEFT JOIN (
+         SELECT receipt_id, workspace_id, profile, SUM(amount_paise) AS paid_paise
+         FROM receipt_payments
+         WHERE deleted_at IS NULL
+         GROUP BY receipt_id, workspace_id, profile
+       ) paid ON paid.receipt_id=r.id AND paid.workspace_id=r.workspace_id AND paid.profile=r.profile
+       WHERE r.workspace_id=? AND r.profile=? AND r.customer_id=? AND r.deleted_at IS NULL
+         AND r.status IN ('issued', 'partial')`,
+      [ctx.userId, ctx.profile, id],
+    ) as any
+    return {
+      customer,
+      receiptCount: Number(totals?.receiptCount ?? 0),
+      totalPaise: Number(totals?.totalPaise ?? 0),
+      receivedPaise: Number(payments?.receivedPaise ?? 0),
+      paidPaise: Number(payments?.paidPaise ?? 0),
+      receivablePaise: Number(outstanding?.receivablePaise ?? 0),
+      payablePaise: Number(outstanding?.payablePaise ?? 0),
+      recentReceipts,
+    }
   }
 
   isCustomerNameTaken(ctx: StoreContext, name: string, excludeId?: string | null) {
@@ -1075,7 +1140,7 @@ export class ServerStore {
   }
 
   exportBackup(ctx: StoreContext) {
-    const customers = this.db.selectObjects(`SELECT id, full_name as fullName, phone, email, address, notes, created_at as createdAt, updated_at as updatedAt FROM customers WHERE workspace_id=? AND profile=? AND deleted_at IS NULL`, [ctx.userId, ctx.profile])
+    const customers = this.db.selectObjects(`SELECT id, COALESCE(contact_type,'customer') as contactType, full_name as fullName, phone, email, address, notes, created_at as createdAt, updated_at as updatedAt FROM customers WHERE workspace_id=? AND profile=? AND deleted_at IS NULL`, [ctx.userId, ctx.profile])
     const properties = this.db.selectObjects(`SELECT id, name, property_type as propertyType, property_number as propertyNumber, address, description, notes, created_at as createdAt, updated_at as updatedAt FROM properties WHERE workspace_id=? AND profile=? AND deleted_at IS NULL`, [ctx.userId, ctx.profile])
     const receipts = this.db.selectObjects(
       `SELECT r.id, r.receipt_number as receiptNumber, r.receipt_type as receiptType, r.direction, r.customer_id as customerId, c.full_name as customerName,
@@ -1232,11 +1297,14 @@ export class ServerStore {
         if (!c?.id || !c?.fullName) continue
         const exists = this.db.selectValue(`SELECT 1 FROM customers WHERE id=? AND workspace_id=?`, [String(c.id), ctx.userId])
         if (exists && mode !== 'merge') continue
+        const contactType = c.contactType === undefined || c.contactType === null
+          ? 'customer'
+          : requireContactType(c.contactType)
         this.db.exec(
-          `INSERT INTO customers (id,workspace_id,profile,full_name,phone,email,address,notes,created_at,updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?)
-           ON CONFLICT(id) DO ${mode === 'merge' ? 'UPDATE SET full_name=excluded.full_name,phone=excluded.phone,email=excluded.email,address=excluded.address,notes=excluded.notes,updated_at=excluded.updated_at' : 'NOTHING'}`,
-          { bind: [String(c.id), ctx.userId, ctx.profile, String(c.fullName), String(c.phone ?? ''), c.email ?? null, c.address ?? null, c.notes ?? null, String(c.createdAt ?? now), String(c.updatedAt ?? now)] },
+          `INSERT INTO customers (id,workspace_id,profile,contact_type,full_name,phone,email,address,notes,created_at,updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(id) DO ${mode === 'merge' ? 'UPDATE SET contact_type=excluded.contact_type,full_name=excluded.full_name,phone=excluded.phone,email=excluded.email,address=excluded.address,notes=excluded.notes,updated_at=excluded.updated_at' : 'NOTHING'}`,
+          { bind: [String(c.id), ctx.userId, ctx.profile, contactType, String(c.fullName), String(c.phone ?? ''), c.email ?? null, c.address ?? null, c.notes ?? null, String(c.createdAt ?? now), String(c.updatedAt ?? now)] },
         )
       }
       for (const p of data.properties) {

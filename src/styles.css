@@ -1555,6 +1555,38 @@ button {
   font-size: 0.75rem;
 }
 
+.dashboard-section {
+  margin-bottom: 1.25rem;
+}
+
+.dashboard-section .section-heading {
+  margin-bottom: 0.25rem;
+}
+
+.dashboard-section-hint {
+  margin-bottom: 0.75rem;
+}
+
+.stat-value-income,
+.stat-value-success {
+  color: var(--success);
+}
+
+.stat-value-expense,
+.stat-value-danger {
+  color: var(--danger);
+}
+
+.dashboard-direction-received {
+  color: var(--success);
+  font-weight: 500;
+}
+
+.dashboard-direction-paid {
+  color: var(--warning);
+  font-weight: 500;
+}
+
 .card {
   border: 1px solid var(--border);
   border-radius: 0.75rem;

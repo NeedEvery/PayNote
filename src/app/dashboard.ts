@@ -1,4 +1,5 @@
 import type { ReceiptSummary } from '../db/types.ts'
+import { RECEIPT_DIRECTION_SHORT_LABELS } from '../domain/receipt-direction.ts'
 import { RECEIPT_STATUS_LABELS } from '../domain/receipt-status.ts'
 import { rangeForPreset, type ReportSummary } from '../domain/reports.ts'
 import type { ReceiptLoader } from '../services/receipts.ts'
@@ -30,6 +31,11 @@ interface DashboardElements {
   allCount: HTMLElement
   average: HTMLElement
   cancelled: HTMLElement
+  income: HTMLElement
+  expense: HTMLElement
+  net: HTMLElement
+  receivable: HTMLElement
+  payable: HTMLElement
   recent: HTMLTableSectionElement
   recentEmpty: HTMLElement
   recentTable: HTMLElement
@@ -57,6 +63,11 @@ function queryElements(doc: Document): DashboardElements {
     allCount: doc.querySelector<HTMLElement>('[data-dashboard-all-count]')!,
     average: doc.querySelector<HTMLElement>('[data-dashboard-average]')!,
     cancelled: doc.querySelector<HTMLElement>('[data-dashboard-cancelled]')!,
+    income: doc.querySelector<HTMLElement>('[data-dashboard-income]')!,
+    expense: doc.querySelector<HTMLElement>('[data-dashboard-expense]')!,
+    net: doc.querySelector<HTMLElement>('[data-dashboard-net]')!,
+    receivable: doc.querySelector<HTMLElement>('[data-dashboard-receivable]')!,
+    payable: doc.querySelector<HTMLElement>('[data-dashboard-payable]')!,
     recent: doc.querySelector<HTMLTableSectionElement>('[data-dashboard-recent]')!,
     recentEmpty: doc.querySelector<HTMLElement>('[data-dashboard-recent-empty]')!,
     recentTable: doc.querySelector<HTMLElement>('[data-dashboard-recent-table]')!,
@@ -88,6 +99,18 @@ export function createDashboard(
     count.textContent = `${value.receiptCount} receipt${value.receiptCount === 1 ? '' : 's'}`
   }
 
+  function netClass(paise: number): string {
+    if (paise > 0) {
+      return 'stat-value stat-value-success'
+    }
+
+    if (paise < 0) {
+      return 'stat-value stat-value-danger'
+    }
+
+    return 'stat-value'
+  }
+
   function renderRecent(items: ReceiptSummary[]) {
     elements.recent.replaceChildren()
     elements.recentTable.hidden = items.length === 0
@@ -116,6 +139,11 @@ export function createDashboard(
       date.dataset.label = 'Date'
       date.textContent = formatDate(receipt.receiptDate)
 
+      const direction = doc.createElement('td')
+      direction.className = `table-cell-muted dashboard-direction-${receipt.direction}`
+      direction.dataset.label = 'Direction'
+      direction.textContent = RECEIPT_DIRECTION_SHORT_LABELS[receipt.direction]
+
       const customer = doc.createElement('td')
       customer.className = 'table-cell-muted'
       customer.dataset.label = 'Customer'
@@ -137,7 +165,7 @@ export function createDashboard(
       badge.textContent = RECEIPT_STATUS_LABELS[receipt.status]
       status.append(badge)
 
-      row.append(number, date, customer, type, amount, status)
+      row.append(number, date, direction, customer, type, amount, status)
       elements.recent.append(row)
     }
   }
@@ -167,9 +195,15 @@ export function createDashboard(
       setStat(elements.allTotal, elements.allCount, all)
       elements.average.textContent = formatCurrency(all.averagePaise)
       elements.cancelled.textContent = String(all.cancelledCount)
+      elements.income.textContent = formatCurrency(all.incomePaise)
+      elements.expense.textContent = formatCurrency(all.expensePaise)
+      elements.net.textContent = formatCurrency(all.netPaise)
+      elements.net.className = netClass(all.netPaise)
+      elements.receivable.textContent = formatCurrency(all.receivablePaise)
+      elements.payable.textContent = formatCurrency(all.payablePaise)
       renderRecent(recent.items)
       elements.status.textContent = all.receiptCount === 0
-        ? 'No receipts yet. Create your first receipt to populate the dashboard.'
+        ? 'No active receipts yet. Create your first receipt to populate the dashboard.'
         : 'Dashboard up to date.'
     } catch (error) {
       if (destroyed || current !== requestId) {

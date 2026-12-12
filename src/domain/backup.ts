@@ -5,6 +5,7 @@ import type {
 } from '../db/types.ts'
 import { fnv1aHex } from '../utils/hash.ts'
 
+import { isContactType } from './contacts.ts'
 import type { ReceiptStatus } from './receipt-status.ts'
 import { isReceiptStatus } from './receipt-status.ts'
 import { isReceiptDirection } from './receipt-direction.ts'
@@ -196,6 +197,10 @@ function validateCustomer(value: unknown, index: number): void {
   requireString(record.fullName, `customers[${index}].fullName`)
   requireString(record.createdAt, `customers[${index}].createdAt`)
   requireString(record.updatedAt, `customers[${index}].updatedAt`)
+
+  if (record.contactType !== undefined && !isContactType(record.contactType)) {
+    throw new Error(`customers[${index}].contactType is invalid.`)
+  }
 }
 
 function validateProperty(value: unknown, index: number): void {

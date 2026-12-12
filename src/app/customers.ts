@@ -5,8 +5,9 @@ import type {
   ListResult,
   SortDirection,
 } from '../db/types.ts'
+import { isContactType, type ContactType } from '../domain/contacts.ts'
 import { listCustomers, type CustomerLoader } from '../services/customers.ts'
-import { formatDate } from '../utils/format.ts'
+import { formatDate, formatLabel } from '../utils/format.ts'
 
 const DEFAULT_PAGE_SIZE = 25
 const DEFAULT_DEBOUNCE_MS = 200
@@ -39,6 +40,10 @@ function parseSort(value: string): {
   return { sortBy, sortDirection }
 }
 
+function parseContactType(value: string): ContactType | null {
+  return isContactType(value) ? value : null
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'An unexpected error occurred.'
 }
@@ -50,6 +55,7 @@ export function createCustomerList(
   const view = doc.defaultView
   const list = doc.querySelector<HTMLElement>('[data-customer-list]')
   const searchInput = doc.querySelector<HTMLInputElement>('[data-customer-search]')
+  const typeSelect = doc.querySelector<HTMLSelectElement>('[data-customer-type]')
   const sortSelect = doc.querySelector<HTMLSelectElement>('[data-customer-sort]')
   const status = doc.querySelector<HTMLElement>('[data-customer-status]')
   const table = doc.querySelector<HTMLElement>('[data-customer-table]')
@@ -68,6 +74,7 @@ export function createCustomerList(
   if (
     !list ||
     !searchInput ||
+    !typeSelect ||
     !sortSelect ||
     !status ||
     !table ||
@@ -88,6 +95,7 @@ export function createCustomerList(
   const initialSort = parseSort(sortSelect.value)
 
   let search = ''
+  let contactType = parseContactType(typeSelect.value)
   let sortBy = initialSort.sortBy
   let sortDirection = initialSort.sortDirection
   let offset = 0
@@ -99,7 +107,7 @@ export function createCustomerList(
 
   function isActiveRoute(): boolean {
     const path = (view?.location.hash ?? '').replace(/^#/, '').split('?')[0]
-    return path === '/customers'
+    return path === '/contacts' || path === '/customers'
   }
 
   function setBusy(busy: boolean) {
@@ -127,6 +135,10 @@ export function createCustomerList(
       name.className = 'table-cell-primary'
       name.textContent = customer.fullName
 
+      const type = doc.createElement('td')
+      type.className = 'table-cell-muted'
+      type.textContent = formatLabel(customer.contactType)
+
       const phone = doc.createElement('td')
       phone.className = 'table-cell-muted'
       phone.textContent = customer.phone || '—'
@@ -143,7 +155,7 @@ export function createCustomerList(
       updated.className = 'table-cell-muted'
       updated.textContent = formatDate(customer.updatedAt)
 
-      row.append(name, phone, email, address, updated)
+      row.append(name, type, phone, email, address, updated)
 
       if (showActions) {
         row.append(createActions(customer))
@@ -193,6 +205,7 @@ export function createCustomerList(
     const currentPage = Math.min(Math.floor(offset / pageSize) + 1, totalPages)
     const start = total === 0 ? 0 : offset + 1
     const end = offset + result.items.length
+    const filtering = Boolean(search || contactType)
 
     renderRows(result.items)
 
@@ -202,20 +215,22 @@ export function createCustomerList(
 
     if (total === 0) {
       if (emptyTitle) {
-        emptyTitle.textContent = search ? 'No matching customers' : 'No customers yet'
+        emptyTitle.textContent = filtering ? 'No matching contacts' : 'No contacts yet'
       }
 
       if (emptyMessage) {
-        emptyMessage.textContent = search
-          ? 'Try a different name, phone number, or email address.'
-          : 'Customer records will appear here once you add them.'
+        emptyMessage.textContent = filtering
+          ? 'Try a different search term or contact type.'
+          : 'Contact records will appear here once you add them.'
       }
 
       status!.textContent = search
-        ? `No customers match "${search}".`
-        : 'No customers yet.'
+        ? `No contacts match "${search}".`
+        : filtering
+          ? 'No contacts match this type.'
+          : 'No contacts yet.'
     } else {
-      status!.textContent = `Showing ${start}-${end} of ${total} customer${total === 1 ? '' : 's'}.`
+      status!.textContent = `Showing ${start}-${end} of ${total} contact${total === 1 ? '' : 's'}.`
     }
 
     pagination!.hidden = total <= pageSize
@@ -234,7 +249,7 @@ export function createCustomerList(
       errorText.textContent = errorMessage(error)
     }
 
-    status!.textContent = 'Customers could not be loaded.'
+    status!.textContent = 'Contacts could not be loaded.'
   }
 
   async function refresh(): Promise<void> {
@@ -246,6 +261,7 @@ export function createCustomerList(
     try {
       const result = await load({
         search: search || null,
+        contactType,
         sortBy,
         sortDirection,
         limit: pageSize,
@@ -291,6 +307,12 @@ export function createCustomerList(
     search = searchInput!.value.trim()
     offset = 0
     scheduleRefresh()
+  }
+
+  function onTypeChange() {
+    contactType = parseContactType(typeSelect!.value)
+    offset = 0
+    void refresh()
   }
 
   function onSort() {

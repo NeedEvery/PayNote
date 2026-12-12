@@ -66,6 +66,7 @@ function createFixture(): Fixture {
 function makeCustomer(index: number, overrides: Partial<Customer> = {}): Customer {
   return {
     id: `customer-${index}`,
+    contactType: 'customer',
     fullName: `Customer ${index}`,
     phone: '',
     email: null,

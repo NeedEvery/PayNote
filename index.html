@@ -1212,18 +1212,112 @@
           </section>
 
 <section class="page" id="page-accounts" data-route="/accounts" aria-labelledby="accounts-title" hidden>
-            <div class="page-header">
+            <div class="page-header page-header-row">
               <div>
                 <p class="page-overline">Cash &amp; Banking</p>
                 <h1 class="page-title" id="accounts-title">Accounts</h1>
-                <p class="page-description">Track cash, bank, savings, wallet, and other accounts.</p>
+                <p class="page-description">Track cash, bank, savings, wallet, and other accounts with balances and history.</p>
+              </div>
+              <div class="page-actions">
+                <button class="button button-secondary" type="button" data-account-transfer-new>Transfer</button>
+                <button class="button button-primary" type="button" data-account-new><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>Add account</span></button>
               </div>
             </div>
+
+            <div class="finance-summary-grid" aria-label="Account summary">
+              <div class="card finance-summary-card"><div class="card-content"><p class="finance-summary-label">Total balance</p><p class="finance-summary-value" data-account-total-balance>₹0.00</p><p class="finance-summary-meta">Current across all accounts</p></div></div>
+              <div class="card finance-summary-card"><div class="card-content"><p class="finance-summary-label">Accounts</p><p class="finance-summary-value" data-account-count>0</p><p class="finance-summary-meta">Active accounts</p></div></div>
+              <div class="card finance-summary-card"><div class="card-content"><p class="finance-summary-label">This month net</p><p class="finance-summary-value" data-account-month-net>₹0.00</p><p class="finance-summary-meta">Income minus expense movement</p></div></div>
+            </div>
+
             <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Your accounts</h2>
+                  <p class="card-description">Opening balance, current balance, and reconciliation for each account.</p>
+                </div>
+              </div>
               <div class="card-content">
-                <p class="form-hint">Accounts management UI is being wired up.</p>
+                <div class="finance-toolbar">
+                  <label class="field finance-search-field"><span class="field-label">Search</span><input class="input" type="search" placeholder="Search account name, type, notes" data-account-search></label>
+                </div>
+                <p class="form-hint" data-account-msg hidden></p>
+                <div class="table-wrap">
+                  <table class="data-table finance-table">
+                    <thead><tr><th>Name</th><th>Type</th><th class="align-right">Opening</th><th class="align-right">Current</th><th class="align-right">Reconciled</th><th>Notes</th><th class="align-right">Actions</th></tr></thead>
+                    <tbody data-account-rows><tr class="table-empty-row"><td colspan="7">No accounts yet. Add Cash/Bank accounts to start tracking balances.</td></tr></tbody>
+                  </table>
+                </div>
               </div>
             </div>
+
+            <dialog class="modal finance-dialog" data-account-dialog>
+              <form class="form finance-form" data-account-form method="dialog">
+                <div class="finance-dialog-header">
+                  <div>
+                    <p class="page-overline">Account</p>
+                    <h2 class="card-title" data-account-dialog-title>Add account</h2>
+                    <p class="card-description">Create an account with an opening balance.</p>
+                  </div>
+                  <button class="button button-secondary button-small" type="button" data-account-cancel>Close</button>
+                </div>
+                <div class="form-grid">
+                  <label class="field"><span class="field-label">Account name</span><input class="input" name="name" type="text" required placeholder="e.g. Cash, HDFC Bank, Wallet"></label>
+                  <label class="field"><span class="field-label">Type</span><select class="input" name="accountType"><option value="cash">Cash</option><option value="bank">Bank</option><option value="savings">Savings</option><option value="wallet">Wallet</option><option value="other">Other</option></select></label>
+                  <label class="field"><span class="field-label">Opening balance (₹)</span><input class="input" name="openingBalance" type="number" step="0.01" value="0"></label>
+                  <label class="field field-span-2"><span class="field-label">Notes</span><input class="input" name="notes" type="text" placeholder="Optional notes"></label>
+                </div>
+                <p class="form-error" data-account-form-msg hidden></p>
+                <div class="form-actions finance-form-actions">
+                  <button class="button button-secondary" type="button" data-account-cancel>Cancel</button>
+                  <button class="button button-primary" type="submit" data-account-submit>Save account</button>
+                </div>
+              </form>
+            </dialog>
+
+            <dialog class="modal finance-dialog" data-account-transfer-dialog>
+              <form class="form finance-form" data-account-transfer-form method="dialog">
+                <div class="finance-dialog-header">
+                  <div>
+                    <p class="page-overline">Transfer</p>
+                    <h2 class="card-title">Transfer between accounts</h2>
+                    <p class="card-description">Move money from one account to another.</p>
+                  </div>
+                  <button class="button button-secondary button-small" type="button" data-account-transfer-cancel>Close</button>
+                </div>
+                <div class="form-grid">
+                  <label class="field"><span class="field-label">From account</span><select class="input" name="fromAccount" data-transfer-from required></select></label>
+                  <label class="field"><span class="field-label">To account</span><select class="input" name="toAccount" data-transfer-to required></select></label>
+                  <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required></label>
+                  <label class="field"><span class="field-label">Date</span><input class="input" name="transferDate" type="date" required data-transfer-date></label>
+                  <label class="field field-span-2"><span class="field-label">Notes</span><input class="input" name="notes" type="text" placeholder="Optional"></label>
+                </div>
+                <p class="form-error" data-account-transfer-msg hidden></p>
+                <div class="form-actions finance-form-actions">
+                  <button class="button button-secondary" type="button" data-account-transfer-cancel>Cancel</button>
+                  <button class="button button-primary" type="submit">Save transfer</button>
+                </div>
+              </form>
+            </dialog>
+
+            <dialog class="modal finance-dialog" data-account-history-dialog>
+              <div class="finance-form">
+                <div class="finance-dialog-header">
+                  <div>
+                    <p class="page-overline">Account history</p>
+                    <h2 class="card-title" data-account-history-title>Account history</h2>
+                    <p class="card-description" data-account-history-meta></p>
+                  </div>
+                  <button class="button button-secondary button-small" type="button" data-account-history-close>Close</button>
+                </div>
+                <div class="table-wrap">
+                  <table class="data-table finance-table">
+                    <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Details</th><th class="align-right">Amount</th></tr></thead>
+                    <tbody data-account-history-rows><tr class="table-empty-row"><td colspan="5">No transactions for this account.</td></tr></tbody>
+                  </table>
+                </div>
+              </div>
+            </dialog>
           </section>
 
 <section class="page" id="page-loans" data-route="/loans" aria-labelledby="loans-title" hidden>

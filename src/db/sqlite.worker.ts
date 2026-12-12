@@ -125,6 +125,18 @@ const PERSISTED_METHODS = new Set<DbRequest['method']>([
   'loans.update',
   'loans.delete',
   'loans.addPayment',
+  'accounts.create',
+  'accounts.update',
+  'accounts.delete',
+  'accounts.transfer',
+  'accounts.reconcile',
+  'transactions.create',
+  'transactions.update',
+  'transactions.delete',
+  'loans.create',
+  'loans.update',
+  'loans.delete',
+  'loans.addPayment',
   'settings.set',
   'backup.restore',
   'backup.deleteAll',
@@ -545,6 +557,14 @@ async function dispatch(request: DbRequest): Promise<unknown> {
       return listLoans(db, request.params ?? undefined)
     case 'loans.get':
       return getLoan(db, requireParams(request.params).id)
+    case 'accounts.list':
+      return listAccounts(db, request.params ?? undefined)
+    case 'accounts.get':
+      return getAccount(db, requireParams(request.params).id)
+    case 'accounts.transactions': {
+      const params = requireParams(request.params) as any
+      return listAccountTransactions(db, params.id, params.options)
+    }
     case 'settings.list':
       return listSettings(db)
     case 'settings.set':
@@ -625,6 +645,20 @@ async function handleMutation(
     case 'loans.addPayment': {
       const params = requireParams(request.params) as any
       return addLoanPayment(db, params.loanId, params.input)
+    }
+    case 'accounts.create':
+      return createAccount(db, requireObject(request.params) as any)
+    case 'accounts.update': {
+      const params = requireParams(request.params) as any
+      return updateAccount(db, params.id, params.input)
+    }
+    case 'accounts.delete':
+      return deleteAccount(db, requireParams(request.params).id)
+    case 'accounts.transfer':
+      return transferBetweenAccounts(db, requireObject(request.params) as any)
+    case 'accounts.reconcile': {
+      const params = requireParams(request.params) as any
+      return reconcileAccount(db, params.id, params.input)
     }
     default:
       throw new DbValidationError('The database request is not available.')

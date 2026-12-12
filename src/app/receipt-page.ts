@@ -33,6 +33,9 @@ import * as receiptService from '../services/receipts.ts'
 import { readSettings } from '../services/settings.ts'
 import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
 
+import {
+  RECEIPT_DIRECTION_LABELS,
+} from '../domain/receipt-direction.ts'
 import { createReceiptForm, type ReceiptFormController } from './receipt-form.ts'
 import {
   renderReceiptSheet,
@@ -58,6 +61,8 @@ export interface ReceiptPageDeps {
   create?: typeof receiptService.createReceipt
   update?: typeof receiptService.updateReceipt
   remove?: typeof receiptService.deleteReceipt
+  addPayment?: typeof receiptService.addReceiptPayment
+  deletePayment?: typeof receiptService.deleteReceiptPayment
   loadCustomers?: CustomerLoader
   loadCustomer?: (id: string) => Promise<Customer>
   loadProperties?: PropertyLoader
@@ -88,7 +93,20 @@ interface PageElements {
   detailCustomer: HTMLElement
   detailProperty: HTMLElement
   detailAmount: HTMLElement
+  detailDirection: HTMLElement | null
+  detailPaid: HTMLElement | null
+  detailOutstanding: HTMLElement | null
   detailWords: HTMLElement
+  paymentsTable: HTMLElement | null
+  paymentsBody: HTMLTableSectionElement | null
+  paymentsEmpty: HTMLElement | null
+  paymentForm: HTMLFormElement | null
+  paymentAmount: HTMLInputElement | null
+  paymentDate: HTMLInputElement | null
+  paymentAccount: HTMLInputElement | null
+  paymentReference: HTMLInputElement | null
+  paymentError: HTMLElement | null
+  paymentAdd: HTMLButtonElement | null
   detailInfo: HTMLElement
   detailFields: HTMLElement
   detailFieldsSection: HTMLElement
@@ -131,7 +149,20 @@ function queryElements(doc: Document): PageElements {
     detailCustomer: doc.querySelector<HTMLElement>('[data-receipt-detail-customer]')!,
     detailProperty: doc.querySelector<HTMLElement>('[data-receipt-detail-property]')!,
     detailAmount: doc.querySelector<HTMLElement>('[data-receipt-detail-amount]')!,
+    detailDirection: doc.querySelector<HTMLElement>('[data-receipt-detail-direction]'),
+    detailPaid: doc.querySelector<HTMLElement>('[data-receipt-detail-paid]'),
+    detailOutstanding: doc.querySelector<HTMLElement>('[data-receipt-detail-outstanding]'),
     detailWords: doc.querySelector<HTMLElement>('[data-receipt-detail-words]')!,
+    paymentsTable: doc.querySelector<HTMLElement>('[data-receipt-payments-table]'),
+    paymentsBody: doc.querySelector<HTMLTableSectionElement>('[data-receipt-payments]'),
+    paymentsEmpty: doc.querySelector<HTMLElement>('[data-receipt-payments-empty]'),
+    paymentForm: doc.querySelector<HTMLFormElement>('[data-receipt-payment-form]'),
+    paymentAmount: doc.querySelector<HTMLInputElement>('[data-receipt-payment-input="amount"]'),
+    paymentDate: doc.querySelector<HTMLInputElement>('[data-receipt-payment-input="date"]'),
+    paymentAccount: doc.querySelector<HTMLInputElement>('[data-receipt-payment-input="account"]'),
+    paymentReference: doc.querySelector<HTMLInputElement>('[data-receipt-payment-input="reference"]'),
+    paymentError: doc.querySelector<HTMLElement>('[data-receipt-payment-error-message]'),
+    paymentAdd: doc.querySelector<HTMLButtonElement>('[data-receipt-payment-add]'),
     detailInfo: doc.querySelector<HTMLElement>('[data-receipt-detail-info]')!,
     detailFields: doc.querySelector<HTMLElement>('[data-receipt-detail-fields]')!,
     detailFieldsSection: doc.querySelector<HTMLElement>('[data-receipt-detail-fields-section]')!,
@@ -158,7 +189,24 @@ function queryElements(doc: Document): PageElements {
   }
 
   for (const [name, value] of Object.entries(elements)) {
-    if (value === null && name !== 'emptyAdd' && name !== 'notice') {
+    if (
+      value === null &&
+      name !== 'emptyAdd' &&
+      name !== 'notice' &&
+      !name.startsWith('detailDirection') &&
+      name !== 'detailPaid' &&
+      name !== 'detailOutstanding' &&
+      name !== 'paymentsTable' &&
+      name !== 'paymentsBody' &&
+      name !== 'paymentsEmpty' &&
+      name !== 'paymentForm' &&
+      name !== 'paymentAmount' &&
+      name !== 'paymentDate' &&
+      name !== 'paymentAccount' &&
+      name !== 'paymentReference' &&
+      name !== 'paymentError' &&
+      name !== 'paymentAdd'
+    ) {
       throw new Error(`Receipt page markup is incomplete: ${name}.`)
     }
   }
@@ -176,6 +224,10 @@ export function createReceiptPage(
   const create = deps.create ?? receiptService.createReceipt
   const update = deps.update ?? receiptService.updateReceipt
   const remove = deps.remove ?? receiptService.deleteReceipt
+  const addPayment =
+    deps.addPayment ?? receiptService.addReceiptPayment
+  const deletePayment =
+    deps.deletePayment ?? receiptService.deleteReceiptPayment
   const loadCustomers = deps.loadCustomers ?? customerService.listCustomers
   const loadCustomer = deps.loadCustomer ?? customerService.getCustomer
   const loadProperties = deps.loadProperties ?? propertyService.listProperties
@@ -282,6 +334,7 @@ export function createReceiptPage(
   function receiptToInput(receipt: Receipt, status: ReceiptStatus): ReceiptInput {
     return {
       receiptType: receipt.receiptType,
+      direction: receipt.direction,
       customerId: receipt.customerId,
       propertyId: receipt.propertyId,
       receiptDate: receipt.receiptDate,
@@ -332,7 +385,8 @@ export function createReceiptPage(
   function renderInfo(receipt: Receipt) {
     const rows: Array<[string, string]> = [
       ['Category', findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)],
-      ['Customer', receipt.customerName ?? '—'],
+      ['Direction', RECEIPT_DIRECTION_LABELS[receipt.direction]],
+      ['Contact', receipt.customerName ?? '—'],
       ['Property', receipt.propertyName ?? '—'],
       ['Payment method', paymentMethodLabel(receipt.paymentMethod)],
       ['Receipt date', formatDate(receipt.receiptDate)],
@@ -414,6 +468,150 @@ export function createReceiptPage(
     elements.detailNotesSection.hidden = !receipt.notes
   }
 
+  function renderPayments(receipt: Receipt) {
+    const body = elements.paymentsBody
+    const table = elements.paymentsTable
+    const empty = elements.paymentsEmpty
+    const form = elements.paymentForm
+
+    if (!body || !table || !empty || !form) {
+      return
+    }
+
+    body.replaceChildren()
+    table.hidden = receipt.payments.length === 0
+    empty.hidden = receipt.payments.length > 0
+    form.hidden =
+      receipt.status === 'draft' ||
+      receipt.status === 'cancelled' ||
+      receipt.outstandingPaise <= 0
+
+    for (const payment of receipt.payments) {
+      const row = doc.createElement('tr')
+      const date = doc.createElement('td')
+      date.className = 'table-cell-muted'
+      date.textContent = formatDate(payment.paymentDate)
+      const amount = doc.createElement('td')
+      amount.textContent = formatCurrency(payment.amountPaise)
+      const method = doc.createElement('td')
+      method.textContent = paymentMethodLabel(payment.paymentMethod)
+      const account = doc.createElement('td')
+      account.className = 'table-cell-muted'
+      account.textContent = payment.account || 'cash'
+      const reference = doc.createElement('td')
+      reference.className = 'table-cell-muted'
+      reference.textContent = payment.referenceNumber || '—'
+      const actions = doc.createElement('td')
+      actions.className = 'table-cell-actions'
+      const removeButton = doc.createElement('button')
+      removeButton.type = 'button'
+      removeButton.className = 'button button-small button-secondary'
+      removeButton.textContent = 'Delete'
+      removeButton.dataset.receiptPaymentDelete = payment.id
+      removeButton.addEventListener('click', () => {
+        void removePayment(receipt.id, payment.id)
+      })
+      actions.append(removeButton)
+      row.append(date, amount, method, account, reference, actions)
+      body.append(row)
+    }
+
+    if (elements.paymentAmount && !elements.paymentAmount.value) {
+      elements.paymentAmount.value =
+        receipt.outstandingPaise > 0
+          ? (receipt.outstandingPaise / 100).toFixed(2)
+          : ''
+    }
+
+    if (elements.paymentDate && !elements.paymentDate.value) {
+      elements.paymentDate.value = new Date().toISOString().slice(0, 10)
+    }
+
+    if (elements.paymentAccount && !elements.paymentAccount.value) {
+      elements.paymentAccount.value = 'cash'
+    }
+
+    if (elements.paymentError) {
+      elements.paymentError.hidden = true
+      elements.paymentError.textContent = ''
+    }
+  }
+
+  async function recordPayment(event: Event) {
+    event.preventDefault()
+
+    if (!detailReceipt || !elements.paymentAmount) {
+      return
+    }
+
+    const paid = Number(elements.paymentAmount.value)
+    const amountPaise = Number.isFinite(paid) ? Math.round(paid * 100) : 0
+
+    if (amountPaise <= 0) {
+      showPaymentError('Enter a payment amount greater than zero.')
+      return
+    }
+
+    if (amountPaise > detailReceipt.outstandingPaise) {
+      showPaymentError('Payment cannot be more than the outstanding amount.')
+      return
+    }
+
+    try {
+      const updated = await addPayment(detailReceipt.id, {
+        amountPaise,
+        paymentDate: elements.paymentDate?.value || detailReceipt.receiptDate,
+        paymentMethod: detailReceipt.paymentMethod,
+        account: elements.paymentAccount?.value.trim() || 'cash',
+        referenceNumber:
+          elements.paymentReference?.value.trim() || null,
+        notes: null,
+      })
+      detailReceipt = updated
+      detailId = updated.id
+      if (elements.paymentAmount) {
+        elements.paymentAmount.value = ''
+      }
+      if (elements.paymentReference) {
+        elements.paymentReference.value = ''
+      }
+      renderDetail(updated)
+      setNotice(`Payment recorded on ${updated.receiptNumber}.`)
+      await list.refresh()
+      view?.dispatchEvent(new CustomEvent('paynote:data-changed'))
+    } catch (error) {
+      showPaymentError(errorMessage(error))
+    }
+  }
+
+  async function removePayment(receiptId: string, paymentId: string) {
+    if (!globalThis.confirm('Delete this payment? The linked transaction will be removed.')) {
+      return
+    }
+
+    try {
+      const updated = await deletePayment(receiptId, paymentId)
+      detailReceipt = updated
+      detailId = updated.id
+      renderDetail(updated)
+      setNotice(`Payment removed from ${updated.receiptNumber}.`)
+      await list.refresh()
+      view?.dispatchEvent(new CustomEvent('paynote:data-changed'))
+    } catch (error) {
+      showPaymentError(errorMessage(error))
+    }
+  }
+
+  function showPaymentError(message: string) {
+    if (!elements.paymentError) {
+      setNotice(message)
+      return
+    }
+
+    elements.paymentError.textContent = message
+    elements.paymentError.hidden = false
+  }
+
   function renderDetail(receipt: Receipt) {
     elements.detailNumber.textContent = receipt.receiptNumber
     elements.detailMeta.textContent = `${formatDate(receipt.receiptDate)} · ${findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)}`
@@ -422,12 +620,25 @@ export function createReceiptPage(
     elements.detailCustomer.textContent = receipt.customerName ?? 'Walk-in'
     elements.detailProperty.textContent = receipt.propertyName ?? 'No property'
     elements.detailAmount.textContent = formatCurrency(receipt.amountPaise)
+    if (elements.detailDirection) {
+      elements.detailDirection.textContent =
+        RECEIPT_DIRECTION_LABELS[receipt.direction]
+    }
+    if (elements.detailPaid) {
+      elements.detailPaid.textContent = formatCurrency(receipt.paidPaise)
+    }
+    if (elements.detailOutstanding) {
+      elements.detailOutstanding.textContent = formatCurrency(
+        receipt.outstandingPaise,
+      )
+    }
     elements.detailWords.textContent = amountInWords(receipt.amountPaise)
     renderStatus(receipt)
     renderInfo(receipt)
     renderDetails(receipt)
     renderItems(receipt)
     renderText(receipt)
+    renderPayments(receipt)
   }
 
   async function openDetail(id: string) {
@@ -640,6 +851,9 @@ export function createReceiptPage(
   elements.deleteCancel.addEventListener('click', cancelDelete)
   elements.deleteConfirm.addEventListener('click', () => {
     void deleteNow()
+  })
+  elements.paymentForm?.addEventListener('submit', (event) => {
+    void recordPayment(event)
   })
   view?.addEventListener('hashchange', handleRouteChange)
   view?.addEventListener('paynote:data-changed', handleDataChanged)

@@ -1,4 +1,7 @@
 import {
+  RECEIPT_DIRECTION_SHORT_LABELS,
+} from '../domain/receipt-direction.ts'
+import {
   RECEIPT_STATUS_LABELS,
   type ReceiptStatus,
 } from '../domain/receipt-status.ts'
@@ -43,6 +46,7 @@ export function createReceiptList(
   const searchInput = doc.querySelector<HTMLInputElement>('[data-receipt-search]')
   const typeSelect = doc.querySelector<HTMLSelectElement>('[data-receipt-type]')
   const statusSelect = doc.querySelector<HTMLSelectElement>('[data-receipt-status]')
+  const directionSelect = doc.querySelector<HTMLSelectElement>('[data-receipt-direction]')
   const customerSelect = doc.querySelector<HTMLSelectElement>('[data-receipt-customer]')
   const propertySelect = doc.querySelector<HTMLSelectElement>('[data-receipt-property]')
   const fromInput = doc.querySelector<HTMLInputElement>('[data-receipt-from]')
@@ -100,6 +104,10 @@ export function createReceiptList(
       search: search || null,
       receiptType: typeSelect!.value || null,
       status: (statusSelect!.value || null) as ReceiptStatus | null,
+      direction:
+        directionSelect?.value === 'received' || directionSelect?.value === 'paid'
+          ? directionSelect.value
+          : null,
       customerId: customerSelect!.value || null,
       propertyId: propertySelect!.value || null,
       fromDate: fromInput!.value || null,
@@ -114,6 +122,7 @@ export function createReceiptList(
       search ||
         typeSelect!.value ||
         statusSelect!.value ||
+        directionSelect?.value ||
         customerSelect!.value ||
         propertySelect!.value ||
         fromInput!.value ||
@@ -183,6 +192,10 @@ export function createReceiptList(
       date.className = 'table-cell-muted'
       date.textContent = formatDate(receipt.receiptDate)
 
+      const direction = doc.createElement('td')
+      direction.className = 'table-cell-muted'
+      direction.textContent = RECEIPT_DIRECTION_SHORT_LABELS[receipt.direction]
+
       const customer = doc.createElement('td')
       customer.className = 'table-cell-muted'
       customer.textContent = receipt.customerName || '—'
@@ -198,13 +211,19 @@ export function createReceiptList(
       const amount = doc.createElement('td')
       amount.textContent = formatCurrency(receipt.amountPaise)
 
+      const paid = doc.createElement('td')
+      paid.textContent =
+        receipt.outstandingPaise > 0
+          ? `${formatCurrency(receipt.paidPaise)} / ${formatCurrency(receipt.amountPaise)}`
+          : formatCurrency(receipt.paidPaise)
+
       const statusCell = doc.createElement('td')
       const badge = doc.createElement('span')
       badge.className = `badge badge-${statusVariant(receipt.status)}`
       badge.textContent = RECEIPT_STATUS_LABELS[receipt.status]
       statusCell.append(badge)
 
-      row.append(number, date, customer, property, type, amount, statusCell)
+      row.append(number, date, direction, customer, property, type, amount, paid, statusCell)
 
       if (showActions) {
         row.append(createActions(receipt))
@@ -327,10 +346,13 @@ export function createReceiptList(
         [
           'Receipt number',
           'Date',
-          'Customer',
+          'Direction',
+          'Contact',
           'Property',
           'Category',
           'Amount (INR)',
+          'Paid (INR)',
+          'Outstanding (INR)',
           'Payment method',
           'Status',
           'Reference',
@@ -338,10 +360,13 @@ export function createReceiptList(
         items.map((receipt) => [
           receipt.receiptNumber,
           receipt.receiptDate,
+          RECEIPT_DIRECTION_SHORT_LABELS[receipt.direction],
           receipt.customerName ?? '',
           receipt.propertyName ?? '',
           formatLabel(receipt.receiptType),
           (receipt.amountPaise / 100).toFixed(2),
+          (receipt.paidPaise / 100).toFixed(2),
+          (receipt.outstandingPaise / 100).toFixed(2),
           paymentMethodLabel(receipt.paymentMethod),
           RECEIPT_STATUS_LABELS[receipt.status],
           receipt.referenceNumber ?? '',
@@ -393,6 +418,9 @@ export function createReceiptList(
     searchInput!.value = ''
     typeSelect!.value = ''
     statusSelect!.value = ''
+    if (directionSelect) {
+      directionSelect.value = ''
+    }
     customerSelect!.value = ''
     propertySelect!.value = ''
     fromInput!.value = ''
@@ -421,6 +449,7 @@ export function createReceiptList(
   searchInput.addEventListener('input', onSearch)
   typeSelect.addEventListener('change', onFilterChange)
   statusSelect.addEventListener('change', onFilterChange)
+  directionSelect?.addEventListener('change', onFilterChange)
   customerSelect.addEventListener('change', onFilterChange)
   propertySelect.addEventListener('change', onFilterChange)
   fromInput.addEventListener('change', onFromChange)
@@ -451,6 +480,7 @@ export function createReceiptList(
       searchInput.removeEventListener('input', onSearch)
       typeSelect.removeEventListener('change', onFilterChange)
       statusSelect.removeEventListener('change', onFilterChange)
+      directionSelect?.removeEventListener('change', onFilterChange)
       customerSelect.removeEventListener('change', onFilterChange)
       propertySelect.removeEventListener('change', onFilterChange)
       fromInput.removeEventListener('change', onFromChange)
@@ -467,6 +497,8 @@ export function statusVariant(status: ReceiptStatus): string {
   switch (status) {
     case 'paid':
       return 'success'
+    case 'partial':
+      return 'brand'
     case 'cancelled':
       return 'danger'
     case 'draft':

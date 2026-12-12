@@ -92,10 +92,14 @@ interface FormElements {
   save: HTMLButtonElement
   cancel: HTMLButtonElement
   category: HTMLSelectElement
+  direction: HTMLSelectElement | null
   customer: HTMLSelectElement
   property: HTMLSelectElement
   date: HTMLInputElement
   amount: HTMLInputElement
+  initialPayment: HTMLElement | null
+  paidNow: HTMLInputElement | null
+  account: HTMLInputElement | null
   paymentMethod: HTMLSelectElement
   referenceLabel: HTMLElement | null
   status: HTMLSelectElement
@@ -147,10 +151,14 @@ function queryElements(doc: Document): FormElements {
     save: doc.querySelector<HTMLButtonElement>('[data-receipt-save]')!,
     cancel: doc.querySelector<HTMLButtonElement>('[data-receipt-cancel]')!,
     category: doc.querySelector<HTMLSelectElement>('[data-receipt-input="receiptType"]')!,
+    direction: doc.querySelector<HTMLSelectElement>('[data-receipt-input="direction"]'),
     customer: doc.querySelector<HTMLSelectElement>('[data-receipt-input="customerId"]')!,
     property: doc.querySelector<HTMLSelectElement>('[data-receipt-input="propertyId"]')!,
     date: doc.querySelector<HTMLInputElement>('[data-receipt-input="receiptDate"]')!,
     amount: doc.querySelector<HTMLInputElement>('[data-receipt-input="amount"]')!,
+    initialPayment: doc.querySelector<HTMLElement>('[data-receipt-initial-payment]'),
+    paidNow: doc.querySelector<HTMLInputElement>('[data-receipt-input="paidNow"]'),
+    account: doc.querySelector<HTMLInputElement>('[data-receipt-input="account"]'),
     paymentMethod: doc.querySelector<HTMLSelectElement>('[data-receipt-input="paymentMethod"]')!,
     referenceLabel: doc.querySelector<HTMLElement>('[data-receipt-reference-label]'),
     status: doc.querySelector<HTMLSelectElement>('[data-receipt-input="status"]')!,
@@ -241,6 +249,7 @@ export function createReceiptForm(
   let open = false
   let customers: Customer[] = []
   let properties: Property[] = []
+  let paymentTouched = false
 
   function setNotice(message: string) {
     if (elements.notice) {
@@ -619,6 +628,20 @@ export function createReceiptForm(
       elements.customMonthsField.hidden =
         !rentMode || billingPeriodValue !== 'custom'
     }
+
+    const initialPaymentEditable =
+      !editingId &&
+      values.status !== 'draft' &&
+      values.status !== 'cancelled'
+
+    if (elements.initialPayment) {
+      elements.initialPayment.hidden = !initialPaymentEditable
+    }
+
+    if (elements.paidNow && initialPaymentEditable && !paymentTouched) {
+      elements.paidNow.value =
+        totals.netPaise > 0 ? (totals.netPaise / 100).toFixed(2) : ''
+    }
   }
 
   function markDirty() {
@@ -674,13 +697,17 @@ export function createReceiptForm(
 
     editingId = null
     dirty = false
+    paymentTouched = false
     setFormValues(doc, 'receipt', {
       receiptType: 'rent',
+      direction: 'received',
       customerId: '',
       propertyId: '',
       receiptDate: formatDateInput(new Date()),
       paymentPeriod: '',
       paymentMethod: getAppPreferences().defaultPaymentMethod,
+      paidNow: '',
+      account: 'cash',
       referenceNumber: '',
       description: '',
       notes: '',
@@ -703,11 +730,14 @@ export function createReceiptForm(
   function applyValues(values: Partial<ReceiptFormValues>) {
     setFormValues(doc, 'receipt', {
       receiptType: values.receiptType ?? 'rent',
+      direction: values.direction ?? 'received',
       customerId: values.customerId ?? '',
       propertyId: values.propertyId ?? '',
       receiptDate: values.receiptDate ?? formatDateInput(new Date()),
       paymentPeriod: values.paymentPeriod ?? '',
       paymentMethod: values.paymentMethod ?? getAppPreferences().defaultPaymentMethod,
+      paidNow: values.paidNow ?? '',
+      account: values.account ?? 'cash',
       referenceNumber: values.referenceNumber ?? '',
       description: values.description ?? '',
       notes: values.notes ?? '',
@@ -820,6 +850,7 @@ export function createReceiptForm(
     open = true
     resetForm()
     editingId = receipt.id
+    paymentTouched = true
     elements.panel.hidden = false
     elements.title.textContent = `Edit ${receipt.receiptNumber}`
     elements.save.textContent = 'Save changes'
@@ -828,6 +859,7 @@ export function createReceiptForm(
     statusOptions(receipt.status)
     applyValues({
       receiptType: receipt.receiptType,
+      direction: receipt.direction,
       customerId: receipt.customerId ?? '',
       propertyId: receipt.propertyId ?? '',
       receiptDate: receipt.receiptDate,
@@ -867,6 +899,7 @@ export function createReceiptForm(
     )
     applyValues({
       receiptType: receipt.receiptType,
+      direction: receipt.direction,
       customerId: receipt.customerId ?? '',
       propertyId: receipt.propertyId ?? '',
       receiptDate: formatDateInput(new Date()),
@@ -897,11 +930,14 @@ export function createReceiptForm(
 
     return {
       receiptType: values.receiptType ?? '',
+      direction: values.direction ?? 'received',
       customerId: values.customerId ?? '',
       propertyId: values.propertyId ?? '',
       receiptDate: values.receiptDate ?? '',
       paymentPeriod: values.paymentPeriod ?? '',
       paymentMethod: values.paymentMethod ?? '',
+      paidNow: values.paidNow ?? '',
+      account: values.account ?? 'cash',
       referenceNumber: values.referenceNumber ?? '',
       description: values.description ?? '',
       notes: values.notes ?? '',
@@ -1120,6 +1156,9 @@ export function createReceiptForm(
   }
 
   elements.amount.addEventListener('input', updateTotals)
+  elements.paidNow?.addEventListener('input', () => {
+    paymentTouched = true
+  })
   elements.addItem.addEventListener('click', () => {
     elements.items.append(createItemRow())
     markDirty()

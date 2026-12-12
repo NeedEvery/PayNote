@@ -11,6 +11,10 @@ import {
   paymentMethodLabel,
   paymentReferenceLabel,
 } from './receipt-categories.ts'
+import {
+  RECEIPT_DIRECTION_LABELS,
+  type ReceiptDirection,
+} from './receipt-direction.ts'
 import { RECEIPT_STATUS_LABELS } from './receipt-status.ts'
 import type { BusinessProfile } from './settings.ts'
 import { amountInWords } from './words.ts'
@@ -30,6 +34,17 @@ export interface PrintableReceipt {
   receiptNumber: string
   receiptDate: string
   status: string
+  direction: ReceiptDirection
+  directionLabel: string
+  paidPaise: number
+  outstandingPaise: number
+  payments: Array<{
+    paymentDate: string
+    amountPaise: number
+    paymentMethod: string
+    account: string
+    referenceNumber: string
+  }>
   receiptType?: string
   category: string
   customerName: string
@@ -99,6 +114,17 @@ export function buildPrintableReceipt(
     receiptNumber: receipt.receiptNumber,
     receiptDate: receipt.receiptDate,
     status: RECEIPT_STATUS_LABELS[receipt.status],
+    direction: receipt.direction,
+    directionLabel: RECEIPT_DIRECTION_LABELS[receipt.direction],
+    paidPaise: receipt.paidPaise,
+    outstandingPaise: receipt.outstandingPaise,
+    payments: receipt.payments.map((payment) => ({
+      paymentDate: payment.paymentDate,
+      amountPaise: payment.amountPaise,
+      paymentMethod: paymentMethodLabel(payment.paymentMethod),
+      account: payment.account,
+      referenceNumber: payment.referenceNumber ?? '',
+    })),
     receiptType: receipt.receiptType,
     category: category?.label ?? receipt.receiptType,
     customerName: receipt.customerName ?? '',

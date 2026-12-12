@@ -587,7 +587,7 @@ function normalizeInitialPayment(
 function resolveInitialPayment(
   receipt: NormalizedReceipt,
 ): NormalizedPayment | null {
-  if (receipt.status === 'cancelled' || receipt.amountPaise <= 0) {
+  if (receipt.status === 'cancelled' || receipt.status === 'draft' || receipt.amountPaise <= 0) {
     return null
   }
 

@@ -5,7 +5,7 @@ import { nowIso } from './validation.ts'
 
 export function writeAuditLog(
   db: Database,
-  action: 'create' | 'update' | 'delete',
+  action: 'create' | 'update' | 'delete' | 'payment' | 'payment-delete',
   entityType: 'customer' | 'property' | 'receipt',
   entityId: string,
   details?: Record<string, unknown>,

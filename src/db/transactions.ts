@@ -62,7 +62,7 @@ export function createTransaction(db: Database, input: TransactionInput): Transa
   return getTransaction(db,id)
 }
 export function updateTransaction(db: Database, id: string, input: TransactionInput): TransactionRecord {
-  const existing=getTransaction(db,id); if(existing.receiptId) throw new DbValidationError('Receipt-linked income cannot be edited here. Edit the receipt instead.')
+  const existing=getTransaction(db,id); if(existing.receiptId) throw new DbValidationError('Receipt-linked transactions cannot be edited here. Edit the receipt instead.')
   if(!['income','expense','transfer'].includes(input.kind)) throw new DbValidationError('Transaction type is invalid.')
   const amountPaise=requireNonNegativeInteger(input.amountPaise,'Amount'); if(amountPaise<=0) throw new DbValidationError('Amount must be greater than zero.')
   const transactionDate=requireDate(input.transactionDate,'Date'); const category=requireText(input.category,'Category',80)
@@ -73,13 +73,6 @@ export function updateTransaction(db: Database, id: string, input: TransactionIn
   return getTransaction(db,id)
 }
 export function deleteTransaction(db: Database, id: string): void {
-  const existing=getTransaction(db,id); if(existing.receiptId) throw new DbValidationError('Receipt-linked income cannot be deleted here. Delete/cancel the receipt instead.')
+  const existing=getTransaction(db,id); if(existing.receiptId) throw new DbValidationError('Receipt-linked transactions cannot be deleted here. Delete/cancel the receipt instead.')
   db.exec(`DELETE FROM transactions WHERE profile=? AND id=?`, {bind:[getDatabaseProfile(),id]})
-}
-export function syncReceiptIncomeTransaction(db: Database, receipt: any): void {
-  const profile=getDatabaseProfile(); const existing=db.selectObject(`SELECT id, account FROM transactions WHERE profile=? AND receipt_id=?`, [profile, receipt.id]) as any
-  const status = receipt.status === 'cancelled' ? 'void' : 'active'; const now=nowIso()
-  const account = rowText((existing ?? {}), 'account') || 'cash'
-  if(existing?.id){ db.exec(`UPDATE transactions SET kind='income',category=?,account=?,amount_paise=?,transaction_date=?,payment_method=?,contact_id=?,property_id=?,description=?,notes=?,status=?,updated_at=? WHERE profile=? AND id=?`, {bind:[receipt.receiptType, account, Number(receipt.amountPaise||0), receipt.receiptDate, receipt.paymentMethod||'cash', receipt.customerId??null, receipt.propertyId??null, receipt.description??null, receipt.notes??null, status, now, profile, existing.id]}); return }
-  db.exec(`INSERT INTO transactions (id,profile,kind,category,account,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, {bind:[newId(),profile,'income',receipt.receiptType,account,Number(receipt.amountPaise||0),receipt.receiptDate,receipt.paymentMethod||'cash',receipt.customerId??null,receipt.propertyId??null,receipt.id,null,receipt.description??null,receipt.notes??null,status,now,now]})
 }

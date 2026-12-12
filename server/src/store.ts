@@ -27,6 +27,25 @@ function nowIso() {
   return new Date().toISOString()
 }
 
+const RECEIPT_STATUSES = ['draft', 'issued', 'partial', 'paid', 'cancelled'] as const
+
+function normalizeReceiptStatus(value: unknown): string {
+  const status = String(value ?? '').trim()
+  return (RECEIPT_STATUSES as readonly string[]).includes(status) ? status : 'issued'
+}
+
+function receiptColumns(): string {
+  const paid = `COALESCE((SELECT SUM(rp.amount_paise) FROM receipt_payments rp WHERE rp.workspace_id=r.workspace_id AND rp.profile=r.profile AND rp.receipt_id=r.id AND rp.deleted_at IS NULL),0)`
+  return `r.id, r.receipt_number as receiptNumber, r.receipt_type as receiptType, r.direction,
+          r.customer_id as customerId, c.full_name as customerName,
+          r.property_id as propertyId, p.name as propertyName, p.property_type as propertyType, r.receipt_date as receiptDate,
+          r.payment_period as paymentPeriod, r.amount_paise as amountPaise,
+          ${paid} as paidPaise,
+          (r.amount_paise - ${paid}) as outstandingPaise,
+          r.payment_method as paymentMethod, r.status,
+          r.reference_number as referenceNumber, r.description, r.notes, r.created_at as createdAt, r.updated_at as updatedAt`
+}
+
 function fnv1aHex(value: string): string {
   let hash = 0x811c9dc5
   for (let i = 0; i < value.length; i += 1) {
@@ -560,16 +579,14 @@ export class ServerStore {
     if (options.customerId) { where.push('r.customer_id=?'); bind.push(options.customerId) }
     if (options.propertyId) { where.push('r.property_id=?'); bind.push(options.propertyId) }
     if (options.receiptType) { where.push('r.receipt_type=?'); bind.push(options.receiptType) }
+    if (options.direction) { where.push('r.direction=?'); bind.push(options.direction === 'paid' ? 'paid' : 'received') }
     if (options.status) { where.push('r.status=?'); bind.push(options.status) }
     if (options.fromDate) { where.push('r.receipt_date>=?'); bind.push(options.fromDate) }
     if (options.toDate) { where.push('r.receipt_date<=?'); bind.push(options.toDate) }
     const whereSql = `WHERE ${where.join(' AND ')}`
     const total = Number(this.db.selectValue(`SELECT COUNT(*) FROM receipts r ${whereSql}`, bind) ?? 0)
     const items = this.db.selectObjects(
-      `SELECT r.id, r.receipt_number as receiptNumber, r.receipt_type as receiptType, r.customer_id as customerId, c.full_name as customerName,
-              r.property_id as propertyId, p.name as propertyName, p.property_type as propertyType, r.receipt_date as receiptDate,
-              r.payment_period as paymentPeriod, r.amount_paise as amountPaise, r.payment_method as paymentMethod, r.status,
-              r.reference_number as referenceNumber, r.description, r.notes, r.created_at as createdAt, r.updated_at as updatedAt
+      `SELECT ${receiptColumns()}
        FROM receipts r
        LEFT JOIN customers c ON c.id=r.customer_id
        LEFT JOIN properties p ON p.id=r.property_id
@@ -583,10 +600,7 @@ export class ServerStore {
 
   getReceipt(ctx: StoreContext, id: string) {
     const row = this.db.selectObject(
-      `SELECT r.id, r.receipt_number as receiptNumber, r.receipt_type as receiptType, r.customer_id as customerId, c.full_name as customerName,
-              r.property_id as propertyId, p.name as propertyName, p.property_type as propertyType, r.receipt_date as receiptDate,
-              r.payment_period as paymentPeriod, r.amount_paise as amountPaise, r.payment_method as paymentMethod, r.status,
-              r.reference_number as referenceNumber, r.description, r.notes, r.created_at as createdAt, r.updated_at as updatedAt
+      `SELECT ${receiptColumns()}
        FROM receipts r
        LEFT JOIN customers c ON c.id=r.customer_id
        LEFT JOIN properties p ON p.id=r.property_id
@@ -596,7 +610,15 @@ export class ServerStore {
     if (!row) throw new Error('Receipt not found.')
     const details = this.db.selectObjects(`SELECT field_key as fieldKey, field_value as fieldValue FROM receipt_details WHERE receipt_id=? ORDER BY id ASC`, [id])
     const items = this.db.selectObjects(`SELECT description, quantity, rate_paise as ratePaise, discount_paise as discountPaise, line_total_paise as lineTotalPaise FROM receipt_items WHERE receipt_id=? ORDER BY sort_order ASC, id ASC`, [id])
-    return { ...row, details, items }
+    const payments = this.db.selectObjects(
+      `SELECT id, receipt_id as receiptId, amount_paise as amountPaise, payment_date as paymentDate, payment_method as paymentMethod,
+              account, reference_number as referenceNumber, notes, transaction_id as transactionId, created_at as createdAt
+       FROM receipt_payments
+       WHERE workspace_id=? AND profile=? AND receipt_id=? AND deleted_at IS NULL
+       ORDER BY payment_date ASC, created_at ASC`,
+      [ctx.userId, ctx.profile, id],
+    )
+    return { ...row, details, items, payments }
   }
 
   private nextReceiptNumber(ctx: StoreContext, receiptDate: string, now: string): string {
@@ -637,19 +659,70 @@ export class ServerStore {
     })
   }
 
-  private syncReceiptTransaction(ctx: StoreContext, receipt: any) {
+  private insertReceiptPayment(ctx: StoreContext, receipt: any, input: any) {
     const now = nowIso()
-    const existing = this.db.selectObject(`SELECT id FROM transactions WHERE workspace_id=? AND profile=? AND receipt_id=? AND deleted_at IS NULL`, [ctx.userId, ctx.profile, receipt.id]) as any
+    const paymentId = randomUUID()
+    const transactionId = randomUUID()
+    const amountPaise = Math.trunc(Number(input?.amountPaise ?? 0))
+    if (!Number.isFinite(amountPaise) || amountPaise <= 0) throw new Error('Payment amount must be greater than zero.')
+    const paymentDate = String(input?.paymentDate ?? receipt.receiptDate ?? '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) throw new Error('Payment date is required.')
+    const paymentMethod = String(input?.paymentMethod ?? receipt.paymentMethod ?? 'cash').trim() || 'cash'
+    const account = String(input?.account ?? 'cash').trim() || 'cash'
+    const kind = receipt.direction === 'paid' ? 'expense' : 'income'
+    this.db.exec(
+      `INSERT INTO transactions (id,workspace_id,profile,kind,category,account,counterparty_account,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      { bind: [transactionId, ctx.userId, ctx.profile, kind, receipt.receiptType, account, null, amountPaise, paymentDate, paymentMethod, receipt.customerId ?? null, receipt.propertyId ?? null, receipt.id, null, receipt.description ?? null, input?.notes ?? receipt.notes ?? null, 'active', now, now] },
+    )
+    this.db.exec(
+      `INSERT INTO receipt_payments (id, workspace_id, profile, receipt_id, amount_paise, payment_date, payment_method, account, reference_number, notes, transaction_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      { bind: [paymentId, ctx.userId, ctx.profile, receipt.id, amountPaise, paymentDate, paymentMethod, account, input?.referenceNumber ?? null, input?.notes ?? null, transactionId, now] },
+    )
+    return paymentId
+  }
+
+  private syncReceiptPaymentTransactions(ctx: StoreContext, receiptId: string) {
+    const receipt = this.getReceipt(ctx, receiptId) as any
     const status = receipt.status === 'cancelled' ? 'void' : 'active'
-    if (existing?.id) {
-      this.db.exec(`UPDATE transactions SET kind='income',category=?,amount_paise=?,transaction_date=?,payment_method=?,contact_id=?,property_id=?,description=?,notes=?,status=?,updated_at=? WHERE workspace_id=? AND profile=? AND id=?`,
-        { bind:[receipt.receiptType, Number(receipt.amountPaise||0), receipt.receiptDate, receipt.paymentMethod || 'cash', receipt.customerId ?? null, receipt.propertyId ?? null, receipt.description ?? null, receipt.notes ?? null, status, now, ctx.userId, ctx.profile, existing.id] })
-      return
+    const kind = receipt.direction === 'paid' ? 'expense' : 'income'
+    const now = nowIso()
+    for (const payment of (receipt.payments ?? [])) {
+      if (payment.transactionId) {
+        this.db.exec(
+          `UPDATE transactions SET kind=?,category=?,account=?,amount_paise=?,transaction_date=?,payment_method=?,contact_id=?,property_id=?,description=?,notes=?,status=?,updated_at=?
+           WHERE workspace_id=? AND profile=? AND id=?`,
+          { bind: [kind, receipt.receiptType, payment.account || 'cash', Number(payment.amountPaise ?? 0), payment.paymentDate, payment.paymentMethod || 'cash', receipt.customerId ?? null, receipt.propertyId ?? null, receipt.description ?? null, payment.notes ?? receipt.notes ?? null, status, now, ctx.userId, ctx.profile, payment.transactionId] },
+        )
+        continue
+      }
+      const transactionId = randomUUID()
+      this.db.exec(
+        `INSERT INTO transactions (id,workspace_id,profile,kind,category,account,counterparty_account,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        { bind: [transactionId, ctx.userId, ctx.profile, kind, receipt.receiptType, payment.account || 'cash', null, Number(payment.amountPaise ?? 0), payment.paymentDate, payment.paymentMethod || 'cash', receipt.customerId ?? null, receipt.propertyId ?? null, receipt.id, null, receipt.description ?? null, payment.notes ?? receipt.notes ?? null, status, now, now] },
+      )
+      this.db.exec(`UPDATE receipt_payments SET transaction_id=? WHERE id=? AND workspace_id=? AND profile=?`, { bind: [transactionId, payment.id, ctx.userId, ctx.profile] })
     }
-    const id = randomUUID()
-    this.db.exec(`INSERT INTO transactions (id,workspace_id,profile,kind,category,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      { bind:[id, ctx.userId, ctx.profile, 'income', receipt.receiptType, Number(receipt.amountPaise||0), receipt.receiptDate, receipt.paymentMethod || 'cash', receipt.customerId ?? null, receipt.propertyId ?? null, receipt.id, null, receipt.description ?? null, receipt.notes ?? null, status, now, now] })
+  }
+
+  private applyReceiptStatus(ctx: StoreContext, receiptId: string, storedStatus: string) {
+    const row = this.db.selectObject(
+      `SELECT r.status, r.amount_paise as amountPaise,
+              COALESCE((SELECT SUM(rp.amount_paise) FROM receipt_payments rp WHERE rp.workspace_id=r.workspace_id AND rp.profile=r.profile AND rp.receipt_id=r.id AND rp.deleted_at IS NULL),0) as paidPaise
+       FROM receipts r WHERE r.workspace_id=? AND r.profile=? AND r.id=?`,
+      [ctx.userId, ctx.profile, receiptId],
+    ) as any
+    if (!row) throw new Error('Receipt not found.')
+    let derived = storedStatus
+    if (storedStatus !== 'cancelled' && storedStatus !== 'draft') {
+      const paid = Number(row.paidPaise ?? 0)
+      const amount = Number(row.amountPaise ?? 0)
+      derived = paid <= 0 ? 'issued' : paid >= amount ? 'paid' : 'partial'
+    }
+    this.db.exec(`UPDATE receipts SET status=?, updated_at=? WHERE workspace_id=? AND profile=? AND id=?`, { bind: [derived, nowIso(), ctx.userId, ctx.profile, receiptId] })
+    return derived
   }
 
   createReceipt(ctx: StoreContext, input: any) {
@@ -663,16 +736,33 @@ export class ServerStore {
     if (!paymentMethod) throw new Error('Payment method is required.')
     const amountPaise = Math.trunc(Number(input.amountPaise))
     if (!Number.isFinite(amountPaise) || amountPaise <= 0) throw new Error('Amount must be greater than zero.')
+    const direction = input.direction === 'paid' ? 'paid' : 'received'
+    const status = normalizeReceiptStatus(input.status)
     return this.db.transaction('IMMEDIATE', () => {
       const receiptNumber = this.nextReceiptNumber(ctx, receiptDate, now)
       this.db.exec(
-        `INSERT INTO receipts (id, workspace_id, profile, receipt_number, receipt_type, customer_id, property_id, receipt_date, payment_period, amount_paise, payment_method, reference_number, description, notes, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        { bind: [id, ctx.userId, ctx.profile, receiptNumber, receiptType, input.customerId ?? null, input.propertyId ?? null, receiptDate, input.paymentPeriod ?? null, amountPaise, paymentMethod, input.referenceNumber ?? null, input.description ?? null, input.notes ?? null, String(input.status ?? 'issued'), now, now] },
+        `INSERT INTO receipts (id, workspace_id, profile, receipt_number, receipt_type, direction, customer_id, property_id, receipt_date, payment_period, amount_paise, payment_method, reference_number, description, notes, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        { bind: [id, ctx.userId, ctx.profile, receiptNumber, receiptType, direction, input.customerId ?? null, input.propertyId ?? null, receiptDate, input.paymentPeriod ?? null, amountPaise, paymentMethod, input.referenceNumber ?? null, input.description ?? null, input.notes ?? null, status, now, now] },
       )
       this.replaceReceiptChildren(id, input)
-      const receipt = this.getReceipt(ctx, id) as any
-      this.syncReceiptTransaction(ctx, receipt)
+      if (status !== 'cancelled' && status !== 'draft' && amountPaise > 0) {
+        const initial = input.initialPayment === undefined ? { amountPaise } : input.initialPayment
+        if (initial && Number(initial.amountPaise ?? 0) > 0) {
+          const paymentAmount = Math.trunc(Number(initial.amountPaise))
+          if (paymentAmount > amountPaise) throw new Error('Payment cannot be more than the receipt amount.')
+          const receipt = this.getReceipt(ctx, id) as any
+          this.insertReceiptPayment(ctx, receipt, {
+            amountPaise: paymentAmount,
+            paymentDate: initial.paymentDate ?? receiptDate,
+            paymentMethod: initial.paymentMethod ?? paymentMethod,
+            account: initial.account ?? 'cash',
+            referenceNumber: initial.referenceNumber ?? input.referenceNumber ?? null,
+            notes: initial.notes ?? null,
+          })
+        }
+      }
+      this.applyReceiptStatus(ctx, id, status)
       return this.getReceipt(ctx, id)
     })
   }
@@ -689,14 +779,49 @@ export class ServerStore {
       if (!paymentMethod) throw new Error('Payment method is required.')
       const amountPaise = Math.trunc(Number(input.amountPaise))
       if (!Number.isFinite(amountPaise) || amountPaise <= 0) throw new Error('Amount must be greater than zero.')
+      if (amountPaise < Number(existing.paidPaise ?? 0)) throw new Error('Amount cannot be less than the amount already paid on this receipt.')
+      const direction = input.direction === undefined ? existing.direction : input.direction === 'paid' ? 'paid' : 'received'
+      const status = normalizeReceiptStatus(input.status ?? existing.status)
       this.db.exec(
-        `UPDATE receipts SET receipt_type=?, customer_id=?, property_id=?, receipt_date=?, payment_period=?, amount_paise=?, payment_method=?, reference_number=?, description=?, notes=?, status=?, updated_at=?
+        `UPDATE receipts SET receipt_type=?, direction=?, customer_id=?, property_id=?, receipt_date=?, payment_period=?, amount_paise=?, payment_method=?, reference_number=?, description=?, notes=?, status=?, updated_at=?
          WHERE workspace_id=? AND profile=? AND id=?`,
-        { bind: [receiptType, input.customerId ?? null, input.propertyId ?? null, receiptDate, input.paymentPeriod ?? null, amountPaise, paymentMethod, input.referenceNumber ?? null, input.description ?? null, input.notes ?? null, String(input.status ?? existing.status ?? 'issued'), now, ctx.userId, ctx.profile, id] },
+        { bind: [receiptType, direction, input.customerId ?? null, input.propertyId ?? null, receiptDate, input.paymentPeriod ?? null, amountPaise, paymentMethod, input.referenceNumber ?? null, input.description ?? null, input.notes ?? null, status, now, ctx.userId, ctx.profile, id] },
       )
       this.replaceReceiptChildren(id, input)
+      this.applyReceiptStatus(ctx, id, status)
+      this.syncReceiptPaymentTransactions(ctx, id)
+      return this.getReceipt(ctx, id)
+    })
+  }
+
+  addReceiptPayment(ctx: StoreContext, id: string, input: any) {
+    return this.db.transaction('IMMEDIATE', () => {
       const receipt = this.getReceipt(ctx, id) as any
-      this.syncReceiptTransaction(ctx, receipt)
+      if (receipt.status === 'cancelled') throw new Error('Cancelled receipts cannot receive payments.')
+      if (receipt.status === 'draft') throw new Error('Issue the receipt before recording a payment.')
+      if (Number(receipt.outstandingPaise ?? 0) <= 0) throw new Error('This receipt is already fully paid.')
+      const amountPaise = Math.trunc(Number(input?.amountPaise ?? 0))
+      if (!Number.isFinite(amountPaise) || amountPaise <= 0) throw new Error('Payment amount must be greater than zero.')
+      if (amountPaise > Number(receipt.outstandingPaise ?? 0)) throw new Error('Payment cannot be more than the outstanding amount.')
+      this.insertReceiptPayment(ctx, receipt, input)
+      this.applyReceiptStatus(ctx, id, receipt.status)
+      return this.getReceipt(ctx, id)
+    })
+  }
+
+  deleteReceiptPayment(ctx: StoreContext, id: string, paymentId: string) {
+    return this.db.transaction('IMMEDIATE', () => {
+      const receipt = this.getReceipt(ctx, id) as any
+      const payment = this.db.selectObject(
+        `SELECT id, transaction_id as transactionId FROM receipt_payments WHERE workspace_id=? AND profile=? AND receipt_id=? AND id=? AND deleted_at IS NULL`,
+        [ctx.userId, ctx.profile, id, paymentId],
+      ) as any
+      if (!payment) throw new Error('Receipt payment not found.')
+      if (payment.transactionId) {
+        this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=? AND id=?`, { bind: [ctx.userId, ctx.profile, payment.transactionId] })
+      }
+      this.db.exec(`DELETE FROM receipt_payments WHERE workspace_id=? AND profile=? AND receipt_id=? AND id=?`, { bind: [ctx.userId, ctx.profile, id, paymentId] })
+      this.applyReceiptStatus(ctx, id, receipt.status)
       return this.getReceipt(ctx, id)
     })
   }
@@ -704,6 +829,9 @@ export class ServerStore {
   deleteReceipt(ctx: StoreContext, id: string) {
     this.getReceipt(ctx, id)
     this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=? AND receipt_id=?`, { bind: [ctx.userId, ctx.profile, id] })
+    this.db.exec(`DELETE FROM receipt_payments WHERE workspace_id=? AND profile=? AND receipt_id=?`, { bind: [ctx.userId, ctx.profile, id] })
+    this.db.exec(`DELETE FROM receipt_details WHERE receipt_id=?`, [id])
+    this.db.exec(`DELETE FROM receipt_items WHERE receipt_id=?`, [id])
     this.db.exec(`DELETE FROM receipts WHERE workspace_id=? AND profile=? AND id=?`, { bind: [ctx.userId, ctx.profile, id] })
     return null
   }
@@ -849,8 +977,31 @@ export class ServerStore {
     // simple outstanding approximation: principal - total payments (global) is imperfect but safe; compute per direction below
     const lentRows = this.db.selectObjects(`SELECT l.id,l.principal_paise as p, COALESCE((SELECT SUM(amount_paise) FROM loan_payments WHERE loan_id=l.id),0) as paid FROM loans l WHERE l.workspace_id=? AND l.profile=? AND l.direction='lent' AND l.status='active' AND l.deleted_at IS NULL`, [ctx.userId, ctx.profile]) as any[]
     const borRows = this.db.selectObjects(`SELECT l.id,l.principal_paise as p, COALESCE((SELECT SUM(amount_paise) FROM loan_payments WHERE loan_id=l.id),0) as paid FROM loans l WHERE l.workspace_id=? AND l.profile=? AND l.direction='borrowed' AND l.status='active' AND l.deleted_at IS NULL`, [ctx.userId, ctx.profile]) as any[]
-    const receivablePaise = lentRows.reduce((s,r)=>s+Math.max(0,Number(r.p)-Number(r.paid)),0)
-    const payablePaise = borRows.reduce((s,r)=>s+Math.max(0,Number(r.p)-Number(r.paid)),0)
+    const receivableFromLoans = lentRows.reduce((s,r)=>s+Math.max(0,Number(r.p)-Number(r.paid)),0)
+    const payableFromLoans = borRows.reduce((s,r)=>s+Math.max(0,Number(r.p)-Number(r.paid)),0)
+
+    const receiptOutWhere = ['r.workspace_id=?','r.profile=?','r.deleted_at IS NULL',"r.status IN ('issued','partial')"]
+    const receiptOutBind: unknown[] = [ctx.userId, ctx.profile]
+    if (options?.fromDate) { receiptOutWhere.push('r.receipt_date>=?'); receiptOutBind.push(options.fromDate) }
+    if (options?.toDate) { receiptOutWhere.push('r.receipt_date<=?'); receiptOutBind.push(options.toDate) }
+    if (options?.customerId) { receiptOutWhere.push('r.customer_id=?'); receiptOutBind.push(options.customerId) }
+    if (options?.propertyId) { receiptOutWhere.push('r.property_id=?'); receiptOutBind.push(options.propertyId) }
+    const receiptOut = this.db.selectObject(
+      `SELECT
+        COALESCE(SUM(CASE WHEN r.direction='received' AND COALESCE(rp.paid,0) < r.amount_paise THEN r.amount_paise - COALESCE(rp.paid,0) ELSE 0 END),0) as receivablePaise,
+        COALESCE(SUM(CASE WHEN r.direction='paid' AND COALESCE(rp.paid,0) < r.amount_paise THEN r.amount_paise - COALESCE(rp.paid,0) ELSE 0 END),0) as payablePaise
+       FROM receipts r
+       LEFT JOIN (
+         SELECT receipt_id, SUM(amount_paise) as paid
+         FROM receipt_payments
+         WHERE workspace_id=? AND profile=? AND deleted_at IS NULL
+         GROUP BY receipt_id
+       ) rp ON rp.receipt_id=r.id
+       WHERE ${receiptOutWhere.join(' AND ')}`,
+      [ctx.userId, ctx.profile, ...receiptOutBind],
+    ) as any
+    const receivablePaise = receivableFromLoans + Number(receiptOut?.receivablePaise ?? 0)
+    const payablePaise = payableFromLoans + Number(receiptOut?.payablePaise ?? 0)
 
     const byIncomeCategory = this.db.selectObjects(`SELECT category as key, category as label, COUNT(*) as count, COALESCE(SUM(amount_paise),0) as totalPaise FROM transactions ${txWhereSql} AND kind='income' GROUP BY category ORDER BY totalPaise DESC`, txBind) as any[]
     const byExpenseCategory = this.db.selectObjects(`SELECT category as key, category as label, COUNT(*) as count, COALESCE(SUM(amount_paise),0) as totalPaise FROM transactions ${txWhereSql} AND kind='expense' GROUP BY category ORDER BY totalPaise DESC`, txBind) as any[]
@@ -882,6 +1033,7 @@ export class ServerStore {
       this.db.exec(`DELETE FROM loan_payments WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM loans WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM transactions WHERE workspace_id=?`, [userId])
+      this.db.exec(`DELETE FROM receipt_payments WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=?)`, [userId])
       this.db.exec(`DELETE FROM receipt_items WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=?)`, [userId])
       this.db.exec(`DELETE FROM receipt_details WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=?)`, [userId])
       this.db.exec(`DELETE FROM receipts WHERE workspace_id=?`, [userId])
@@ -898,6 +1050,7 @@ export class ServerStore {
       this.db.exec(`DELETE FROM loan_payments WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM loans WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM receipt_payments WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM receipt_items WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM receipt_details WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM receipts WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
@@ -923,7 +1076,7 @@ export class ServerStore {
     const customers = this.db.selectObjects(`SELECT id, full_name as fullName, phone, email, address, notes, created_at as createdAt, updated_at as updatedAt FROM customers WHERE workspace_id=? AND profile=? AND deleted_at IS NULL`, [ctx.userId, ctx.profile])
     const properties = this.db.selectObjects(`SELECT id, name, property_type as propertyType, property_number as propertyNumber, address, description, notes, created_at as createdAt, updated_at as updatedAt FROM properties WHERE workspace_id=? AND profile=? AND deleted_at IS NULL`, [ctx.userId, ctx.profile])
     const receipts = this.db.selectObjects(
-      `SELECT r.id, r.receipt_number as receiptNumber, r.receipt_type as receiptType, r.customer_id as customerId, c.full_name as customerName,
+      `SELECT r.id, r.receipt_number as receiptNumber, r.receipt_type as receiptType, r.direction, r.customer_id as customerId, c.full_name as customerName,
               r.property_id as propertyId, p.name as propertyName, p.property_type as propertyType, r.receipt_date as receiptDate,
               r.payment_period as paymentPeriod, r.amount_paise as amountPaise, r.payment_method as paymentMethod, r.status,
               r.reference_number as referenceNumber, r.description, r.notes, r.created_at as createdAt, r.updated_at as updatedAt
@@ -939,6 +1092,7 @@ export class ServerStore {
       const placeholders = receiptIds.map(() => '?').join(',')
       const details = this.db.selectObjects(`SELECT receipt_id as receiptId, field_key as fieldKey, field_value as fieldValue FROM receipt_details WHERE receipt_id IN (${placeholders}) ORDER BY id ASC`, receiptIds) as any[]
       const items = this.db.selectObjects(`SELECT receipt_id as receiptId, description, quantity, rate_paise as ratePaise, discount_paise as discountPaise, line_total_paise as lineTotalPaise FROM receipt_items WHERE receipt_id IN (${placeholders}) ORDER BY sort_order ASC, id ASC`, receiptIds) as any[]
+      const payments = this.db.selectObjects(`SELECT receipt_id as receiptId, id, amount_paise as amountPaise, payment_date as paymentDate, payment_method as paymentMethod, account, reference_number as referenceNumber, notes, transaction_id as transactionId, created_at as createdAt FROM receipt_payments WHERE workspace_id=? AND profile=? AND receipt_id IN (${placeholders}) AND deleted_at IS NULL ORDER BY payment_date ASC, created_at ASC`, [ctx.userId, ctx.profile, ...receiptIds]) as any[]
       const detailsByReceipt = new Map<string, any[]>()
       for (const d of details) {
         const list = detailsByReceipt.get(d.receiptId) ?? []
@@ -951,11 +1105,28 @@ export class ServerStore {
         list.push({ description: i.description, quantity: i.quantity, ratePaise: i.ratePaise, discountPaise: i.discountPaise, lineTotalPaise: i.lineTotalPaise })
         itemsByReceipt.set(i.receiptId, list)
       }
+      const paymentsByReceipt = new Map<string, any[]>()
+      for (const payment of payments) {
+        const list = paymentsByReceipt.get(payment.receiptId) ?? []
+        list.push({
+          id: payment.id,
+          amountPaise: payment.amountPaise,
+          paymentDate: payment.paymentDate,
+          paymentMethod: payment.paymentMethod,
+          account: payment.account,
+          referenceNumber: payment.referenceNumber,
+          notes: payment.notes,
+          transactionId: payment.transactionId,
+          createdAt: payment.createdAt,
+        })
+        paymentsByReceipt.set(payment.receiptId, list)
+      }
       for (let index = 0; index < receipts.length; index += 1) {
         const receipt = receipts[index] as any
         const receiptId = receiptIds[index]!
         receipt.details = detailsByReceipt.get(receiptId) ?? []
         receipt.items = itemsByReceipt.get(receiptId) ?? []
+        receipt.payments = paymentsByReceipt.get(receiptId) ?? []
       }
     }
     const settings = this.listSettings(ctx)
@@ -965,7 +1136,7 @@ export class ServerStore {
       manifest: {
         app: 'paynote',
         formatVersion: 1,
-        schemaVersion: 3,
+        schemaVersion: 7,
         createdAt: nowIso(),
         checksum: backupChecksum(data),
         counts: { customers: customers.length, properties: properties.length, receipts: receipts.length, settings: settings.length },
@@ -984,6 +1155,46 @@ export class ServerStore {
     for (const c of customers) if (c?.id) check('customers', String(c.id))
     for (const p of properties) if (p?.id) check('properties', String(p.id))
     for (const r of receipts) if (r?.id) check('receipts', String(r.id))
+  }
+
+  private restoreReceiptPayments(ctx: StoreContext, receipt: any, now: string) {
+    const receiptId = String(receipt.id)
+    this.db.exec(`DELETE FROM receipt_payments WHERE workspace_id=? AND profile=? AND receipt_id=?`, [ctx.userId, ctx.profile, receiptId])
+    const status = normalizeReceiptStatus(receipt.status)
+    const amountPaise = Math.max(0, Math.trunc(Number(receipt.amountPaise ?? 0)))
+    const source = Array.isArray(receipt.payments) && receipt.payments.length > 0
+      ? receipt.payments
+      : status !== 'cancelled' && amountPaise > 0
+        ? [{
+            amountPaise,
+            paymentDate: receipt.receiptDate,
+            paymentMethod: receipt.paymentMethod,
+            account: 'cash',
+            referenceNumber: receipt.referenceNumber,
+            notes: null,
+            createdAt: receipt.createdAt,
+          }]
+        : []
+    if (source.length === 0) return
+    const amount = source.reduce((sum: number, p: any) => sum + Math.max(0, Math.trunc(Number(p?.amountPaise ?? 0))), 0)
+    if (amount > amountPaise) throw new Error('Backup receipt payments exceed the receipt amount.')
+    const kind = receipt.direction === 'paid' ? 'expense' : 'income'
+    const transactionStatus = status === 'cancelled' ? 'void' : 'active'
+    for (const payment of source) {
+      const paymentAmount = Math.max(0, Math.trunc(Number(payment?.amountPaise ?? 0)))
+      if (paymentAmount <= 0) continue
+      const transactionId = randomUUID()
+      this.db.exec(
+        `INSERT INTO transactions (id,workspace_id,profile,kind,category,account,counterparty_account,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        { bind: [transactionId, ctx.userId, ctx.profile, kind, String(receipt.receiptType ?? ''), String(payment.account ?? 'cash'), null, paymentAmount, String(payment.paymentDate ?? receipt.receiptDate ?? now.slice(0, 10)), String(payment.paymentMethod ?? receipt.paymentMethod ?? 'cash'), receipt.customerId ?? null, receipt.propertyId ?? null, receiptId, null, receipt.description ?? null, payment.notes ?? receipt.notes ?? null, transactionStatus, now, now] },
+      )
+      this.db.exec(
+        `INSERT INTO receipt_payments (id,workspace_id,profile,receipt_id,amount_paise,payment_date,payment_method,account,reference_number,notes,transaction_id,created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        { bind: [randomUUID(), ctx.userId, ctx.profile, receiptId, paymentAmount, String(payment.paymentDate ?? receipt.receiptDate ?? now.slice(0, 10)), String(payment.paymentMethod ?? receipt.paymentMethod ?? 'cash'), String(payment.account ?? 'cash'), payment.referenceNumber ?? null, payment.notes ?? null, transactionId, String(payment.createdAt ?? now)] },
+      )
+    }
   }
 
   restoreBackup(ctx: StoreContext, backup: any, mode: 'merge' | 'replace') {
@@ -1005,6 +1216,7 @@ export class ServerStore {
     return this.db.transaction('IMMEDIATE', () => {
       this.assertNoForeignIds(ctx, data.customers, data.properties, data.receipts)
       if (mode === 'replace') {
+        this.db.exec(`DELETE FROM receipt_payments WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
         this.db.exec(`DELETE FROM receipt_items WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
         this.db.exec(`DELETE FROM receipt_details WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
         this.db.exec(`DELETE FROM receipts WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
@@ -1037,12 +1249,13 @@ export class ServerStore {
       for (const r of data.receipts) {
         if (!r?.id || !r?.receiptNumber) continue
         this.db.exec(
-          `INSERT INTO receipts (id,workspace_id,profile,receipt_number,receipt_type,customer_id,property_id,receipt_date,payment_period,amount_paise,payment_method,reference_number,description,notes,status,created_at,updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-           ON CONFLICT(id) DO ${mode === 'merge' ? 'UPDATE SET receipt_type=excluded.receipt_type,customer_id=excluded.customer_id,property_id=excluded.property_id,receipt_date=excluded.receipt_date,payment_period=excluded.payment_period,amount_paise=excluded.amount_paise,payment_method=excluded.payment_method,reference_number=excluded.reference_number,description=excluded.description,notes=excluded.notes,status=excluded.status,updated_at=excluded.updated_at' : 'NOTHING'}`,
-          { bind: [String(r.id), ctx.userId, ctx.profile, String(r.receiptNumber), String(r.receiptType ?? ''), r.customerId ?? null, r.propertyId ?? null, String(r.receiptDate ?? now.slice(0,10)), r.paymentPeriod ?? null, Math.max(0, Math.trunc(Number(r.amountPaise ?? 0))), String(r.paymentMethod ?? ''), r.referenceNumber ?? null, r.description ?? null, r.notes ?? null, String(r.status ?? 'issued'), String(r.createdAt ?? now), String(r.updatedAt ?? now)] },
+          `INSERT INTO receipts (id,workspace_id,profile,receipt_number,receipt_type,direction,customer_id,property_id,receipt_date,payment_period,amount_paise,payment_method,reference_number,description,notes,status,created_at,updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(id) DO ${mode === 'merge' ? 'UPDATE SET receipt_type=excluded.receipt_type,direction=excluded.direction,customer_id=excluded.customer_id,property_id=excluded.property_id,receipt_date=excluded.receipt_date,payment_period=excluded.payment_period,amount_paise=excluded.amount_paise,payment_method=excluded.payment_method,reference_number=excluded.reference_number,description=excluded.description,notes=excluded.notes,status=excluded.status,updated_at=excluded.updated_at' : 'NOTHING'}`,
+          { bind: [String(r.id), ctx.userId, ctx.profile, String(r.receiptNumber), String(r.receiptType ?? ''), r.direction === 'paid' ? 'paid' : 'received', r.customerId ?? null, r.propertyId ?? null, String(r.receiptDate ?? now.slice(0,10)), r.paymentPeriod ?? null, Math.max(0, Math.trunc(Number(r.amountPaise ?? 0))), String(r.paymentMethod ?? ''), r.referenceNumber ?? null, r.description ?? null, r.notes ?? null, normalizeReceiptStatus(r.status), String(r.createdAt ?? now), String(r.updatedAt ?? now)] },
         )
         this.replaceReceiptChildren(String(r.id), r)
+        this.restoreReceiptPayments(ctx, r, now)
       }
       for (const s of data.settings) {
         if (!s?.key) continue

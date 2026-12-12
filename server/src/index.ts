@@ -625,6 +625,10 @@ export function createPaynoteHandler(options: { port?: number; dbPath?: string }
         return store.updateReceipt(ctx, params?.id, params?.input)
       case 'receipts.delete':
         return store.deleteReceipt(ctx, params?.id)
+      case 'receipts.addPayment':
+        return store.addReceiptPayment(ctx, params?.id, params?.input)
+      case 'receipts.deletePayment':
+        return store.deleteReceiptPayment(ctx, params?.id, params?.paymentId)
       case 'transactions.list':
         return store.listTransactions(ctx, params)
       case 'transactions.get':

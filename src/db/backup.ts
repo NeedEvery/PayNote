@@ -25,9 +25,10 @@ import type {
   Property,
   Receipt,
   ReceiptItem,
+  ReceiptPayment,
   ReceiptSummary,
 } from './types.ts'
-import { normalizeStatus, nowIso } from './validation.ts'
+import { newId, normalizeStatus, nowIso } from './validation.ts'
 
 const PAGE_SIZE = 200
 
@@ -83,6 +84,10 @@ export function restoreBackup(
     assertNoCrossProfileRecords(db, backup, profile)
 
     if (mode === 'replace') {
+      db.exec({
+        sql: 'DELETE FROM receipt_payments WHERE profile = ?',
+        bind: [profile],
+      })
       db.exec({
         sql: 'DELETE FROM receipts WHERE profile = ?',
         bind: [profile],
@@ -154,6 +159,7 @@ export function restoreBackup(
 
 export function deleteAllData(db: Database): null {
   return db.transaction('IMMEDIATE', () => {
+    db.exec('DELETE FROM receipt_payments')
     db.exec('DELETE FROM receipt_items')
     db.exec('DELETE FROM receipt_details')
     db.exec('DELETE FROM receipts')
@@ -389,6 +395,7 @@ function insertReceipt(
     ? `ON CONFLICT(id) DO UPDATE SET
         receipt_number = excluded.receipt_number,
         receipt_type = excluded.receipt_type,
+        direction = excluded.direction,
         customer_id = excluded.customer_id,
         property_id = excluded.property_id,
         receipt_date = excluded.receipt_date,
@@ -408,16 +415,17 @@ function insertReceipt(
 
   db.exec(
     `INSERT INTO receipts (
-      id, profile, receipt_number, receipt_type, customer_id, property_id, receipt_date,
+      id, profile, receipt_number, receipt_type, direction, customer_id, property_id, receipt_date,
       payment_period, amount_paise, payment_method, status, reference_number,
       description, notes, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ${conflict}`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ${conflict}`,
     {
       bind: [
         receipt.id,
         profile,
         receipt.receiptNumber,
         receipt.receiptType,
+        receipt.direction === 'paid' ? 'paid' : 'received',
         receipt.customerId ?? null,
         receipt.propertyId ?? null,
         receipt.receiptDate,
@@ -449,6 +457,9 @@ function insertReceipt(
     bind: [receipt.id],
   })
   db.exec('DELETE FROM receipt_items WHERE receipt_id = ?', {
+    bind: [receipt.id],
+  })
+  db.exec('DELETE FROM receipt_payments WHERE receipt_id = ?', {
     bind: [receipt.id],
   })
 
@@ -490,4 +501,92 @@ function insertReceipt(
       },
     )
   })
+
+  const payments = restorePayments(receipt)
+  const now = nowIso()
+
+  for (const payment of payments) {
+    const transactionId = newId()
+    const kind = receipt.direction === 'paid' ? 'expense' : 'income'
+    const paymentStatus =
+      receipt.status === 'cancelled' ? 'void' : 'active'
+
+    db.exec(
+      `INSERT INTO transactions (
+        id, profile, kind, category, account, counterparty_account,
+        amount_paise, transaction_date, payment_method, contact_id,
+        property_id, receipt_id, loan_id, description, notes, status,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      {
+        bind: [
+          transactionId,
+          profile,
+          kind,
+          receipt.receiptType,
+          payment.account || 'cash',
+          null,
+          payment.amountPaise,
+          payment.paymentDate || receipt.receiptDate,
+          payment.paymentMethod || receipt.paymentMethod,
+          receipt.customerId ?? null,
+          receipt.propertyId ?? null,
+          receipt.id,
+          null,
+          receipt.description ?? null,
+          payment.notes ?? receipt.notes ?? null,
+          paymentStatus,
+          now,
+          now,
+        ],
+      },
+    )
+
+    db.exec(
+      `INSERT INTO receipt_payments (
+        id, profile, receipt_id, amount_paise, payment_date, payment_method,
+        account, reference_number, notes, transaction_id, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      {
+        bind: [
+          newId(),
+          profile,
+          receipt.id,
+          payment.amountPaise,
+          payment.paymentDate || receipt.receiptDate,
+          payment.paymentMethod || receipt.paymentMethod,
+          payment.account || 'cash',
+          payment.referenceNumber ?? null,
+          payment.notes ?? null,
+          transactionId,
+          payment.createdAt ?? now,
+        ],
+      },
+    )
+  }
+}
+
+function restorePayments(receipt: Receipt): ReceiptPayment[] {
+  if (receipt.status === 'cancelled' || receipt.amountPaise <= 0) {
+    return []
+  }
+
+  if (Array.isArray(receipt.payments) && receipt.payments.length > 0) {
+    return receipt.payments
+  }
+
+  return [
+    {
+      id: '',
+      receiptId: receipt.id,
+      amountPaise: receipt.amountPaise,
+      paymentDate: receipt.receiptDate,
+      paymentMethod: receipt.paymentMethod,
+      account: 'cash',
+      referenceNumber: receipt.referenceNumber ?? null,
+      notes: null,
+      transactionId: null,
+      createdAt: receipt.createdAt,
+    },
+  ]
 }

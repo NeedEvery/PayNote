@@ -7,6 +7,7 @@ import { fnv1aHex } from '../utils/hash.ts'
 
 import type { ReceiptStatus } from './receipt-status.ts'
 import { isReceiptStatus } from './receipt-status.ts'
+import { isReceiptDirection } from './receipt-direction.ts'
 
 export const BACKUP_APP_ID = 'paynote'
 export const BACKUP_FORMAT_VERSION = 1
@@ -224,12 +225,45 @@ function validateReceipt(value: unknown, index: number): void {
     throw new Error(`receipts[${index}].status is invalid.`)
   }
 
+  if (record.direction !== undefined && !isReceiptDirection(record.direction)) {
+    throw new Error(`receipts[${index}].direction is invalid.`)
+  }
+
   if (record.details !== undefined && !Array.isArray(record.details)) {
     throw new Error(`receipts[${index}].details must be a list.`)
   }
 
   if (record.items !== undefined && !Array.isArray(record.items)) {
     throw new Error(`receipts[${index}].items must be a list.`)
+  }
+
+  if (record.payments !== undefined) {
+    if (!Array.isArray(record.payments)) {
+      throw new Error(`receipts[${index}].payments must be a list.`)
+    }
+
+    record.payments.forEach((payment, paymentIndex) =>
+      validateReceiptPayment(payment, `receipts[${index}].payments[${paymentIndex}]`),
+    )
+  }
+}
+
+function validateReceiptPayment(value: unknown, field: string): void {
+  const record = requireRecord(value, field)
+
+  if (
+    typeof record.amountPaise !== 'number' ||
+    !Number.isInteger(record.amountPaise) ||
+    record.amountPaise < 0
+  ) {
+    throw new Error(`${field}.amountPaise must be a non-negative whole number.`)
+  }
+
+  requireString(record.paymentDate, `${field}.paymentDate`)
+  requireString(record.paymentMethod, `${field}.paymentMethod`)
+
+  if (record.account !== undefined && typeof record.account !== 'string') {
+    throw new Error(`${field}.account must be text.`)
   }
 }
 

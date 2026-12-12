@@ -51,6 +51,9 @@ const VALUES: ReceiptFormValues = {
   amount: '100',
   billingPeriod: 'monthly',
   customBillingMonths: '',
+  direction: 'received',
+  paidNow: '',
+  account: 'cash',
   details: {},
   items: [],
 }

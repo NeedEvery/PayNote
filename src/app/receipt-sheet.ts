@@ -41,7 +41,10 @@ export function renderReceiptSheet(
     subtitleRow.append(status)
   }
   const tagline = doc.createElement('p')
-  tagline.textContent = 'Official Payment Acknowledgement'
+  tagline.textContent =
+    printable.direction === 'paid'
+      ? 'Payment Made Voucher'
+      : 'Official Payment Acknowledgement'
   titleBlock.append(title, subtitleRow, tagline)
 
   const meta = doc.createElement('div')
@@ -115,7 +118,8 @@ export function renderReceiptSheet(
   receiverBox.className = 'receipt-sheet-party-box'
   const receiverHeading = doc.createElement('div')
   receiverHeading.className = 'receipt-sheet-box-title'
-  receiverHeading.textContent = 'Received From'
+  receiverHeading.textContent =
+    printable.direction === 'paid' ? 'Paid To' : 'Received From'
   const receiver = doc.createElement('div')
   receiver.className = 'receipt-sheet-details'
   const receiverName = doc.createElement('strong')
@@ -202,6 +206,15 @@ export function renderReceiptSheet(
   }
 
   appendPaymentRow('Amount in Words', printable.amountWords)
+  appendPaymentRow('Payment direction', printable.directionLabel)
+  appendPaymentRow('Amount paid', formatCurrency(printable.paidPaise))
+
+  if (printable.outstandingPaise > 0) {
+    appendPaymentRow(
+      'Outstanding',
+      formatCurrency(printable.outstandingPaise),
+    )
+  }
 
   if (!isRent) {
     appendPaymentRow('Category', printable.category)

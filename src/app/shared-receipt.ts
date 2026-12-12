@@ -1,4 +1,5 @@
 import type { PrintableReceipt } from '../domain/print.ts'
+import { RECEIPT_DIRECTION_LABELS } from '../domain/receipt-direction.ts'
 import { amountInWords } from '../domain/words.ts'
 import {
   parseReceiptShare,
@@ -98,6 +99,11 @@ function printableFromShare(
     receiptNumber: details.receiptNumber,
     receiptDate: details.receiptDate,
     status: details.status,
+    direction: 'received',
+    directionLabel: RECEIPT_DIRECTION_LABELS.received,
+    paidPaise: details.amountPaise,
+    outstandingPaise: 0,
+    payments: [],
     category: details.category,
     customerName: details.customerName,
     customerPhone: details.customerPhone,

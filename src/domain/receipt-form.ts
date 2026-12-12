@@ -11,7 +11,13 @@ import {
   isPaymentMethod,
   isReceiptCategory,
 } from './receipt-categories.ts'
+import {
+  isReceiptDirection,
+  normalizeReceiptDirection,
+  type ReceiptDirection,
+} from './receipt-direction.ts'
 import { isReceiptStatus, type ReceiptStatus } from './receipt-status.ts'
+import type { ReceiptPaymentInput } from '../db/types.ts'
 import {
   computeTds,
   isValidTdsRate,
@@ -30,11 +36,14 @@ export interface ReceiptItemFormValue {
 
 export interface ReceiptFormValues {
   receiptType: string
+  direction: string
   customerId: string
   propertyId: string
   receiptDate: string
   paymentPeriod: string
   paymentMethod: string
+  paidNow: string
+  account: string
   referenceNumber: string
   description: string
   notes: string
@@ -48,12 +57,14 @@ export interface ReceiptFormValues {
 
 export interface ReceiptFormInput {
   receiptType: string
+  direction: ReceiptDirection
   customerId: string | null
   propertyId: string | null
   receiptDate: string
   paymentPeriod: string | null
   amountPaise: number
   paymentMethod: string
+  initialPayment?: ReceiptPaymentInput | null
   referenceNumber: string | null
   description: string | null
   notes: string | null
@@ -177,6 +188,22 @@ export function validateReceiptForm(
   } else if (!isValidDate(values.receiptDate.trim())) {
     errors.receiptDate = 'Enter a valid date.'
   }
+
+  if (!isReceiptDirection(values.direction)) {
+    errors.direction = 'Choose payment received or payment made.'
+  }
+
+  const paidNow = parsePositiveAmount(values.paidNow)
+
+  if (values.status !== 'draft' && values.status !== 'cancelled') {
+    if (!Number.isFinite(paidNow) || paidNow < 0) {
+      errors.paidNow = 'Enter a valid payment amount.'
+    } else if (totalPaise > 0 && paidNow > totalPaise) {
+      errors.paidNow = 'Payment now cannot be more than the receipt amount.'
+    }
+  }
+
+  checkLength(values.account, 'account', 'Account', 40, errors)
 
   if (!values.paymentMethod.trim()) {
     errors.paymentMethod = 'Choose a payment method.'
@@ -399,18 +426,43 @@ export function buildReceiptInput(
 
   return {
     receiptType: values.receiptType.trim(),
+    direction: normalizeReceiptDirection(values.direction),
     customerId: values.customerId.trim() || null,
     propertyId: values.propertyId.trim() || null,
     receiptDate: values.receiptDate.trim(),
     paymentPeriod: values.paymentPeriod.trim() || null,
     amountPaise,
     paymentMethod: values.paymentMethod.trim(),
+    initialPayment:
+      values.status === 'draft' || values.status === 'cancelled'
+        ? null
+        : buildInitialPayment(values, amountPaise),
     referenceNumber: values.referenceNumber.trim() || null,
     description: values.description.trim() || null,
     notes: values.notes.trim() || null,
     status: isReceiptStatus(values.status) ? values.status : 'issued',
     details,
     items,
+  }
+}
+
+function buildInitialPayment(
+  values: ReceiptFormValues,
+  amountPaise: number,
+): ReceiptPaymentInput | null {
+  const paidNow = parsePositiveAmount(values.paidNow)
+
+  if (!Number.isFinite(paidNow) || paidNow <= 0) {
+    return null
+  }
+
+  return {
+    amountPaise: Math.min(paidNow, amountPaise),
+    paymentDate: values.receiptDate.trim(),
+    paymentMethod: values.paymentMethod.trim(),
+    account: values.account.trim() || 'cash',
+    referenceNumber: values.referenceNumber.trim() || null,
+    notes: null,
   }
 }
 

@@ -555,10 +555,19 @@
                     <span class="field-error" data-receipt-field-error="receiptType" hidden></span>
                   </label>
                   <label class="field">
+                    <span class="field-label">Direction <span class="required">*</span></span>
+                    <select class="input" name="direction" data-receipt-input="direction">
+                      <option value="received" selected>Payment received</option>
+                      <option value="paid">Payment made</option>
+                    </select>
+                    <span class="field-error" data-receipt-field-error="direction" hidden></span>
+                  </label>
+                  <label class="field">
                     <span class="field-label">Status</span>
                     <select class="input" name="status" data-receipt-input="status">
                       <option value="draft">Draft</option>
                       <option value="issued" selected>Issued</option>
+                      <option value="partial">Partially paid</option>
                       <option value="paid">Paid</option>
                       <option value="cancelled">Cancelled</option>
                     </select>
@@ -566,10 +575,10 @@
                   </label>
 
                   <div class="field">
-                    <span class="field-label">Customer</span>
+                    <span class="field-label">Contact</span>
                     <div class="input-row">
                       <select class="input" name="customerId" data-receipt-input="customerId">
-                        <option value="">No customer</option>
+                        <option value="">No contact</option>
                       </select>
                       <button
                         class="button button-small button-secondary"
@@ -601,7 +610,7 @@
                   <div class="card inset-card span-2" data-receipt-customer-panel hidden>
                     <div class="form-grid">
                       <label class="field">
-                        <span class="field-label">Customer name <span class="required">*</span></span>
+                        <span class="field-label">Contact name <span class="required">*</span></span>
                         <input class="input" type="text" maxlength="200" data-receipt-customer-name />
                       </label>
                       <label class="field">
@@ -612,7 +621,7 @@
                     <p class="form-error" data-receipt-customer-error role="alert" hidden></p>
                     <div class="form-actions">
                       <button class="button button-small button-primary" type="button" data-receipt-customer-save>
-                        Add customer
+                        Add contact
                       </button>
                       <button class="button button-small button-secondary" type="button" data-receipt-customer-cancel>
                         Cancel
@@ -678,6 +687,37 @@
                     />
                     <span class="field-error" data-receipt-field-error="amount" hidden></span>
                   </label>
+                  <div class="field span-2" data-receipt-initial-payment>
+                    <div class="form-grid">
+                      <label class="field">
+                        <span class="field-label">Payment now</span>
+                        <input
+                          class="input"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          name="paidNow"
+                          inputmode="decimal"
+                          placeholder="0.00"
+                          data-receipt-input="paidNow"
+                        />
+                        <span class="field-hint">Defaults to the full amount. Lower it to record a partial payment.</span>
+                        <span class="field-error" data-receipt-field-error="paidNow" hidden></span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Account</span>
+                        <input
+                          class="input"
+                          type="text"
+                          maxlength="40"
+                          name="account"
+                          placeholder="cash"
+                          data-receipt-input="account"
+                        />
+                        <span class="field-error" data-receipt-field-error="account" hidden></span>
+                      </label>
+                    </div>
+                  </div>
                   <label class="field" data-receipt-billing-field>
                     <span class="field-label">Billing period</span>
                     <select class="input" name="billingPeriod" data-receipt-input="billingPeriod">
@@ -830,7 +870,7 @@
               <div class="card-content stack">
                 <div class="receipt-summary">
                   <div>
-                    <span class="stat-label">Customer</span>
+                    <span class="stat-label">Contact</span>
                     <strong data-receipt-detail-customer>—</strong>
                   </div>
                   <div>
@@ -845,9 +885,72 @@
                     <span class="stat-label">Total</span>
                     <strong data-receipt-detail-amount>—</strong>
                   </div>
+                  <div>
+                    <span class="stat-label">Direction</span>
+                    <strong data-receipt-detail-direction>—</strong>
+                  </div>
+                  <div>
+                    <span class="stat-label">Paid</span>
+                    <strong data-receipt-detail-paid>—</strong>
+                  </div>
+                  <div>
+                    <span class="stat-label">Outstanding</span>
+                    <strong data-receipt-detail-outstanding>—</strong>
+                  </div>
                 </div>
                 <p class="amount-words" data-receipt-detail-words></p>
                 <div class="status-actions" data-receipt-status-actions></div>
+
+                <div data-receipt-payments-section>
+                  <h3 class="section-heading">Payments</h3>
+                  <div class="table-scroll" data-receipt-payments-table>
+                    <table class="table">
+                      <caption class="sr-only">Receipt payments</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Date</th>
+                          <th scope="col">Amount</th>
+                          <th scope="col">Method</th>
+                          <th scope="col">Account</th>
+                          <th scope="col">Reference</th>
+                          <th scope="col">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody data-receipt-payments></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-receipt-payments-empty hidden>
+                    No payments recorded yet.
+                  </p>
+                  <form class="form" data-receipt-payment-form>
+                    <div class="form-grid">
+                      <label class="field">
+                        <span class="field-label">Payment amount</span>
+                        <input class="input" type="number" min="0.01" step="0.01" name="paymentAmount" data-receipt-payment-input="amount" />
+                        <span class="field-error" data-receipt-payment-error="amount" hidden></span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Payment date</span>
+                        <input class="input" type="date" name="paymentDate" data-receipt-payment-input="date" />
+                        <span class="field-error" data-receipt-payment-error="date" hidden></span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Account</span>
+                        <input class="input" type="text" maxlength="40" name="paymentAccount" placeholder="cash" data-receipt-payment-input="account" />
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Reference</span>
+                        <input class="input" type="text" maxlength="100" name="paymentReference" data-receipt-payment-input="reference" />
+                      </label>
+                    </div>
+                    <p class="form-error" data-receipt-payment-error-message role="alert" hidden></p>
+                    <div class="form-actions">
+                      <button class="button button-small button-primary" type="submit" data-receipt-payment-add>
+                        Record payment
+                      </button>
+                    </div>
+                  </form>
+                </div>
 
                 <dl class="info-list" data-receipt-detail-info></dl>
 
@@ -949,14 +1052,23 @@
                     <option value="">All statuses</option>
                     <option value="draft">Draft</option>
                     <option value="issued">Issued</option>
+                    <option value="partial">Partially paid</option>
                     <option value="paid">Paid</option>
                     <option value="cancelled">Cancelled</option>
                   </select>
                 </label>
                 <label class="field">
-                  <span class="field-label">Customer</span>
+                  <span class="field-label">Direction</span>
+                  <select class="input" name="receipt-direction" data-receipt-direction>
+                    <option value="">All directions</option>
+                    <option value="received">Received</option>
+                    <option value="paid">Paid</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Contact</span>
                   <select class="input" name="receipt-customer" data-receipt-customer>
-                    <option value="">All customers</option>
+                    <option value="">All contacts</option>
                   </select>
                 </label>
                 <label class="field">
@@ -994,10 +1106,12 @@
                     <tr>
                       <th scope="col">Number</th>
                       <th scope="col">Date</th>
-                      <th scope="col">Customer</th>
+                      <th scope="col">Direction</th>
+                      <th scope="col">Contact</th>
                       <th scope="col">Property</th>
                       <th scope="col">Category</th>
                       <th scope="col">Amount</th>
+                      <th scope="col">Paid</th>
                       <th scope="col">Status</th>
                       <th scope="col">Actions</th>
                     </tr>

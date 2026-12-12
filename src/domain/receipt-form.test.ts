@@ -24,6 +24,9 @@ function makeValues(overrides: Partial<ReceiptFormValues> = {}): ReceiptFormValu
     amount: '1250.50',
     billingPeriod: 'monthly',
     customBillingMonths: '',
+    direction: 'received',
+    paidNow: '',
+    account: 'cash',
     details: {},
     items: [],
   }

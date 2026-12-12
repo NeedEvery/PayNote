@@ -189,6 +189,14 @@ describe('backup format', () => {
     badCustomer.customers[0]!.fullName = ''
     expectMessage(() => parseBackup(JSON.stringify(badCustomer)), 'customers[0].fullName')
 
+    const badContactType = makeBackup()
+    ;(badContactType.customers[0] as unknown as Record<string, unknown>).contactType =
+      'landlord'
+    expectMessage(
+      () => parseBackup(JSON.stringify(badContactType)),
+      'contactType is invalid',
+    )
+
     const badReceipt = makeBackup()
     badReceipt.receipts[0]!.amountPaise = -1
     expectMessage(() => parseBackup(JSON.stringify(badReceipt)), 'amountPaise')

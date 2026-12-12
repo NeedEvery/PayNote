@@ -58,6 +58,7 @@ function createFixture(): {
     ['customerDeleteCancel', 'customerDeleteCancel'],
     ['customerNotice', 'customerNotice'],
     ['customerSearch', 'customerSearch'],
+    ['customerType', 'customerType'],
     ['customerSort', 'customerSort'],
     ['customerStatus', 'customerStatus'],
     ['customerTable', 'customerTable'],
@@ -79,7 +80,14 @@ function createFixture(): {
     elements[key] = addField(document, { [datasetKey]: '' })
   }
 
-  for (const field of ['fullName', 'phone', 'email', 'address', 'notes']) {
+  for (const field of [
+    'fullName',
+    'contactType',
+    'phone',
+    'email',
+    'address',
+    'notes',
+  ]) {
     elements[`input-${field}`] = addField(document, {
       customerInput: field,
     })
@@ -139,6 +147,10 @@ function makeDetail(
     customer,
     receiptCount,
     totalPaise: receiptCount * 100000,
+    receivedPaise: receiptCount > 0 ? 80000 : 0,
+    paidPaise: receiptCount > 0 ? 20000 : 0,
+    receivablePaise: receiptCount > 0 ? 20000 : 0,
+    payablePaise: 0,
     recentReceipts:
       receiptCount > 0 ? [makeReceipt(customer)] : [],
   }
@@ -197,7 +209,7 @@ describe('Customer page', () => {
 
     await page.refresh()
 
-    const actions = fixture.elements.customerRows?.children[0]?.children[5]
+    const actions = fixture.elements.customerRows?.children[0]?.children[6]
     actions?.children[2]?.click()
 
     await waitFor(
@@ -228,7 +240,7 @@ describe('Customer page', () => {
 
     await page.refresh()
 
-    const actions = fixture.elements.customerRows?.children[0]?.children[5]
+    const actions = fixture.elements.customerRows?.children[0]?.children[6]
     actions?.children[2]?.click()
 
     await waitFor(
@@ -246,7 +258,7 @@ describe('Customer page', () => {
 
     expect(removed).toEqual([customer.id])
     expect(fixture.elements.customerNotice?.textContent).toBe(
-      'Customer deleted.',
+      'Contact deleted.',
     )
     expect(fixture.elements.customerDeletePanel?.hidden).toBe(true)
   })
@@ -277,7 +289,33 @@ describe('Customer page', () => {
     await waitFor(() => created.length === 1)
 
     expect(created[0]?.fullName).toBe('Asha Rao')
+    expect(created[0]?.contactType).toBe('customer')
     expect(fixture.elements.customerFormPanel?.hidden).toBe(true)
+  })
+
+  it('submits the selected contact type and shows it in the detail view', async () => {
+    const fixture = createFixture()
+    const created: CustomerInput[] = []
+    const page = createPage(fixture, {
+      load: async () => makeResult(null),
+      nameTaken: async () => false,
+      create: async (input) => {
+        created.push(input)
+        return makeCustomer({
+          fullName: input.fullName,
+          contactType: input.contactType ?? 'customer',
+        })
+      },
+    })
+
+    page.openAdd()
+    fixture.elements['input-fullName']!.value = 'North Supplies'
+    fixture.elements['input-contactType']!.value = 'supplier'
+    fixture.elements.customerForm?.dispatch('submit')
+
+    await waitFor(() => created.length === 1)
+
+    expect(created[0]?.contactType).toBe('supplier')
   })
 
   it('opens a detail view with totals and linked receipts', async () => {
@@ -290,7 +328,7 @@ describe('Customer page', () => {
 
     await page.refresh()
 
-    const actions = fixture.elements.customerRows?.children[0]?.children[5]
+    const actions = fixture.elements.customerRows?.children[0]?.children[6]
     actions?.children[0]?.click()
 
     await waitFor(() => fixture.elements.customerDetailPanel?.hidden === false)
@@ -298,16 +336,27 @@ describe('Customer page', () => {
     expect(fixture.elements.customerDetailName?.textContent).toBe('Asha Rao')
     expect(fixture.elements.customerDetailName?.focused).toBe(true)
     expect(
+      fixture.elements.customerDetailInfo?.children[0]?.children.map(
+        (cell) => cell.textContent,
+      ),
+    ).toEqual(['Type', 'Customer'])
+    expect(
       fixture.elements.customerDetailStats?.children.map(
         (stat) => stat.children[0]?.textContent,
       ),
-    ).toEqual(['1', '₹1,000.00'])
+    ).toEqual(['1', '₹800.00', '₹200.00', '₹200.00', '₹0.00'])
     expect(fixture.elements.customerDetailReceipts?.children).toHaveLength(1)
-    expect(
-      fixture.elements.customerDetailReceipts?.children[0]?.children.map(
-        (cell) => cell.textContent,
-      ),
-    ).toEqual(['RCP-2026-0001', '02 Nov 2026', 'Rent', '₹1,000.00'])
+    const receiptCells =
+      fixture.elements.customerDetailReceipts?.children[0]?.children ?? []
+    expect(receiptCells.slice(0, 6).map((cell) => cell.textContent)).toEqual([
+      'RCP-2026-0001',
+      '02 Nov 2026',
+      'Received',
+      'Rent',
+      '₹1,000.00',
+      '₹1,000.00',
+    ])
+    expect(receiptCells[6]?.children[0]?.textContent).toBe('Issued')
     expect(fixture.elements.customerDetailEmpty?.hidden).toBe(true)
   })
 

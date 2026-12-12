@@ -3,11 +3,15 @@ import type {
   CustomerDetail,
   CustomerInput,
 } from '../db/types.ts'
+import type { ContactType } from '../domain/contacts.ts'
+import { RECEIPT_DIRECTION_SHORT_LABELS } from '../domain/receipt-direction.ts'
+import { RECEIPT_STATUS_LABELS } from '../domain/receipt-status.ts'
 import type { CustomerLoader } from '../services/customers.ts'
 import * as customerService from '../services/customers.ts'
 import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
 
 import { createCustomerList } from './customers.ts'
+import { statusVariant } from './receipts.ts'
 import {
   clearFormErrors,
   focusElement,
@@ -227,10 +231,11 @@ export function createCustomerPage(
   function openAdd() {
     editingId = null
     setNotice('')
-    elements.formTitle.textContent = 'Add customer'
-    elements.saveButton.textContent = 'Save customer'
+    elements.formTitle.textContent = 'Add contact'
+    elements.saveButton.textContent = 'Save contact'
     setFormValues(doc, 'customer', {
       fullName: '',
+      contactType: 'customer',
       phone: '',
       email: '',
       address: '',
@@ -244,10 +249,11 @@ export function createCustomerPage(
   function populateForm(customer: Customer) {
     editingId = customer.id
     setNotice('')
-    elements.formTitle.textContent = 'Edit customer'
+    elements.formTitle.textContent = 'Edit contact'
     elements.saveButton.textContent = 'Save changes'
     setFormValues(doc, 'customer', {
       fullName: customer.fullName,
+      contactType: customer.contactType,
       phone: customer.phone,
       email: customer.email ?? '',
       address: customer.address ?? '',
@@ -274,6 +280,7 @@ export function createCustomerPage(
     elements.detailInfo.replaceChildren()
 
     const rows: Array<[string, string]> = [
+      ['Type', formatLabel(customer.contactType)],
       ['Phone', customer.phone || '—'],
       ['Email', customer.email || '—'],
       ['Address', customer.address || '—'],
@@ -297,7 +304,10 @@ export function createCustomerPage(
 
     const stats: Array<[string, string]> = [
       ['Receipts', String(detail.receiptCount)],
-      ['Total paid', formatCurrency(detail.totalPaise)],
+      ['Received', formatCurrency(detail.receivedPaise)],
+      ['Paid', formatCurrency(detail.paidPaise)],
+      ['Receivable', formatCurrency(detail.receivablePaise)],
+      ['Payable', formatCurrency(detail.payablePaise)],
     ]
 
     for (const [label, value] of stats) {
@@ -326,12 +336,22 @@ export function createCustomerPage(
       const date = doc.createElement('td')
       date.className = 'table-cell-muted'
       date.textContent = formatDate(receipt.receiptDate)
+      const direction = doc.createElement('td')
+      direction.className = `table-cell-muted dashboard-direction-${receipt.direction}`
+      direction.textContent = RECEIPT_DIRECTION_SHORT_LABELS[receipt.direction]
       const type = doc.createElement('td')
       type.className = 'table-cell-muted'
       type.textContent = formatLabel(receipt.receiptType)
       const amount = doc.createElement('td')
       amount.textContent = formatCurrency(receipt.amountPaise)
-      row.append(number, date, type, amount)
+      const paid = doc.createElement('td')
+      paid.textContent = formatCurrency(receipt.paidPaise)
+      const status = doc.createElement('td')
+      const badge = doc.createElement('span')
+      badge.className = `badge badge-${statusVariant(receipt.status)}`
+      badge.textContent = RECEIPT_STATUS_LABELS[receipt.status]
+      status.append(badge)
+      row.append(number, date, direction, type, amount, paid, status)
       elements.detailReceipts.append(row)
     }
   }
@@ -368,7 +388,7 @@ export function createCustomerPage(
       const name = detail.customer.fullName
 
       if (detail.receiptCount > 0) {
-        elements.deleteMessage.textContent = `${name} has ${detail.receiptCount} linked receipt${detail.receiptCount === 1 ? '' : 's'}. Delete or reassign those receipts before deleting this customer.`
+        elements.deleteMessage.textContent = `${name} has ${detail.receiptCount} linked receipt${detail.receiptCount === 1 ? '' : 's'}. Delete or reassign those receipts before deleting this contact.`
         elements.deleteConfirm.disabled = true
       } else {
         elements.deleteMessage.textContent = `Delete ${name}? This action cannot be undone.`
@@ -404,7 +424,7 @@ export function createCustomerPage(
         showView('list')
       }
 
-      setNotice('Customer deleted.')
+      setNotice('Contact deleted.')
       focusElement(elements.addButton)
       await list.refresh()
     } catch (error) {
@@ -423,6 +443,7 @@ export function createCustomerPage(
     const values = readFormValues(doc, 'customer')
     const formValues: CustomerFormValues = {
       fullName: values.fullName ?? '',
+      contactType: values.contactType ?? '',
       phone: values.phone ?? '',
       email: values.email ?? '',
       address: values.address ?? '',
@@ -442,6 +463,7 @@ export function createCustomerPage(
 
     const input: CustomerInput = {
       fullName: formValues.fullName,
+      contactType: formValues.contactType as ContactType,
       phone: formValues.phone,
       email: formValues.email,
       address: formValues.address,
@@ -457,17 +479,17 @@ export function createCustomerPage(
 
         if (taken) {
           showFormErrors(doc, 'customer', {
-            fullName: `A customer named "${formValues.fullName.trim()}" already exists.`,
+            fullName: `A contact named "${formValues.fullName.trim()}" already exists.`,
           })
           return
         }
 
         if (editingId) {
           await update(editingId, input)
-          setNotice('Customer updated.')
+          setNotice('Contact updated.')
         } else {
           await create(input)
-          setNotice('Customer created.')
+          setNotice('Contact created.')
         }
 
         editingId = null

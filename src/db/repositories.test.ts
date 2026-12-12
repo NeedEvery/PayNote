@@ -111,6 +111,35 @@ describe('customer repository', () => {
     ).toEqual(['Zara Khan', 'Asha Rao'])
   })
 
+  it('stores, filters, and validates contact types', () => {
+    openDatabase()
+
+    const supplier = createCustomer(db, {
+      fullName: 'North Supplies',
+      contactType: 'supplier',
+    })
+
+    expect(supplier.contactType).toBe('supplier')
+    expect(listCustomers(db, { contactType: 'supplier' }).total).toBe(1)
+    expect(listCustomers(db, { contactType: 'customer' }).total).toBe(0)
+
+    const updated = updateCustomer(db, supplier.id, {
+      fullName: 'North Supplies',
+      contactType: 'employee',
+    })
+
+    expect(updated.contactType).toBe('employee')
+
+    expect(
+      captureError(() =>
+        createCustomer(db, {
+          fullName: 'Invalid Contact',
+          contactType: 'landlord' as never,
+        }),
+      ),
+    ).toBeInstanceOf(DbValidationError)
+  })
+
   it('rejects duplicate customer names case-insensitively', () => {
     openDatabase()
 
@@ -160,8 +189,56 @@ describe('customer repository', () => {
 
     expect(detail.receiptCount).toBe(2)
     expect(detail.totalPaise).toBe(625000)
+    expect(detail.receivedPaise).toBe(0)
+    expect(detail.paidPaise).toBe(0)
+    expect(detail.receivablePaise).toBe(625000)
+    expect(detail.payablePaise).toBe(0)
     expect(detail.recentReceipts).toHaveLength(2)
     expect(detail.recentReceipts[0]?.receiptDate).toBe('2026-11-02')
+  })
+
+  it('summarizes received, paid, and outstanding contact amounts', () => {
+    openDatabase()
+
+    const contact = createCustomer(db, {
+      fullName: 'North Supplies',
+      contactType: 'supplier',
+    })
+
+    createReceipt(db, {
+      receiptType: 'rent',
+      direction: 'received',
+      customerId: contact.id,
+      amountPaise: 100000,
+      paymentMethod: 'cash',
+      status: 'issued',
+      initialPayment: { amountPaise: 40000 },
+    })
+    createReceipt(db, {
+      receiptType: 'supplies',
+      direction: 'paid',
+      customerId: contact.id,
+      amountPaise: 80000,
+      paymentMethod: 'upi',
+      status: 'issued',
+      initialPayment: { amountPaise: 30000 },
+    })
+    createReceipt(db, {
+      receiptType: 'refund',
+      direction: 'paid',
+      customerId: contact.id,
+      amountPaise: 20000,
+      paymentMethod: 'cash',
+      status: 'cancelled',
+      initialPayment: { amountPaise: 20000 },
+    })
+
+    const detail = getCustomerDetail(db, contact.id)
+
+    expect(detail.receivedPaise).toBe(40000)
+    expect(detail.paidPaise).toBe(30000)
+    expect(detail.receivablePaise).toBe(60000)
+    expect(detail.payablePaise).toBe(50000)
   })
 
   it('rejects deleting a customer that has receipts', () => {

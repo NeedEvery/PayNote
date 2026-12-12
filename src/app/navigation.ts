@@ -5,7 +5,7 @@ export interface NavItem {
 
 export const userNavigation: readonly NavItem[] = [
   { label: 'Dashboard', path: '/' },
-  { label: 'Receipts', path: '/receipts' },
+  { label: 'Transactions', path: '/transactions' },
   { label: 'Income', path: '/income' },
   { label: 'Expenses', path: '/expenses' },
   { label: 'Accounts', path: '/accounts' },
@@ -28,6 +28,11 @@ export const adminNavigation: readonly NavItem[] = [
 ]
 
 export const navigation: readonly NavItem[] = [...userNavigation, ...adminNavigation]
+
+export const ROUTE_ALIASES: Readonly<Record<string, string>> = {
+  '/receipts': '/transactions',
+  '/receipts/new': '/transactions/new',
+}
 
 export type AppRole = 'user' | 'admin'
 
@@ -53,6 +58,12 @@ export function normalizePath(value: string): string {
   return path || '/'
 }
 
+export function canonicalPath(value: string): string {
+  const normalized = normalizePath(value)
+
+  return ROUTE_ALIASES[normalized] ?? normalized
+}
+
 export function isAdminPath(path: string): boolean {
   const normalized = normalizePath(path)
   return normalized === '/admin' || normalized.startsWith('/admin/')
@@ -69,8 +80,16 @@ export function canAccessPath(role: AppRole, path: string): boolean {
 }
 
 export function findNavItem(path: string, role: AppRole = 'user'): NavItem | undefined {
-  const normalized = normalizePath(path)
+  const normalized = canonicalPath(path)
   const items = role === 'admin' ? adminNavigation : userNavigation
-  return items.find((item) => item.path === normalized)
+  const exact = items.find((item) => item.path === normalized)
+
+  if (exact) {
+    return exact
+  }
+
+  return items.find(
+    (item) => item.path !== '/' && normalized.startsWith(`${item.path}/`),
+  )
 }
 

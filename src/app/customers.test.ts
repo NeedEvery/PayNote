@@ -17,6 +17,7 @@ interface Fixture {
   view: FakeWindow
   list: FakeElement
   search: FakeElement
+  type: FakeElement
   sort: FakeElement
   status: FakeElement
   table: FakeElement
@@ -46,6 +47,7 @@ function createFixture(): Fixture {
     view,
     list: document.add(new FakeElement({ customerList: '' })),
     search: document.add(new FakeElement({ customerSearch: '' })),
+    type: document.add(new FakeElement({ customerType: '' })),
     sort: document.add(new FakeElement({ customerSort: '' })),
     status: document.add(new FakeElement({ customerStatus: '' })),
     table: document.add(new FakeElement({ customerTable: '' })),
@@ -151,6 +153,7 @@ describe('Customer list', () => {
 
     expect(calls[0]).toMatchObject({
       search: null,
+      contactType: null,
       sortBy: 'name',
       sortDirection: 'asc',
       limit: 25,
@@ -159,10 +162,11 @@ describe('Customer list', () => {
     expect(fixture.table.hidden).toBe(false)
     expect(fixture.empty.hidden).toBe(true)
     expect(fixture.pagination.hidden).toBe(true)
-    expect(fixture.status.textContent).toBe('Showing 1-2 of 2 customers.')
+    expect(fixture.status.textContent).toBe('Showing 1-2 of 2 contacts.')
     expect(fixture.rows.children).toHaveLength(2)
     expect(fixture.rows.children[0]?.children.map((cell) => cell.textContent)).toEqual([
       'Asha Rao',
+      'Customer',
       '9876543210',
       'asha@example.com',
       '—',
@@ -195,6 +199,16 @@ describe('Customer list', () => {
       sortBy: 'updatedAt',
       sortDirection: 'desc',
     })
+
+    fixture.type.value = 'supplier'
+    fixture.type.dispatch('change')
+    await waitFor(() => calls.length === 4)
+
+    expect(calls[3]).toMatchObject({
+      search: 'Asha',
+      contactType: 'supplier',
+      offset: 0,
+    })
   })
 
   it('shows the correct empty state for no records and no matches', async () => {
@@ -207,14 +221,14 @@ describe('Customer list', () => {
 
     expect(fixture.table.hidden).toBe(true)
     expect(fixture.empty.hidden).toBe(false)
-    expect(fixture.emptyTitle.textContent).toBe('No customers yet')
-    expect(fixture.status.textContent).toBe('No customers yet.')
+    expect(fixture.emptyTitle.textContent).toBe('No contacts yet')
+    expect(fixture.status.textContent).toBe('No contacts yet.')
 
     fixture.search.value = 'missing'
     fixture.search.dispatch('input')
-    await waitFor(() => fixture.emptyTitle.textContent === 'No matching customers')
+    await waitFor(() => fixture.emptyTitle.textContent === 'No matching contacts')
 
-    expect(fixture.status.textContent).toBe('No customers match "missing".')
+    expect(fixture.status.textContent).toBe('No contacts match "missing".')
   })
 
   it('paginates through customers', async () => {
@@ -267,7 +281,7 @@ describe('Customer list', () => {
 
     expect(fixture.errorCard.hidden).toBe(false)
     expect(fixture.errorText.textContent).toBe('Database is unavailable.')
-    expect(fixture.status.textContent).toBe('Customers could not be loaded.')
+    expect(fixture.status.textContent).toBe('Contacts could not be loaded.')
 
     fixture.retry.click()
     await waitFor(() => attempts === 2 && !fixture.table.hidden)
@@ -292,7 +306,7 @@ describe('Customer list', () => {
 
     await controller.refresh()
 
-    const actions = fixture.rows.children[0]?.children[5]
+    const actions = fixture.rows.children[0]?.children[6]
     expect(actions?.children).toHaveLength(3)
 
     actions?.children[0]?.click()
@@ -316,7 +330,7 @@ describe('Customer list', () => {
 
     expect(calls).toBe(0)
 
-    fixture.view.location.hash = '#/customers'
+    fixture.view.location.hash = '#/contacts'
     fixture.view.dispatch('hashchange')
     await waitFor(() => calls === 1)
 

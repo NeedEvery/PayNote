@@ -16,7 +16,7 @@
     <meta name="theme-color" content="#0f766e" />
     <meta
       name="description"
-      content="PayNote — Simple Receipts. Organized Payments. Browser-based receipt and payment manager."
+      content="PayNote — Simple Transactions. Organized Payments. Browser-based transaction and payment manager."
     />
     <title>PayNote</title>
     <link rel="stylesheet" href="./src/styles.css" />
@@ -209,13 +209,13 @@
           </span>
           <span class="brand-copy">
             <strong>PayNote</strong>
-            <small>Receipts &amp; Payments</small>
+            <small>Transactions &amp; Documents</small>
           </span>
         </a>
 
         <nav class="nav" aria-label="Primary">
           <a class="nav-link" href="#/" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-dashboard"></use></svg><span>Dashboard</span></a>
-          <a class="nav-link" href="#/receipts" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-receipt"></use></svg><span>Receipts</span></a>
+          <a class="nav-link" href="#/transactions" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-receipt"></use></svg><span>Transactions</span></a>
           <a class="nav-link" href="#/income" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-income"></use></svg><span>Income</span></a>
           <a class="nav-link" href="#/expenses" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-expense"></use></svg><span>Expenses</span></a>
           <a class="nav-link" href="#/accounts" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-wallet"></use></svg><span>Accounts</span></a>
@@ -260,7 +260,7 @@
             <div class="page-header">
               <div>
                 <h1 class="page-title" id="dashboard-title">Dashboard</h1>
-                <p class="page-description">Track income, expenses, outstanding balances, and recent receipt activity.</p>
+                <p class="page-description">Track income, expenses, outstanding balances, and recent transaction activity.</p>
               </div>
             </div>
 
@@ -285,9 +285,9 @@
               <div class="page-actions dashboard-actions">
                 <button class="button button-primary" type="button" data-dashboard-new>
                   <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
-                  New receipt
+                  New transaction
                 </button>
-                <a class="button button-secondary" href="#/receipts">View receipt history</a>
+                <a class="button button-secondary" href="#/transactions">View transaction history</a>
                 <a class="button button-secondary" href="#/reports">Open reports</a>
               </div>
 
@@ -326,38 +326,38 @@
               </section>
 
               <section class="dashboard-section" aria-labelledby="dashboard-activity-title">
-                <h2 class="section-heading" id="dashboard-activity-title">Receipt activity</h2>
+                <h2 class="section-heading" id="dashboard-activity-title">Transaction activity</h2>
                 <p class="field-hint dashboard-section-hint">
-                  Active receipt face value and counts by receipt date.
+                  Active transaction face value and counts by transaction date.
                 </p>
                 <div class="stat-grid">
                   <div class="stat">
                     <span class="stat-value" data-dashboard-today-total>₹0.00</span>
                     <span class="stat-label">Today</span>
-                    <span class="stat-detail" data-dashboard-today-count>0 receipts</span>
+                    <span class="stat-detail" data-dashboard-today-count>0 transactions</span>
                   </div>
                   <div class="stat">
                     <span class="stat-value" data-dashboard-month-total>₹0.00</span>
                     <span class="stat-label">This month</span>
-                    <span class="stat-detail" data-dashboard-month-count>0 receipts</span>
+                    <span class="stat-detail" data-dashboard-month-count>0 transactions</span>
                   </div>
                   <div class="stat">
                     <span class="stat-value" data-dashboard-year-total>₹0.00</span>
                     <span class="stat-label">This year</span>
-                    <span class="stat-detail" data-dashboard-year-count>0 receipts</span>
+                    <span class="stat-detail" data-dashboard-year-count>0 transactions</span>
                   </div>
                   <div class="stat">
                     <span class="stat-value" data-dashboard-all-total>₹0.00</span>
                     <span class="stat-label">All time</span>
-                    <span class="stat-detail" data-dashboard-all-count>0 receipts</span>
+                    <span class="stat-detail" data-dashboard-all-count>0 transactions</span>
                   </div>
                   <div class="stat">
                     <span class="stat-value" data-dashboard-average>₹0.00</span>
-                    <span class="stat-label">Average receipt</span>
+                    <span class="stat-label">Average transaction</span>
                   </div>
                   <div class="stat">
                     <span class="stat-value" data-dashboard-cancelled>0</span>
-                    <span class="stat-label">Cancelled receipts</span>
+                    <span class="stat-label">Cancelled transactions</span>
                   </div>
                 </div>
               </section>
@@ -373,13 +373,13 @@
                 <div class="card-content">
                   <div class="table-scroll" data-dashboard-recent-table>
                     <table class="table">
-                      <caption class="sr-only">Recent receipts</caption>
+                      <caption class="sr-only">Recent transactions</caption>
                       <thead>
                         <tr>
                           <th scope="col">Number</th>
                           <th scope="col">Date</th>
                           <th scope="col">Direction</th>
-                          <th scope="col">Customer</th>
+                          <th scope="col">Contact</th>
                           <th scope="col">Category</th>
                           <th scope="col">Amount</th>
                           <th scope="col">Status</th>
@@ -389,7 +389,7 @@
                     </table>
                   </div>
                   <p class="list-status" data-dashboard-recent-empty hidden>
-                    No receipts yet. Create your first receipt to see recent activity.
+                    No transactions yet. Create your first transaction to see recent activity.
                   </p>
                 </div>
               </div>
@@ -550,23 +550,23 @@
 
           <section
             class="page"
-            id="page-receipts"
-            data-route="/receipts"
-            data-route-alias="/receipts/new"
-            aria-labelledby="receipts-title"
+            id="page-transactions"
+            data-route="/transactions"
+            data-route-alias="/transactions/new"
+            aria-labelledby="transactions-title"
             hidden
           >
             <div class="page-header">
               <div>
-                <h1 class="page-title" id="receipts-title">Receipts</h1>
+                <h1 class="page-title" id="transactions-title">Transactions</h1>
                 <p class="page-description">
-                  Create receipts, search your history, print, and update payment status.
+                  Record money received and money paid, manage transaction history, print documents, and track payment status.
                 </p>
               </div>
               <div class="page-actions">
                 <button class="button button-primary" type="button" data-receipt-add>
                   <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
-                  New receipt
+                  New transaction
                 </button>
               </div>
             </div>
@@ -576,9 +576,9 @@
             <div class="card form-card" data-receipt-form-panel hidden>
               <div class="card-header">
                 <div>
-                  <h2 class="card-title" data-receipt-form-title>New receipt</h2>
-                  <p class="card-description">
-                    The receipt number is assigned automatically when you save.
+                  <h2 class="card-title" data-receipt-form-title>New transaction</h2>
+                  <p class="card-description" data-receipt-document-hint>
+                    The receipt or voucher number is assigned automatically when you save.
                   </p>
                 </div>
               </div>
@@ -679,7 +679,7 @@
                   </fieldset>
 
                   <div class="field">
-                    <span class="field-label">Contact</span>
+                    <span class="field-label" data-receipt-contact-label>Received From</span>
                     <div class="input-row">
                       <select class="input" name="customerId" data-receipt-input="customerId">
                         <option value="">No contact</option>
@@ -761,7 +761,7 @@
                   </div>
 
                   <label class="field">
-                    <span class="field-label">Receipt date <span class="required">*</span></span>
+                    <span class="field-label">Transaction date <span class="required">*</span></span>
                     <input class="input" type="date" name="receiptDate" data-receipt-input="receiptDate" />
                     <span class="field-error" data-receipt-field-error="receiptDate" hidden></span>
                   </label>
@@ -896,7 +896,7 @@
                     </button>
                   </div>
                   <p class="field-hint">
-                    Optional. When items are present, the receipt total is calculated from them and the amount field is locked. TDS applies only to rent receipts without line items.
+                    Optional. When items are present, the transaction total is calculated from them and the amount field is locked. TDS applies only to rent transactions without line items.
                   </p>
                   <div class="line-items" data-receipt-items></div>
                   <dl class="totals-list">
@@ -946,7 +946,7 @@
                 <p class="form-error" data-receipt-form-error role="alert" hidden></p>
                 <div class="form-actions">
                   <button class="button button-primary" type="submit" data-receipt-save>
-                    Save receipt
+                    Save transaction
                   </button>
                   <button class="button button-secondary" type="button" data-receipt-cancel>
                     Cancel
@@ -959,7 +959,7 @@
             <div class="card" data-receipt-detail-panel hidden>
               <div class="card-header">
                 <div>
-                  <h2 class="card-title" data-receipt-detail-number tabindex="-1">Receipt</h2>
+                  <h2 class="card-title" data-receipt-detail-number tabindex="-1">Transaction</h2>
                   <p class="card-description" data-receipt-detail-meta></p>
                 </div>
                 <div class="page-actions">
@@ -974,7 +974,7 @@
               <div class="card-content stack">
                 <div class="receipt-summary">
                   <div>
-                    <span class="stat-label">Contact</span>
+                    <span class="stat-label" data-receipt-contact-label>Received From</span>
                     <strong data-receipt-detail-customer>—</strong>
                   </div>
                   <div>
@@ -1009,7 +1009,7 @@
                   <h3 class="section-heading">Payments</h3>
                   <div class="table-scroll" data-receipt-payments-table>
                     <table class="table">
-                      <caption class="sr-only">Receipt payments</caption>
+                      <caption class="sr-only">Transaction payments</caption>
                       <thead>
                         <tr>
                           <th scope="col">Date</th>
@@ -1067,7 +1067,7 @@
                   <h3 class="section-heading">Line items</h3>
                   <div class="table-scroll" data-receipt-detail-items-table>
                     <table class="table">
-                      <caption class="sr-only">Receipt line items</caption>
+                      <caption class="sr-only">Transaction line items</caption>
                       <thead>
                         <tr>
                           <th scope="col">Description</th>
@@ -1081,7 +1081,7 @@
                     </table>
                   </div>
                   <p class="list-status" data-receipt-detail-items-empty hidden>
-                    This receipt uses a single entered amount and has no line items.
+                    This transaction uses a single entered amount and has no line items.
                   </p>
                 </div>
 
@@ -2119,7 +2119,7 @@
                         <tr>
                           <th scope="col">Number</th>
                           <th scope="col">Date</th>
-                          <th scope="col">Customer</th>
+                          <th scope="col">Contact</th>
                           <th scope="col">Amount</th>
                         </tr>
                       </thead>
@@ -2349,11 +2349,11 @@
                 </div>
                 <div class="stat">
                   <span class="stat-value" data-report-average>₹0.00</span>
-                  <span class="stat-label">Average receipt</span>
+                  <span class="stat-label">Average transaction</span>
                 </div>
                 <div class="stat">
                   <span class="stat-value" data-report-cancelled>0</span>
-                  <span class="stat-label">Cancelled receipts</span>
+                  <span class="stat-label">Cancelled transactions</span>
                 </div>
                 <div class="stat">
                   <span class="stat-value" data-report-income>₹0.00</span>
@@ -2438,7 +2438,7 @@
                   <h2 class="section-heading">By customer</h2>
                   <div class="table-scroll" data-report-table="customer">
                     <table class="table">
-                      <thead><tr><th scope="col">Customer</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <thead><tr><th scope="col">Contact</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
                       <tbody data-report-rows="customer"></tbody>
                     </table>
                   </div>

@@ -1,9 +1,11 @@
 import { PROPERTY_TYPES } from '../db/types.ts'
+import { isContactType } from '../domain/contacts.ts'
 
 export type FormErrors = Record<string, string>
 
 export interface CustomerFormValues {
   fullName: string
+  contactType: string
   phone: string
   email: string
   address: string
@@ -56,7 +58,15 @@ export function validateCustomerForm(values: CustomerFormValues): FormErrors {
   const fullName = requireValue(values.fullName, 'fullName', errors)
 
   if (fullName && fullName.length > 200) {
-    errors.fullName = 'Customer name must be 200 characters or fewer.'
+    errors.fullName = 'Contact name must be 200 characters or fewer.'
+  }
+
+  const contactType = values.contactType.trim()
+
+  if (!contactType) {
+    errors.contactType = 'Choose a contact type.'
+  } else if (!isContactType(contactType)) {
+    errors.contactType = 'Choose a valid contact type.'
   }
 
   const phone = checkLength(values.phone, 'phone', 'Phone', 40, errors)

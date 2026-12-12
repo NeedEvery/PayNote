@@ -28,6 +28,7 @@ const mountPoints = [
   'data-error-message',
   'data-retry',
   'data-customer-search',
+  'data-customer-type',
   'data-customer-sort',
   'data-customer-status',
   'data-customer-table',
@@ -186,6 +187,28 @@ describe('index.html shell', () => {
 
     const directionInputs = indexHtml.match(/data-receipt-input="direction"/g) ?? []
     expect(directionInputs).toHaveLength(2)
+  })
+
+  it('declares the contacts type controls and direction-aware detail columns', () => {
+    for (const marker of [
+      'data-customer-input="contactType"',
+      'data-customer-type',
+      'Add contact',
+      'Contact type',
+      'Search contacts',
+      'No contacts yet',
+      'Could not load contacts',
+      'Recent receipts for this contact',
+      '<th scope="col">Direction</th>',
+      '<th scope="col">Paid</th>',
+      '<th scope="col">Status</th>',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+
+    expect(indexHtml).toContain('value="supplier"')
+    expect(indexHtml).toContain('value="employee"')
+    expect(indexHtml).toContain('value="other"')
   })
 
   it('declares the dashboard mount points', () => {

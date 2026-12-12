@@ -6,7 +6,7 @@ import {
 import type { AppInfo, StorageHealth } from '../types/system.ts'
 import { formatBytes, formatSchemaVersion } from '../utils/format.ts'
 
-import { canAccessPath, defaultPathForRole, findNavItem, isAdminPath, normalizePath, type AppRole } from './navigation.ts'
+import { canAccessPath, canonicalPath, defaultPathForRole, findNavItem, isAdminPath, normalizePath, type AppRole } from './navigation.ts'
 
 const REFRESH_INTERVAL_MS = 30_000
 const LOW_SPACE_RATIO = 0.85
@@ -62,9 +62,9 @@ export function createApp(
   }
 
   function renderPath(value: string) {
-    const requested = normalizePath(value)
+    const requested = canonicalPath(value)
     const path = canAccessPath(role, requested) ? requested : defaultPathForRole(role)
-    if (path !== requested) {
+    if (path !== normalizePath(value)) {
       view.location.hash = path
     }
     const page =
@@ -77,7 +77,7 @@ export function createApp(
     }
 
     for (const link of navLinks) {
-      const linkPath = normalizePath(link.getAttribute('href') ?? '')
+      const linkPath = canonicalPath(link.getAttribute('href') ?? '')
       const current = linkPath === path || (linkPath === '/admin' && role === 'admin' && isAdminPath(path) && path !== '/admin' && link.dataset.navGroup === 'admin')
       if (current) {
         link.setAttribute('aria-current', 'page')
@@ -254,9 +254,9 @@ export function createApp(
   }
 
   function navigate(path: string) {
-    const nextPath = normalizePath(path)
+    const nextPath = canonicalPath(path)
     const safe = canAccessPath(role, nextPath) ? nextPath : defaultPathForRole(role)
-    if (normalizePath(view.location.hash) !== safe) {
+    if (canonicalPath(view.location.hash) !== safe) {
       view.location.hash = safe
     }
     renderPath(safe)

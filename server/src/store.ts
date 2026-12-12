@@ -323,10 +323,12 @@ export class ServerStore {
     ) as any
     const outstanding = this.db.selectObject(
       `SELECT
-        COALESCE(SUM(CASE WHEN r.direction = 'received' AND paid.paid_paise < r.amount_paise
-          THEN r.amount_paise - paid.paid_paise ELSE 0 END), 0) as receivablePaise,
-        COALESCE(SUM(CASE WHEN r.direction = 'paid' AND paid.paid_paise < r.amount_paise
-          THEN r.amount_paise - paid.paid_paise ELSE 0 END), 0) as payablePaise
+        COALESCE(SUM(CASE WHEN r.direction = 'received'
+          AND COALESCE(paid.paid_paise, 0) < r.amount_paise
+          THEN r.amount_paise - COALESCE(paid.paid_paise, 0) ELSE 0 END), 0) as receivablePaise,
+        COALESCE(SUM(CASE WHEN r.direction = 'paid'
+          AND COALESCE(paid.paid_paise, 0) < r.amount_paise
+          THEN r.amount_paise - COALESCE(paid.paid_paise, 0) ELSE 0 END), 0) as payablePaise
        FROM receipts r
        LEFT JOIN (
          SELECT receipt_id, workspace_id, profile, SUM(amount_paise) AS paid_paise

@@ -37,10 +37,12 @@ export function getCustomerDetail(db: Database, id: string): CustomerDetail {
   const outstanding =
     db.selectObject(
       `SELECT
-        COALESCE(SUM(CASE WHEN r.direction = 'received' AND paid.paid_paise < r.amount_paise
-          THEN r.amount_paise - paid.paid_paise ELSE 0 END), 0) AS receivable_paise,
-        COALESCE(SUM(CASE WHEN r.direction = 'paid' AND paid.paid_paise < r.amount_paise
-          THEN r.amount_paise - paid.paid_paise ELSE 0 END), 0) AS payable_paise
+        COALESCE(SUM(CASE WHEN r.direction = 'received'
+          AND COALESCE(paid.paid_paise, 0) < r.amount_paise
+          THEN r.amount_paise - COALESCE(paid.paid_paise, 0) ELSE 0 END), 0) AS receivable_paise,
+        COALESCE(SUM(CASE WHEN r.direction = 'paid'
+          AND COALESCE(paid.paid_paise, 0) < r.amount_paise
+          THEN r.amount_paise - COALESCE(paid.paid_paise, 0) ELSE 0 END), 0) AS payable_paise
        FROM receipts r
        LEFT JOIN (
          SELECT receipt_id, profile, SUM(amount_paise) AS paid_paise

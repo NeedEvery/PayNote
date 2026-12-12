@@ -73,11 +73,17 @@ try {
   const initPayload = await initRes.json() as any
   assert.equal(initPayload.ok, true)
 
-  const createCustomer = await post('/api/db', { method: 'customers.create', params: { fullName: 'Asha', phone: '999' } })
+  const createCustomer = await post('/api/db', { method: 'customers.create', params: { fullName: 'Asha', phone: '999', contactType: 'supplier' } })
   const customerPayload = await createCustomer.json() as any
   assert.equal(customerPayload.ok, true)
+  assert.equal(customerPayload.result.contactType, 'supplier')
   const customerId = customerPayload.result.id
   assert.ok(customerId)
+
+  const suppliers = await post('/api/db', { method: 'customers.list', params: { contactType: 'supplier', sortBy: 'name', sortDirection: 'desc' } })
+  assert.equal(((await suppliers.json()) as any).result.total, 1)
+  const customersOnly = await post('/api/db', { method: 'customers.list', params: { contactType: 'customer' } })
+  assert.equal(((await customersOnly.json()) as any).result.total, 0)
 
   const duplicateCustomer = await post('/api/db', { method: 'customers.create', params: { fullName: 'asha', phone: '1' }, profile: 'business' })
   assert.equal(((await duplicateCustomer.json()) as any).ok, false, 'duplicate customer names must be rejected')
@@ -87,10 +93,17 @@ try {
   assert.equal(receiptPayload.ok, true)
   assert.match(receiptPayload.result.receiptNumber, /^PN-\d{4}-\d{4}$/)
 
+  const contactDetail = await post('/api/db', { method: 'customers.detail', params: { id: customerId } })
+  const contactDetailPayload = await contactDetail.json() as any
+  assert.equal(contactDetailPayload.result.customer.contactType, 'supplier')
+  assert.equal(contactDetailPayload.result.receivedPaise, 0)
+  assert.equal(contactDetailPayload.result.receivablePaise, 1200)
+
   const exportRes = await post('/api/db', { method: 'backup.export', params: undefined })
   const backupPayload = await exportRes.json() as any
   assert.equal(backupPayload.ok, true)
   assert.equal(backupPayload.result.manifest.counts.receipts, 1)
+  assert.equal(backupPayload.result.customers[0].contactType, 'supplier')
 
   const del = await post('/api/db', { method: 'backup.deleteAll', params: undefined })
   assert.equal((await del.json() as any).ok, true)
@@ -99,6 +112,9 @@ try {
   const restorePayload = await restore.json() as any
   assert.equal(restorePayload.ok, true)
   assert.equal(restorePayload.result.receipts, 1)
+
+  const restoredContact = await post('/api/db', { method: 'customers.detail', params: { id: customerId } })
+  assert.equal(((await restoredContact.json()) as any).result.customer.contactType, 'supplier')
 
   const ownerCookie = cookie
 

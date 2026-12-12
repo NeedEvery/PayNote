@@ -340,6 +340,7 @@ export function createCustomerList(
   }
 
   searchInput.addEventListener('input', onSearch)
+  typeSelect.addEventListener('change', onTypeChange)
   sortSelect.addEventListener('change', onSort)
   previous.addEventListener('click', onPrevious)
   next.addEventListener('click', onNext)
@@ -362,6 +363,7 @@ export function createCustomerList(
       }
 
       searchInput.removeEventListener('input', onSearch)
+      typeSelect.removeEventListener('change', onTypeChange)
       sortSelect.removeEventListener('change', onSort)
       previous.removeEventListener('click', onPrevious)
       next.removeEventListener('click', onNext)

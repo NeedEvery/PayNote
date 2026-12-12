@@ -8,6 +8,7 @@ import {
 
 const validCustomer = {
   fullName: 'Asha Rao',
+  contactType: 'customer',
   phone: '9876543210',
   email: 'asha@example.com',
   address: '12 Lake Road',
@@ -34,6 +35,17 @@ describe('customer form validation', () => {
     expect(errors.fullName).toBe('This field is required.')
   })
 
+  it('requires a valid contact type', () => {
+    const empty = validateCustomerForm({ ...validCustomer, contactType: ' ' })
+    expect(empty.contactType).toBe('Choose a contact type.')
+
+    const invalid = validateCustomerForm({
+      ...validCustomer,
+      contactType: 'landlord',
+    })
+    expect(invalid.contactType).toBe('Choose a valid contact type.')
+  })
+
   it('rejects invalid email and phone values', () => {
     const errors = validateCustomerForm({
       ...validCustomer,
@@ -54,7 +66,7 @@ describe('customer form validation', () => {
     })
 
     expect(errors.fullName).toBe(
-      'Customer name must be 200 characters or fewer.',
+      'Contact name must be 200 characters or fewer.',
     )
     expect(errors.address).toBe('Address must be 500 characters or fewer.')
     expect(errors.notes).toBe('Notes must be 2000 characters or fewer.')

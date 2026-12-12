@@ -391,6 +391,22 @@ describe('backup repository', () => {
     expect(listReceipts(db).total).toBe(3)
   })
 
+  it('preserves contact types across export and restore', () => {
+    openDatabase()
+    const supplier = createCustomer(db, {
+      fullName: 'North Supplies',
+      contactType: 'supplier',
+    })
+
+    const backup = exportBackup(db)
+    expect(backup.customers[0]?.contactType).toBe('supplier')
+
+    deleteCustomer(db, supplier.id)
+    restoreBackup(db, backup, 'replace')
+
+    expect(getCustomer(db, supplier.id).contactType).toBe('supplier')
+  })
+
   it('merges matching records and keeps unrelated records', () => {
     openDatabase()
     const { customer } = seedReceipts()

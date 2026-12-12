@@ -371,6 +371,181 @@ export class ServerStore {
     return { property, receiptCount: Number(totals?.receiptCount ?? 0), totalPaise: Number(totals?.totalPaise ?? 0), customers, recentReceipts }
   }
 
+
+  // -- transactions --
+  listTransactions(ctx: StoreContext, options: any = {}) {
+    const limit = Math.min(Math.max(Number(options.limit ?? 50), 1), 200)
+    const offset = Math.max(Number(options.offset ?? 0), 0)
+    const where = ['t.workspace_id=?', 't.profile=?', 't.deleted_at IS NULL']
+    const bind: unknown[] = [ctx.userId, ctx.profile]
+    if (options.kind) { where.push('t.kind=?'); bind.push(String(options.kind)) }
+    if (options.status) { where.push('t.status=?'); bind.push(String(options.status)) }
+    if (options.contactId) { where.push('t.contact_id=?'); bind.push(String(options.contactId)) }
+    if (options.account) { where.push('t.account=?'); bind.push(String(options.account).trim()) }
+    if (options.category) { where.push('t.category LIKE ?'); bind.push(`%${String(options.category).trim()}%`) }
+    if (options.search) { const p=`%${String(options.search).trim()}%`; where.push('(t.description LIKE ? OR t.notes LIKE ? OR t.category LIKE ? OR t.account LIKE ? OR c.full_name LIKE ? OR r.receipt_number LIKE ?)'); bind.push(p,p,p,p,p,p) }
+    const whereSql = `WHERE ${where.join(' AND ')}`
+    const total = Number(this.db.selectValue(`SELECT COUNT(*) FROM transactions t LEFT JOIN customers c ON c.id=t.contact_id LEFT JOIN receipts r ON r.id=t.receipt_id ${whereSql}`, bind) ?? 0)
+    const items = this.db.selectObjects(
+      `SELECT t.id,t.kind,t.category,COALESCE(t.account,'cash') as account,t.amount_paise as amountPaise,t.transaction_date as transactionDate,t.payment_method as paymentMethod,
+              t.contact_id as contactId,c.full_name as contactName,t.property_id as propertyId,p.name as propertyName,
+              t.receipt_id as receiptId,r.receipt_number as receiptNumber,t.loan_id as loanId,t.description,t.notes,t.status,
+              t.created_at as createdAt,t.updated_at as updatedAt
+       FROM transactions t LEFT JOIN customers c ON c.id=t.contact_id LEFT JOIN properties p ON p.id=t.property_id LEFT JOIN receipts r ON r.id=t.receipt_id
+       ${whereSql} ORDER BY t.transaction_date DESC, t.created_at DESC LIMIT ? OFFSET ?`,
+      [...bind, limit, offset],
+    )
+    return { items, total, limit, offset }
+  }
+  getTransaction(ctx: StoreContext, id: string) {
+    const row = this.db.selectObject(
+      `SELECT t.id,t.kind,t.category,COALESCE(t.account,'cash') as account,t.amount_paise as amountPaise,t.transaction_date as transactionDate,t.payment_method as paymentMethod,
+              t.contact_id as contactId,c.full_name as contactName,t.property_id as propertyId,p.name as propertyName,
+              t.receipt_id as receiptId,r.receipt_number as receiptNumber,t.loan_id as loanId,t.description,t.notes,t.status,
+              t.created_at as createdAt,t.updated_at as updatedAt
+       FROM transactions t LEFT JOIN customers c ON c.id=t.contact_id LEFT JOIN properties p ON p.id=t.property_id LEFT JOIN receipts r ON r.id=t.receipt_id
+       WHERE t.workspace_id=? AND t.profile=? AND t.id=? AND t.deleted_at IS NULL`,
+      [ctx.userId, ctx.profile, id],
+    ) as any
+    if (!row) throw new Error('Transaction not found.')
+    return row
+  }
+  createTransaction(ctx: StoreContext, input: any) {
+    const kind = String(input?.kind ?? '')
+    if (!['income','expense','transfer'].includes(kind)) throw new Error('Transaction type is invalid.')
+    const amountPaise = Math.trunc(Number(input?.amountPaise))
+    if (!Number.isFinite(amountPaise) || amountPaise <= 0) throw new Error('Amount must be greater than zero.')
+    const transactionDate = String(input?.transactionDate ?? '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(transactionDate)) throw new Error('Date is required.')
+    const category = String(input?.category ?? '').trim() || 'other'
+    const account = String(input?.account ?? 'cash').trim() || 'cash'
+    const now = nowIso(); const id = randomUUID()
+    this.db.exec(
+      `INSERT INTO transactions (id,workspace_id,profile,kind,category,account,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      { bind:[id,ctx.userId,ctx.profile,kind,category,account,amountPaise,transactionDate,String(input?.paymentMethod ?? 'cash'),input?.contactId ?? null,input?.propertyId ?? null,null,null,input?.description ?? null,input?.notes ?? null,String(input?.status ?? 'active'),now,now] },
+    )
+    return this.getTransaction(ctx, id)
+  }
+  updateTransaction(ctx: StoreContext, id: string, input: any) {
+    const existing = this.getTransaction(ctx, id) as any
+    if (existing.receiptId) throw new Error('Receipt-linked income cannot be edited here. Edit the receipt instead.')
+    const kind = String(input?.kind ?? existing.kind)
+    if (!['income','expense','transfer'].includes(kind)) throw new Error('Transaction type is invalid.')
+    const amountPaise = Math.trunc(Number(input?.amountPaise))
+    if (!Number.isFinite(amountPaise) || amountPaise <= 0) throw new Error('Amount must be greater than zero.')
+    const transactionDate = String(input?.transactionDate ?? existing.transactionDate).trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(transactionDate)) throw new Error('Date is required.')
+    const category = String(input?.category ?? existing.category).trim() || 'other'
+    const account = String(input?.account ?? existing.account ?? 'cash').trim() || 'cash'
+    const now = nowIso()
+    this.db.exec(
+      `UPDATE transactions SET kind=?,category=?,account=?,amount_paise=?,transaction_date=?,payment_method=?,contact_id=?,property_id=?,description=?,notes=?,status=?,updated_at=? WHERE workspace_id=? AND profile=? AND id=?`,
+      { bind:[kind,category,account,amountPaise,transactionDate,String(input?.paymentMethod ?? existing.paymentMethod ?? 'cash'),input?.contactId ?? null,input?.propertyId ?? null,input?.description ?? null,input?.notes ?? null,String(input?.status ?? existing.status ?? 'active'),now,ctx.userId,ctx.profile,id] },
+    )
+    return this.getTransaction(ctx, id)
+  }
+  deleteTransaction(ctx: StoreContext, id: string) {
+    const existing = this.getTransaction(ctx, id) as any
+    if (existing.receiptId) throw new Error('Receipt-linked income cannot be deleted here. Delete/cancel the receipt instead.')
+    this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=? AND id=?`, { bind:[ctx.userId,ctx.profile,id] })
+    return null
+  }
+
+  // -- loans --
+  listLoans(ctx: StoreContext, options: any = {}) {
+    const limit = Math.min(Math.max(Number(options.limit ?? 50), 1), 200)
+    const offset = Math.max(Number(options.offset ?? 0), 0)
+    const where = ['l.workspace_id=?','l.profile=?','l.deleted_at IS NULL']
+    const bind: unknown[] = [ctx.userId, ctx.profile]
+    if (options.direction) { where.push('l.direction=?'); bind.push(String(options.direction)) }
+    if (options.status) { where.push('l.status=?'); bind.push(String(options.status)) }
+    if (options.search) { const p=`%${String(options.search).trim()}%`; where.push('(l.description LIKE ? OR l.notes LIKE ? OR c.full_name LIKE ?)'); bind.push(p,p,p) }
+    const whereSql = `WHERE ${where.join(' AND ')}`
+    const total = Number(this.db.selectValue(`SELECT COUNT(*) FROM loans l LEFT JOIN customers c ON c.id=l.contact_id ${whereSql}`, bind) ?? 0)
+    const items = this.db.selectObjects(
+      `SELECT l.id,l.direction,l.contact_id as contactId,c.full_name as contactName,l.principal_paise as principalPaise,
+              (l.principal_paise - COALESCE((SELECT SUM(amount_paise) FROM loan_payments lp WHERE lp.loan_id=l.id AND lp.workspace_id=l.workspace_id AND lp.profile=l.profile),0)) as outstandingPaise,
+              l.interest_rate as interestRate,l.start_date as startDate,l.due_date as dueDate,l.status,l.description,l.notes,l.created_at as createdAt,l.updated_at as updatedAt
+       FROM loans l LEFT JOIN customers c ON c.id=l.contact_id
+       ${whereSql} ORDER BY l.start_date DESC, l.created_at DESC LIMIT ? OFFSET ?`,
+      [...bind, limit, offset],
+    )
+    return { items, total, limit, offset }
+  }
+  getLoan(ctx: StoreContext, id: string) {
+    const row = this.db.selectObject(
+      `SELECT l.id,l.direction,l.contact_id as contactId,c.full_name as contactName,l.principal_paise as principalPaise,
+              (l.principal_paise - COALESCE((SELECT SUM(amount_paise) FROM loan_payments lp WHERE lp.loan_id=l.id AND lp.workspace_id=l.workspace_id AND lp.profile=l.profile),0)) as outstandingPaise,
+              l.interest_rate as interestRate,l.start_date as startDate,l.due_date as dueDate,l.status,l.description,l.notes,l.created_at as createdAt,l.updated_at as updatedAt
+       FROM loans l LEFT JOIN customers c ON c.id=l.contact_id
+       WHERE l.workspace_id=? AND l.profile=? AND l.id=? AND l.deleted_at IS NULL`,
+      [ctx.userId, ctx.profile, id],
+    ) as any
+    if (!row) throw new Error('Loan not found.')
+    const payments = this.db.selectObjects(
+      `SELECT id,loan_id as loanId,amount_paise as amountPaise,payment_date as paymentDate,payment_method as paymentMethod,reference_number as referenceNumber,notes,created_at as createdAt
+       FROM loan_payments WHERE workspace_id=? AND profile=? AND loan_id=? ORDER BY payment_date DESC, created_at DESC`,
+      [ctx.userId, ctx.profile, id],
+    ) as any[]
+    return { loan: row, payments, totalPaidPaise: payments.reduce((s:number,p:any)=>s + Number(p.amountPaise||0),0) }
+  }
+  createLoan(ctx: StoreContext, input: any) {
+    const direction = String(input?.direction ?? '')
+    if (!['lent','borrowed'].includes(direction)) throw new Error('Loan direction is invalid.')
+    const principalPaise = Math.trunc(Number(input?.principalPaise))
+    if (!Number.isFinite(principalPaise) || principalPaise <= 0) throw new Error('Principal must be greater than zero.')
+    const startDate = String(input?.startDate ?? '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) throw new Error('Start date is required.')
+    const now = nowIso(); const id = randomUUID()
+    this.db.exec(
+      `INSERT INTO loans (id,workspace_id,profile,direction,contact_id,principal_paise,interest_rate,start_date,due_date,status,description,notes,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      { bind:[id,ctx.userId,ctx.profile,direction,input?.contactId ?? null,principalPaise,input?.interestRate ?? null,startDate,input?.dueDate ?? null,String(input?.status ?? 'active'),input?.description ?? null,input?.notes ?? null,now,now] },
+    )
+    return this.getLoan(ctx, id)
+  }
+  updateLoan(ctx: StoreContext, id: string, input: any) {
+    const detail = this.getLoan(ctx, id) as any
+    const existing = detail.loan
+    const direction = String(input?.direction ?? existing.direction)
+    if (!['lent','borrowed'].includes(direction)) throw new Error('Loan direction is invalid.')
+    const principalPaise = Math.trunc(Number(input?.principalPaise))
+    if (!Number.isFinite(principalPaise) || principalPaise <= 0) throw new Error('Principal must be greater than zero.')
+    const startDate = String(input?.startDate ?? existing.startDate).trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) throw new Error('Start date is required.')
+    const now = nowIso()
+    this.db.exec(
+      `UPDATE loans SET direction=?,contact_id=?,principal_paise=?,interest_rate=?,start_date=?,due_date=?,status=?,description=?,notes=?,updated_at=? WHERE workspace_id=? AND profile=? AND id=?`,
+      { bind:[direction,input?.contactId ?? null,principalPaise,input?.interestRate ?? null,startDate,input?.dueDate ?? null,String(input?.status ?? existing.status ?? 'active'),input?.description ?? null,input?.notes ?? null,now,ctx.userId,ctx.profile,id] },
+    )
+    return this.getLoan(ctx, id)
+  }
+  deleteLoan(ctx: StoreContext, id: string) {
+    this.getLoan(ctx, id)
+    this.db.exec(`DELETE FROM loan_payments WHERE workspace_id=? AND profile=? AND loan_id=?`, { bind:[ctx.userId,ctx.profile,id] })
+    this.db.exec(`DELETE FROM loans WHERE workspace_id=? AND profile=? AND id=?`, { bind:[ctx.userId,ctx.profile,id] })
+    return null
+  }
+  addLoanPayment(ctx: StoreContext, loanId: string, input: any) {
+    this.getLoan(ctx, loanId)
+    const amountPaise = Math.trunc(Number(input?.amountPaise))
+    if (!Number.isFinite(amountPaise) || amountPaise <= 0) throw new Error('Payment amount must be greater than zero.')
+    const paymentDate = String(input?.paymentDate ?? '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) throw new Error('Payment date is required.')
+    const now = nowIso(); const id = randomUUID()
+    this.db.exec(
+      `INSERT INTO loan_payments (id,workspace_id,profile,loan_id,amount_paise,payment_date,payment_method,reference_number,notes,created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      { bind:[id,ctx.userId,ctx.profile,loanId,amountPaise,paymentDate,String(input?.paymentMethod ?? 'cash'),input?.referenceNumber ?? null,input?.notes ?? null,now] },
+    )
+    const detail = this.getLoan(ctx, loanId) as any
+    if (Number(detail.loan.outstandingPaise) <= 0) {
+      this.db.exec(`UPDATE loans SET status='repaid', updated_at=? WHERE workspace_id=? AND profile=? AND id=?`, { bind:[now,ctx.userId,ctx.profile,loanId] })
+      return this.getLoan(ctx, loanId)
+    }
+    return detail
+  }
   listReceipts(ctx: StoreContext, options: any = {}) {
     const limit = Math.min(Math.max(Number(options.limit ?? 50), 1), 200)
     const offset = Math.max(Number(options.offset ?? 0), 0)

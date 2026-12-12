@@ -31,3 +31,9 @@ export function toNumber(value: unknown): number {
 
   return Number(typeof value === 'bigint' ? value : value ?? 0)
 }
+
+export function toNullableNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const n = toNumber(value)
+  return Number.isFinite(n) ? n : null
+}

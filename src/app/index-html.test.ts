@@ -5,6 +5,10 @@ import { describe, expect, it } from '@guchho/test'
 import { navigation } from './navigation.ts'
 
 const indexHtml = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+const manifest = readFileSync(
+  new URL('../../manifest.webmanifest', import.meta.url),
+  'utf8',
+)
 const routes = [...navigation.map((item) => item.path), '*']
 const fields = [
   'app-name',
@@ -102,6 +106,13 @@ describe('index.html shell', () => {
   it('links the manifest and omits header-only CSP directives', () => {
     expect(indexHtml).toContain('href="./manifest.webmanifest"')
     expect(indexHtml).not.toContain('frame-ancestors')
+  })
+
+  it('uses the public favicon for every app icon', () => {
+    expect(indexHtml).toContain('href="./public/favicon.svg"')
+    expect(indexHtml).not.toContain('pwa-icon.svg')
+    expect(manifest).not.toContain('pwa-icon.svg')
+    expect(manifest.match(/"src": "\.\/public\/favicon\.svg"/g)).toHaveLength(2)
   })
 
   it('starts with app shells hidden (no PIN screen)', () => {

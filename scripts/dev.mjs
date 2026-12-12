@@ -1,4 +1,4 @@
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { serve } from 'guchho'
@@ -8,12 +8,18 @@ import { createBuildOptions } from './build.mjs'
 const host = '127.0.0.1'
 const port = 5173
 const outdir = '.guchho'
-const pwaFiles = ['manifest.webmanifest', 'pwa-icon.svg', 'robots.txt']
+const pwaFiles = ['manifest.webmanifest', 'robots.txt']
 
 function copyPwaFiles() {
   for (const file of pwaFiles) {
     copyFileSync(new URL(`../${file}`, import.meta.url), join(outdir, file))
   }
+
+  mkdirSync(join(outdir, 'public'), { recursive: true })
+  copyFileSync(
+    new URL('../public/favicon.svg', import.meta.url),
+    join(outdir, 'public', 'favicon.svg'),
+  )
 }
 
 const server = await serve({

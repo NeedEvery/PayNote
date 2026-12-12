@@ -1,4 +1,10 @@
-import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -60,19 +66,25 @@ export function createBuildOptions() {
   }
 }
 
-const pwaFiles = ['manifest.webmanifest', 'pwa-icon.svg', 'robots.txt']
+const pwaFiles = ['manifest.webmanifest', 'robots.txt']
 
 function copyPwaFiles(outdir) {
   for (const file of pwaFiles) {
     copyFileSync(new URL(`../${file}`, import.meta.url), join(outdir, file))
   }
 
+  mkdirSync(join(outdir, 'public'), { recursive: true })
+  copyFileSync(
+    new URL('../public/favicon.svg', import.meta.url),
+    join(outdir, 'public', 'favicon.svg'),
+  )
+
   const html = readFileSync(join(outdir, 'index.html'), 'utf8')
   const assets = new Set([
     './',
     './index.html',
     './manifest.webmanifest',
-    './pwa-icon.svg',
+    './public/favicon.svg',
     './sqlite.worker.js',
   ])
 

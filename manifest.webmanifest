@@ -11,13 +11,13 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "./pwa-icon.svg",
+      "src": "./public/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "./pwa-icon.svg",
+      "src": "./public/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"

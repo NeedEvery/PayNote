@@ -218,3 +218,156 @@ export function createLoansPage(document: Document) {
   void loadContacts(); void refresh()
 }
 
+
+
+export function createAccountsPage(document: Document) {
+  const rowsEl = document.querySelector<HTMLElement>('[data-account-rows]')
+  const msg = document.querySelector<HTMLElement>('[data-account-msg]')
+  const formMsg = document.querySelector<HTMLElement>('[data-account-form-msg]')
+  const dialog = document.querySelector<HTMLDialogElement>('[data-account-dialog]')
+  const form = document.querySelector<HTMLFormElement>('[data-account-form]')
+  const newBtn = document.querySelector<HTMLButtonElement>('[data-account-new]')
+  const cancelBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-account-cancel]'))
+  const searchInput = document.querySelector<HTMLInputElement>('[data-account-search]')
+  const titleEl = document.querySelector<HTMLElement>('[data-account-dialog-title]')
+  const totalEl = document.querySelector<HTMLElement>('[data-account-total-balance]')
+  const countEl = document.querySelector<HTMLElement>('[data-account-count]')
+  const monthNetEl = document.querySelector<HTMLElement>('[data-account-month-net]')
+  const transferDialog = document.querySelector<HTMLDialogElement>('[data-account-transfer-dialog]')
+  const transferForm = document.querySelector<HTMLFormElement>('[data-account-transfer-form]')
+  const transferNewBtn = document.querySelector<HTMLButtonElement>('[data-account-transfer-new]')
+  const transferCancelBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-account-transfer-cancel]'))
+  const transferMsg = document.querySelector<HTMLElement>('[data-account-transfer-msg]')
+  const transferFrom = document.querySelector<HTMLSelectElement>('[data-transfer-from]')
+  const transferTo = document.querySelector<HTMLSelectElement>('[data-transfer-to]')
+  const transferDate = document.querySelector<HTMLInputElement>('[data-transfer-date]')
+  const historyDialog = document.querySelector<HTMLDialogElement>('[data-account-history-dialog]')
+  const historyTitle = document.querySelector<HTMLElement>('[data-account-history-title]')
+  const historyMeta = document.querySelector<HTMLElement>('[data-account-history-meta]')
+  const historyRows = document.querySelector<HTMLElement>('[data-account-history-rows]')
+  const historyClose = document.querySelector<HTMLButtonElement>('[data-account-history-close]')
+  if (!rowsEl || !dialog || !form) return
+  const rows = rowsEl
+  const dlg = dialog
+  let editingId: string | null = null
+
+  function openDialog(d: HTMLDialogElement) { const anyD:any=d; if (typeof anyD.showModal==='function'){ if(!anyD.open){ try{ anyD.showModal(); return } catch { d.setAttribute('open',''); return } } return } d.setAttribute('open','') }
+  function closeDialog(d: HTMLDialogElement) { const anyD:any=d; if (typeof anyD.close==='function'){ try{ anyD.close(); return } catch { d.removeAttribute('open'); return } } d.removeAttribute('open') }
+  function setMode(edit:boolean){ if(titleEl) titleEl.textContent = edit ? 'Edit account' : 'Add account' }
+
+  async function refresh() {
+    try {
+      const db:any = getDatabaseClient()
+      const res = await db.listAccounts({ limit: 200, offset: 0, search: searchInput?.value?.trim() || undefined })
+      const items = (res.items ?? []) as any[]
+      const total = items.reduce((s:number,a:any)=>s + Number(a.currentBalancePaise||0), 0)
+      if (totalEl) totalEl.textContent = formatCurrency(total)
+      if (countEl) countEl.textContent = String(items.length)
+      try {
+        const tx = await db.listTransactions({ limit: 500, offset: 0 })
+        const month = today().slice(0,7)
+        const monthNet = (tx.items||[]).filter((t:any)=>t.status==='active' && String(t.transactionDate||'').startsWith(month)).reduce((s:number,t:any)=> s + (t.kind==='income'?Number(t.amountPaise||0):t.kind==='expense'?-Number(t.amountPaise||0):0), 0)
+        if (monthNetEl) monthNetEl.textContent = formatCurrency(monthNet)
+      } catch {}
+      if (!items.length) { rows.innerHTML = '<tr class="table-empty-row"><td colspan="7">No accounts yet. Add Cash/Bank accounts to start tracking balances.</td></tr>' }
+      else {
+        rows.innerHTML = items.map((a:any)=>{
+          const rec = a.reconciledBalancePaise == null ? '—' : formatCurrency(a.reconciledBalancePaise)
+          const type = String(a.accountType||'cash')
+          return `<tr>
+            <td><div class="finance-primary">${esc(a.name)}</div></td>
+            <td><span class="finance-pill">${esc(type)}</span></td>
+            <td class="align-right">${esc(formatCurrency(a.openingBalancePaise||0))}</td>
+            <td class="align-right"><span class="finance-amount">${esc(formatCurrency(a.currentBalancePaise||0))}</span></td>
+            <td class="align-right">${esc(rec)}</td>
+            <td>${esc(a.notes||'—')}</td>
+            <td class="align-right"><div class="finance-row-actions"><button class="button button-secondary button-small" data-account-history="${esc(a.id)}">History</button><button class="button button-secondary button-small" data-account-edit="${esc(a.id)}">Edit</button><button class="button button-ghost button-small" data-account-del="${esc(a.id)}">Delete</button></div></td>
+          </tr>`
+        }).join('')
+      }
+      const opts = '<option value="">Select account</option>' + items.map((a:any)=>`<option value="${esc(a.name)}">${esc(a.name)} (${esc(a.accountType)})</option>`).join('')
+      if (transferFrom) transferFrom.innerHTML = opts
+      if (transferTo) transferTo.innerHTML = opts
+    } catch (e:any) { showMessage(msg, e?.message || 'Could not load accounts.', true) }
+  }
+
+  rows.addEventListener('click', async (ev) => {
+    const target = ev.target as HTMLElement
+    const editId = target.closest<HTMLElement>('[data-account-edit]')?.getAttribute('data-account-edit')
+    const delId = target.closest<HTMLElement>('[data-account-del]')?.getAttribute('data-account-del')
+    const histId = target.closest<HTMLElement>('[data-account-history]')?.getAttribute('data-account-history')
+    const db:any = getDatabaseClient()
+    if (editId) {
+      try {
+        const a = await db.getAccount(editId)
+        editingId = editId; setMode(true); hideMessage(formMsg); hideMessage(msg)
+        ;(form.elements.namedItem('name') as HTMLInputElement).value = a.name || ''
+        ;(form.elements.namedItem('accountType') as HTMLSelectElement).value = a.accountType || 'cash'
+        ;(form.elements.namedItem('openingBalance') as HTMLInputElement).value = ((a.openingBalancePaise||0)/100).toFixed(2)
+        ;(form.elements.namedItem('notes') as HTMLInputElement).value = a.notes || ''
+        openDialog(dlg)
+      } catch(e:any){ showMessage(msg, e?.message||'Could not load account.', true) }
+    }
+    if (delId) {
+      if (!confirm('Delete this account?')) return
+      try { await db.deleteAccount(delId); hideMessage(msg); await refresh() } catch(e:any){ showMessage(msg, e?.message||'Could not delete account.', true) }
+    }
+    if (histId) {
+      try {
+        const res = await db.listAccountTransactions(histId, { limit: 100, offset: 0 })
+        const a = res.account
+        if (historyTitle) historyTitle.textContent = a.name + ' history'
+        if (historyMeta) historyMeta.textContent = 'Current balance: ' + formatCurrency(a.currentBalancePaise||0) + ' · Opening: ' + formatCurrency(a.openingBalancePaise||0)
+        const items = res.items || []
+        if (historyRows) historyRows.innerHTML = items.length ? items.map((t:any)=>{
+          const detail = t.kind==='transfer' ? ('Transfer ' + esc(t.counterpartyAccount ? (String(t.counterpartyAccount).toLowerCase()===String(a.name).toLowerCase() ? 'to '+t.account : 'from '+t.counterpartyAccount) : '')) : esc(t.description || t.notes || '—')
+          return `<tr><td>${esc(t.transactionDate||'')}</td><td>${esc(t.kind||'')}</td><td>${esc(t.category||'—')}</td><td>${detail}</td><td class="align-right">${esc(formatCurrency(t.amountPaise||0))}</td></tr>`
+        }).join('') : '<tr class="table-empty-row"><td colspan="5">No transactions for this account.</td></tr>'
+        if (historyDialog) openDialog(historyDialog)
+      } catch(e:any){ showMessage(msg, e?.message||'Could not load account history.', true) }
+    }
+  })
+
+  newBtn?.addEventListener('click', ()=>{ editingId=null; setMode(false); form.reset(); hideMessage(formMsg); hideMessage(msg); openDialog(dlg) })
+  cancelBtns.forEach(btn=>btn.addEventListener('click', ()=> closeDialog(dlg)))
+  dlg.addEventListener('cancel', (e)=>{ e.preventDefault(); closeDialog(dlg) })
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault(); hideMessage(formMsg); hideMessage(msg)
+    const fd = new FormData(form)
+    const name = String(fd.get('name')||'').trim()
+    const accountType = String(fd.get('accountType')||'cash') as any
+    const openingBalancePaise = paiseFromAmount(fd.get('openingBalance'))
+    const notes = String(fd.get('notes')||'').trim() || null
+    if (!name) { showMessage(formMsg,'Account name is required.', true); return }
+    try {
+      const db:any = getDatabaseClient()
+      const input = { name, accountType, openingBalancePaise, notes }
+      if (editingId) await db.updateAccount(editingId, input)
+      else await db.createAccount(input)
+      closeDialog(dlg); form.reset(); editingId=null; await refresh()
+    } catch(e:any){ showMessage(formMsg, e?.message||'Could not save account.', true) }
+  })
+
+  searchInput?.addEventListener('input', ()=>{ void refresh() })
+
+  transferNewBtn?.addEventListener('click', ()=>{ hideMessage(transferMsg); transferForm?.reset(); if(transferDate) transferDate.value=today(); if(transferDialog) openDialog(transferDialog) })
+  transferCancelBtns.forEach(btn=>btn.addEventListener('click', ()=> transferDialog && closeDialog(transferDialog)))
+  transferDialog?.addEventListener('cancel', (e)=>{ e.preventDefault(); closeDialog(transferDialog) })
+  transferForm?.addEventListener('submit', async (ev)=>{
+    ev.preventDefault(); hideMessage(transferMsg)
+    const fd=new FormData(transferForm)
+    try {
+      const db:any = getDatabaseClient()
+      await db.transferBetweenAccounts({ fromAccount: String(fd.get('fromAccount')||''), toAccount: String(fd.get('toAccount')||''), amountPaise: paiseFromAmount(fd.get('amount')), transferDate: String(fd.get('transferDate')||''), notes: String(fd.get('notes')||'') || null })
+      if(transferDialog) closeDialog(transferDialog); transferForm.reset(); await refresh()
+    } catch(e:any){ showMessage(transferMsg, e?.message||'Could not save transfer.', true) }
+  })
+
+  historyClose?.addEventListener('click', ()=> historyDialog && closeDialog(historyDialog))
+  historyDialog?.addEventListener('cancel', (e)=>{ e.preventDefault(); closeDialog(historyDialog) })
+
+  window.addEventListener('hashchange', ()=>{ const h=location.hash.replace('#',''); if(h==='/accounts') void refresh() })
+  window.addEventListener('paynote:data-changed', ()=>{ if(location.hash.replace('#','')==='/accounts') void refresh() })
+  void refresh()
+}

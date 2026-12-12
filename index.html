@@ -176,7 +176,7 @@
             </span>
             <span class="brand-copy">
               <strong>PayNote</strong>
-              <small>Shared receipt</small>
+              <small>Shared document</small>
             </span>
           </div>
           <a class="button button-small button-secondary" href="./" data-shared-receipt-open>
@@ -184,16 +184,16 @@
           </a>
         </header>
 
-        <h1 class="sr-only" id="shared-receipt-title">Shared receipt</h1>
+        <h1 class="sr-only" id="shared-receipt-title">Shared document</h1>
         <p class="shared-receipt-loading" data-shared-receipt-loading role="status">
-          Opening receipt…
+          Opening document…
         </p>
         <div class="card error-card" data-shared-receipt-error role="alert" hidden>
           <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
           <div>
-            <h2 class="card-title">Receipt unavailable</h2>
+            <h2 class="card-title">Document unavailable</h2>
             <p class="card-description" data-shared-receipt-error-message>
-              This receipt link is invalid or has been altered.
+              This document link is invalid or has been altered.
             </p>
           </div>
         </div>
@@ -366,7 +366,7 @@
                 <div class="card-header">
                   <div>
                     <h2 class="card-title">Recent activity</h2>
-                    <p class="card-description" data-mode-copy="dashboard-recent">The latest receipts saved in this browser.</p>
+                    <p class="card-description" data-mode-copy="dashboard-recent">The latest transactions saved in this browser.</p>
                   </div>
                   <svg class="card-icon" aria-hidden="true"><use href="#icon-history"></use></svg>
                 </div>
@@ -1100,16 +1100,16 @@
               class="card error-card"
               data-receipt-delete-panel
               role="alertdialog"
-              aria-labelledby="receipt-delete-title"
+              aria-labelledby="transaction-delete-title"
               hidden
             >
               <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
               <div>
-                <h2 class="card-title" id="receipt-delete-title">Delete receipt</h2>
+                <h2 class="card-title" id="transaction-delete-title">Delete transaction</h2>
                 <p class="card-description" data-receipt-delete-message></p>
-                <div class="form-actions">
+                <div class="button-row">
                   <button class="button button-danger" type="button" data-receipt-delete-confirm>
-                    Delete receipt
+                    Delete transaction
                   </button>
                   <button class="button button-secondary" type="button" data-receipt-delete-cancel>
                     Cancel
@@ -1121,12 +1121,12 @@
             <div data-receipt-list>
               <div class="list-toolbar list-toolbar-wrap" role="search">
                 <label class="field field-grow">
-                  <span class="field-label">Search receipts</span>
+                  <span class="field-label">Search transactions</span>
                   <input
                     class="input"
                     type="search"
                     name="receipt-search"
-                    placeholder="Number, customer, property, or description"
+                    placeholder="Number, contact, property, or description"
                     autocomplete="off"
                     spellcheck="false"
                     data-receipt-search
@@ -1165,8 +1165,8 @@
                   <span class="field-label">Direction</span>
                   <select class="input" name="receipt-direction" data-receipt-direction>
                     <option value="">All directions</option>
-                    <option value="received">Received</option>
-                    <option value="paid">Paid</option>
+                    <option value="received">Money Received</option>
+                    <option value="paid">Money Paid</option>
                   </select>
                 </label>
                 <label class="field">
@@ -1200,12 +1200,12 @@
               </div>
 
               <p class="list-status" data-receipt-list-status aria-live="polite">
-                Loading receipts…
+                Loading transactions…
               </p>
 
               <div class="card table-scroll" data-receipt-table hidden>
                 <table class="table">
-                  <caption class="sr-only">Receipt history</caption>
+                  <caption class="sr-only">Transaction history</caption>
                   <thead>
                     <tr>
                       <th scope="col">Number</th>
@@ -1228,19 +1228,19 @@
                 <span class="empty-icon">
                   <svg class="icon" aria-hidden="true"><use href="#icon-receipt"></use></svg>
                 </span>
-                <h2 data-receipt-empty-title>No receipts yet</h2>
-                <p data-receipt-empty-message>Create your first receipt to see it here.</p>
+                <h2 data-receipt-empty-title>No transactions yet</h2>
+                <p data-receipt-empty-message>Create your first transaction to see it here.</p>
                 <button class="button button-primary" type="button" data-receipt-empty-add>
-                  Create your first receipt
+                  Create your first transaction
                 </button>
               </div>
 
               <div class="card error-card" data-receipt-list-error role="alert" hidden>
                 <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
                 <div>
-                  <h2 class="card-title">Could not load receipts</h2>
+                  <h2 class="card-title">Could not load transactions</h2>
                   <p class="card-description" data-receipt-list-error-message>
-                    The receipt list could not be loaded.
+                    The transaction list could not be loaded.
                   </p>
                   <button class="button button-secondary" type="button" data-receipt-list-retry>
                     Try again
@@ -1248,7 +1248,7 @@
                 </div>
               </div>
 
-              <nav class="pagination" data-receipt-pagination aria-label="Receipt pages" hidden>
+              <nav class="pagination" data-receipt-pagination aria-label="Transaction pages" hidden>
                 <button class="button button-secondary" type="button" data-receipt-previous>
                   Previous
                 </button>
@@ -1276,7 +1276,7 @@
 
             <div class="finance-summary-grid">
               <article class="card finance-summary-card"><div class="card-content"><p class="metric-label">Total income</p><p class="metric-value" data-income-total>₹0.00</p><p class="metric-meta">Visible records</p></div></article>
-              <article class="card finance-summary-card"><div class="card-content"><p class="metric-label">Records</p><p class="metric-value" data-income-count>0</p><p class="metric-meta">Manual + receipt-synced</p></div></article>
+              <article class="card finance-summary-card"><div class="card-content"><p class="metric-label">Records</p><p class="metric-value" data-income-count>0</p><p class="metric-meta">Manual + transaction-synced</p></div></article>
               <article class="card finance-summary-card"><div class="card-content"><p class="metric-label">This month</p><p class="metric-value" data-income-month>₹0.00</p><p class="metric-meta">Current month total</p></div></article>
             </div>
 
@@ -1290,7 +1290,7 @@
               </div>
               <div class="card-content">
                 <div class="finance-toolbar">
-                  <label class="field finance-filter"><span class="field-label">Search</span><input class="input" type="search" placeholder="Search description, contact, receipt..." data-income-search></label>
+                  <label class="field finance-filter"><span class="field-label">Search</span><input class="input" type="search" placeholder="Search description, contact, transaction..." data-income-search></label>
                   <label class="field finance-filter"><span class="field-label">Category</span><input class="input" type="text" placeholder="Any category" data-income-category-filter list="income-category-options"></label>
                   <label class="field finance-filter"><span class="field-label">Account</span><input class="input" type="text" placeholder="Any account" data-income-account-filter list="account-options"></label>
                 </div>
@@ -1794,10 +1794,10 @@
                 <div class="stat-grid" data-customer-detail-stats></div>
                 <dl class="info-list" data-customer-detail-info></dl>
                 <div>
-                  <h3 class="section-heading">Recent receipts</h3>
+                  <h3 class="section-heading">Recent transactions</h3>
                   <div class="table-scroll">
                     <table class="table">
-                      <caption class="sr-only">Recent receipts for this contact</caption>
+                      <caption class="sr-only">Recent transactions for this contact</caption>
                       <thead>
                         <tr>
                           <th scope="col">Number</th>
@@ -1813,7 +1813,7 @@
                     </table>
                   </div>
                   <p class="list-status" data-customer-detail-empty hidden>
-                    No receipts are linked to this contact yet.
+                    No transactions are linked to this contact yet.
                   </p>
                 </div>
               </div>
@@ -2107,14 +2107,14 @@
                   <h3 class="section-heading">Linked customers</h3>
                   <dl class="info-list" data-property-detail-customers></dl>
                   <p class="list-status" data-property-detail-customers-empty hidden>
-                    No customers have receipts for this property yet.
+                    No contacts have transactions for this property yet.
                   </p>
                 </div>
                 <div>
-                  <h3 class="section-heading">Recent receipts</h3>
+                  <h3 class="section-heading">Recent transactions</h3>
                   <div class="table-scroll">
                     <table class="table">
-                      <caption class="sr-only">Recent receipts for this property</caption>
+                      <caption class="sr-only">Recent transactions for this property</caption>
                       <thead>
                         <tr>
                           <th scope="col">Number</th>
@@ -2127,7 +2127,7 @@
                     </table>
                   </div>
                   <p class="list-status" data-property-detail-empty hidden>
-                    No receipts have been issued for this property yet.
+                    No transactions have been recorded for this property yet.
                   </p>
                 </div>
               </div>
@@ -2272,7 +2272,7 @@
               <div>
                 <h1 class="page-title" id="reports-title">Reports</h1>
                 <p class="page-description">
-                  Review collections by period, category, customer, and property.
+                  Review transactions by period, category, contact, and property.
                 </p>
               </div>
               <div class="page-actions">
@@ -2315,7 +2315,7 @@
                   <select class="input" data-report-status></select>
                 </label>
                 <label class="field">
-                  <span class="field-label">Customer</span>
+                  <span class="field-label">Contact</span>
                   <select class="input" data-report-customer></select>
                 </label>
                 <label class="field">
@@ -2324,7 +2324,7 @@
                 </label>
                 <label class="field field-grow">
                   <span class="field-label">Search</span>
-                  <input class="input" type="search" placeholder="Number, notes, customer" data-report-search />
+                  <input class="input" type="search" placeholder="Number, notes, contact" data-report-search />
                 </label>
                 <div class="field field-actions">
                   <button class="button button-small button-primary" type="button" data-report-apply>
@@ -2345,7 +2345,7 @@
                 </div>
                 <div class="stat">
                   <span class="stat-value" data-report-count>0</span>
-                  <span class="stat-label">Receipts</span>
+                  <span class="stat-label">Transactions</span>
                 </div>
                 <div class="stat">
                   <span class="stat-value" data-report-average>₹0.00</span>
@@ -2388,7 +2388,7 @@
                   <h2 class="section-heading">By day</h2>
                   <div class="table-scroll" data-report-table="day">
                     <table class="table">
-                      <thead><tr><th scope="col">Day</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <thead><tr><th scope="col">Day</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
                       <tbody data-report-rows="day"></tbody>
                     </table>
                   </div>
@@ -2398,7 +2398,7 @@
                   <h2 class="section-heading">By month</h2>
                   <div class="table-scroll" data-report-table="month">
                     <table class="table">
-                      <thead><tr><th scope="col">Month</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <thead><tr><th scope="col">Month</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
                       <tbody data-report-rows="month"></tbody>
                     </table>
                   </div>
@@ -2408,7 +2408,7 @@
                   <h2 class="section-heading">By year</h2>
                   <div class="table-scroll" data-report-table="year">
                     <table class="table">
-                      <thead><tr><th scope="col">Year</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <thead><tr><th scope="col">Year</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
                       <tbody data-report-rows="year"></tbody>
                     </table>
                   </div>
@@ -2418,7 +2418,7 @@
                   <h2 class="section-heading">By category</h2>
                   <div class="table-scroll" data-report-table="category">
                     <table class="table">
-                      <thead><tr><th scope="col">Category</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <thead><tr><th scope="col">Category</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
                       <tbody data-report-rows="category"></tbody>
                     </table>
                   </div>
@@ -2428,27 +2428,27 @@
                   <h2 class="section-heading">By payment method</h2>
                   <div class="table-scroll" data-report-table="payment">
                     <table class="table">
-                      <thead><tr><th scope="col">Method</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <thead><tr><th scope="col">Method</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
                       <tbody data-report-rows="payment"></tbody>
                     </table>
                   </div>
                   <p class="list-status" data-report-empty="payment" hidden>No payment activity.</p>
                 </div>
                 <div class="report-block">
-                  <h2 class="section-heading">By customer</h2>
+                  <h2 class="section-heading">By contact</h2>
                   <div class="table-scroll" data-report-table="customer">
                     <table class="table">
-                      <thead><tr><th scope="col">Contact</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <thead><tr><th scope="col">Contact</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
                       <tbody data-report-rows="customer"></tbody>
                     </table>
                   </div>
-                  <p class="list-status" data-report-empty="customer" hidden>No customer activity.</p>
+                  <p class="list-status" data-report-empty="customer" hidden>No contact activity.</p>
                 </div>
                 <div class="report-block">
                   <h2 class="section-heading">By property</h2>
                   <div class="table-scroll" data-report-table="property">
                     <table class="table">
-                      <thead><tr><th scope="col">Property</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <thead><tr><th scope="col">Property</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
                       <tbody data-report-rows="property"></tbody>
                     </table>
                   </div>
@@ -2490,14 +2490,14 @@
                   <div>
                     <h2 class="card-title">Export backup</h2>
                     <p class="card-description">
-                      Downloads a JSON file with customers, properties, receipts, line items, settings, numbering, and a receipt CSV.
+                      Downloads a JSON file with contacts, properties, transactions, line items, settings, numbering, and a transaction CSV.
                     </p>
                   </div>
                   <svg class="card-icon" aria-hidden="true"><use href="#icon-database"></use></svg>
                 </div>
                 <div class="card-content stack">
                   <p class="list-status" data-backup-export-status>
-                    Export includes customers, properties, receipts, settings, and receipt numbering.
+                    Export includes contacts, properties, transactions, settings, and transaction numbering.
                   </p>
                   <p class="form-error" data-backup-export-error role="alert" hidden></p>
                   <div class="form-actions">
@@ -2505,7 +2505,7 @@
                       Download backup
                     </button>
                     <button class="button button-secondary" type="button" data-backup-csv>
-                      Export receipt CSV
+                      Export transaction CSV
                     </button>
                   </div>
                 </div>
@@ -2567,7 +2567,7 @@
                 <header class="card-header">
                   <div>
                     <h2 class="card-title">Delete database</h2>
-                    <p class="card-description">Permanently remove all customers, properties, receipts, and settings from both Individual and Business.</p>
+                    <p class="card-description">Permanently remove all contacts, properties, transactions, and settings from both Individual and Business.</p>
                   </div>
                 </header>
                 <div class="card-body stack">
@@ -2608,7 +2608,7 @@
                   <div>
                     <h2 class="card-title" id="backup-delete-title">Delete all data?</h2>
                     <p class="card-description" data-backup-delete-description>
-                      This permanently deletes every customer, property, receipt,
+                      This permanently deletes every contact, property, transaction,
                       and setting from both Individual and Business. This cannot be
                       undone.
                     </p>
@@ -2649,7 +2649,7 @@
               <div>
                 <h1 class="page-title" id="settings-title">Settings</h1>
                 <p class="page-description">
-                  Configure business details, receipt preferences, and appearance.
+                  Configure business details, transaction preferences, and appearance.
                 </p>
               </div>
             </div>
@@ -2660,7 +2660,7 @@
                   <div>
                     <h2 class="card-title">Profile details</h2>
                     <p class="card-description" data-mode-copy="settings-profile-description">
-                      Personal or business details that appear on printed receipts. Everything is stored only in this browser.
+                      Personal or business details that appear on printed documents. Everything is stored only in this browser.
                     </p>
                   </div>
                   <svg class="card-icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
@@ -2699,7 +2699,7 @@
                       </div>
                       <div class="span-2 settings-section-block" data-settings-individual-field hidden>
                         <h3 class="section-heading">Personal information</h3>
-                        <p class="field-hint">Personal details that appear on printed receipts.</p>
+                        <p class="field-hint">Personal details that appear on printed documents.</p>
                       </div>
                       <label class="field" data-settings-individual-field hidden>
                         <span class="field-label">Full name</span>
@@ -2708,7 +2708,7 @@
                       </label>
                       <div class="span-2 settings-section-block" data-settings-business-field>
                         <h3 class="section-heading">Business information</h3>
-                        <p class="field-hint">Commercial details that appear on printed receipts.</p>
+                        <p class="field-hint">Commercial details that appear on printed documents.</p>
                       </div>
                       <label class="field" data-settings-business-field>
                         <span class="field-label">Business name</span>
@@ -2828,7 +2828,7 @@
                             <div class="section-heading">
                               <div>
                                 <h3>Digital Signature</h3>
-                                <p>Your signature can appear on printed receipts.</p>
+                                <p>Your signature can appear on printed documents.</p>
                               </div>
                               <span class="optional-label">Optional</span>
                             </div>
@@ -2884,13 +2884,20 @@
                         </div>
                       </div>
                       <div class="span-2 settings-section-block">
-                        <h3 class="section-heading">Receipt configuration</h3>
-                        <p class="field-hint">Defaults applied to new receipts.</p>
+                        <h3 class="section-heading">Transaction configuration</h3>
+                        <p class="field-hint">Defaults applied to new transactions.</p>
                       </div>
                       <label class="field">
                         <span class="field-label">Receipt prefix</span>
                         <input class="input" type="text" maxlength="10" data-settings-input="receiptPrefix" />
+                        <span class="field-hint">Used for Money Received documents.</span>
                         <span class="field-error" data-settings-field-error="receiptPrefix" hidden></span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Voucher prefix</span>
+                        <input class="input" type="text" maxlength="10" data-settings-input="voucherPrefix" />
+                        <span class="field-hint">Used for Money Paid documents.</span>
+                        <span class="field-error" data-settings-field-error="voucherPrefix" hidden></span>
                       </label>
                       <label class="field">
                         <span class="field-label">Default currency</span>
@@ -2912,13 +2919,13 @@
                         <span class="field-error" data-settings-field-error="receiptTaxRate" hidden></span>
                       </label>
                       <label class="field">
-                        <span class="field-label">Receipt numbering format</span>
+                        <span class="field-label">Document numbering format</span>
                         <input class="input" type="text" maxlength="100" placeholder="{PREFIX}-{YYYY}-{0000}" data-settings-input="receiptNumberFormat" />
                         <span class="field-hint">Use {PREFIX}, {YYYY}, {YY}, and zero-padded {0000}.</span>
                         <span class="field-error" data-settings-field-error="receiptNumberFormat" hidden></span>
                       </label>
                       <label class="field span-2">
-                        <span class="field-label">Receipt footer message</span>
+                        <span class="field-label">Document footer message</span>
                         <textarea class="input input-textarea" maxlength="500" rows="3" placeholder="Thank you for your payment." data-settings-input="receiptFooterMessage"></textarea>
                         <span class="field-error" data-settings-field-error="receiptFooterMessage" hidden></span>
                       </label>
@@ -2935,7 +2942,7 @@
                         <span class="field-error" data-settings-field-error="defaultPaymentMethod" hidden></span>
                       </label>
                       <label class="field">
-                        <span class="field-label">Receipt timezone</span>
+                        <span class="field-label">Transaction timezone</span>
                         <input class="input" type="text" maxlength="100" data-settings-input="receiptTimezone" />
                         <span class="field-error" data-settings-field-error="receiptTimezone" hidden></span>
                       </label>
@@ -2996,8 +3003,8 @@
               <section class="card">
                 <div class="card-header">
                   <div>
-                    <h2 class="card-title">Receipt preview</h2>
-                    <p class="card-description">A quick preview of your receipt header.</p>
+                    <h2 class="card-title">Document preview</h2>
+                    <p class="card-description">A quick preview of your document header.</p>
                   </div>
                   <svg class="card-icon" aria-hidden="true"><use href="#icon-receipt"></use></svg>
                 </div>
@@ -3278,7 +3285,7 @@
             </div>
             <div class="stat">
               <span class="stat-value" data-admin-system-count-receipts>—</span>
-              <span class="stat-label">Receipts</span>
+              <span class="stat-label">Transactions</span>
               <span class="stat-detail">Issued records</span>
             </div>
           </div>
@@ -3315,7 +3322,7 @@
                   <div class="info-row"><dt>Path</dt><dd class="mono" data-admin-system-db-path>—</dd></div>
                   <div class="info-row"><dt>Schema version</dt><dd data-admin-system-schema>—</dd></div>
                   <div class="info-row"><dt>Journal mode</dt><dd data-admin-system-journal>—</dd></div>
-                  <div class="info-row"><dt>Customers</dt><dd data-admin-system-count-customers>—</dd></div>
+                  <div class="info-row"><dt>Contacts</dt><dd data-admin-system-count-customers>—</dd></div>
                   <div class="info-row"><dt>Properties</dt><dd data-admin-system-count-properties>—</dd></div>
                   <div class="info-row"><dt>Sessions</dt><dd data-admin-system-count-sessions>—</dd></div>
                   <div class="info-row"><dt>Audit events</dt><dd data-admin-system-count-audit>—</dd></div>

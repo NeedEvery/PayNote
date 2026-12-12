@@ -34,8 +34,11 @@ import { readSettings } from '../services/settings.ts'
 import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
 
 import {
+  RECEIPT_CONTACT_LABELS,
   RECEIPT_DIRECTION_LABELS,
+  RECEIPT_DOCUMENT_LABELS,
 } from '../domain/receipt-direction.ts'
+import { canonicalPath } from './navigation.ts'
 import { createReceiptForm, type ReceiptFormController } from './receipt-form.ts'
 import {
   renderReceiptSheet,
@@ -86,6 +89,7 @@ interface PageElements {
   notice: HTMLElement | null
   formPanel: HTMLElement
   detailPanel: HTMLElement
+  contactLabels: HTMLElement[]
   detailNumber: HTMLElement
   detailStatus: HTMLElement
   detailMeta: HTMLElement

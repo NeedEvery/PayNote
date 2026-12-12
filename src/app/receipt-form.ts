@@ -23,6 +23,12 @@ import {
   type ReceiptItemFormValue,
 } from '../domain/receipt-form.ts'
 import {
+  RECEIPT_AMOUNT_LABELS,
+  RECEIPT_CONTACT_LABELS,
+  RECEIPT_DOCUMENT_LABELS,
+  type ReceiptDirection,
+} from '../domain/receipt-direction.ts'
+import {
   nextStatuses,
   RECEIPT_STATUS_LABELS,
   type ReceiptStatus,
@@ -88,6 +94,8 @@ interface PrefillValues {
 interface FormElements {
   panel: HTMLElement
   title: HTMLElement
+  documentHint: HTMLElement | null
+  contactLabels: HTMLElement[]
   form: HTMLFormElement
   save: HTMLButtonElement
   cancel: HTMLButtonElement
@@ -146,6 +154,10 @@ function queryElements(doc: Document): FormElements {
   const elements: FormElements = {
     panel: doc.querySelector<HTMLElement>('[data-receipt-form-panel]')!,
     title: doc.querySelector<HTMLElement>('[data-receipt-form-title]')!,
+    documentHint: doc.querySelector<HTMLElement>('[data-receipt-document-hint]'),
+    contactLabels: Array.from(
+      doc.querySelectorAll<HTMLElement>('[data-receipt-contact-label]'),
+    ),
     form: doc.querySelector<HTMLFormElement>('[data-receipt-form]')!,
     save: doc.querySelector<HTMLButtonElement>('[data-receipt-save]')!,
     cancel: doc.querySelector<HTMLButtonElement>('[data-receipt-cancel]')!,
@@ -520,8 +532,19 @@ export function createReceiptForm(
     return computeFormTotals(readValues()).netPaise
   }
 
+  function updateDirectionLabels(direction: ReceiptDirection) {
+    if (elements.documentHint) {
+      elements.documentHint.textContent = `The ${RECEIPT_DOCUMENT_LABELS[direction].toLowerCase()} number is assigned automatically when you save.`
+    }
+
+    for (const label of elements.contactLabels) {
+      label.textContent = RECEIPT_CONTACT_LABELS[direction]
+    }
+  }
+
   function updateTotals() {
     const values = readValues()
+    const direction: ReceiptDirection = values.direction === 'paid' ? 'paid' : 'received'
     const totals = computeFormTotals(values)
     const tdsActive = totals.tdsRatePercent !== null
     const rentMode = values.receiptType.trim() === 'rent' && !totals.usesItems
@@ -529,6 +552,8 @@ export function createReceiptForm(
     const billingPeriodValue = isBillingPeriod(values.billingPeriod)
       ? values.billingPeriod
       : DEFAULT_BILLING_PERIOD
+
+    updateDirectionLabels(direction)
 
     if (totals.usesItems) {
       elements.amount.value = (totals.grossPaise / 100).toFixed(2)
@@ -608,14 +633,16 @@ export function createReceiptForm(
 
     if (elements.totalLabel) {
       elements.totalLabel.textContent = tdsActive
-        ? 'Net amount received'
+        ? `Net ${RECEIPT_AMOUNT_LABELS[direction].toLowerCase()}`
         : billingActive
           ? 'Total rent'
           : 'Total'
     }
 
     if (elements.amountLabel) {
-      elements.amountLabel.textContent = rentMode ? 'Monthly rent' : 'Amount'
+      elements.amountLabel.textContent = rentMode
+        ? 'Monthly rent'
+        : RECEIPT_AMOUNT_LABELS[direction]
     }
 
     if (elements.billingField) {
@@ -767,8 +794,8 @@ export function createReceiptForm(
     open = true
     resetForm()
     elements.panel.hidden = false
-    elements.title.textContent = 'New receipt'
-    elements.save.textContent = 'Save receipt'
+    elements.title.textContent = 'New transaction'
+    elements.save.textContent = 'Save transaction'
     setNotice(notice)
 
     if (prefill.receiptType) {
@@ -852,7 +879,7 @@ export function createReceiptForm(
     elements.panel.hidden = false
     elements.title.textContent = `Edit ${receipt.receiptNumber}`
     elements.save.textContent = 'Save changes'
-    setNotice('The receipt number stays the same when you edit.')
+    setNotice('The transaction number stays the same when you edit.')
     setDraftStatus('')
     statusOptions(receipt.status)
     applyValues({
@@ -893,7 +920,7 @@ export function createReceiptForm(
         propertyId: receipt.propertyId ?? '',
         status: 'draft',
       },
-      `Duplicated from ${receipt.receiptNumber}. Saving creates a new receipt number.`,
+      `Duplicated from ${receipt.receiptNumber}. Saving creates a new transaction number.`,
     )
     applyValues({
       receiptType: receipt.receiptType,
@@ -991,18 +1018,18 @@ export function createReceiptForm(
           const updated = await deps.onUpdate?.(editingId, input)
 
           if (!updated) {
-            throw new Error('The receipt could not be saved.')
+            throw new Error('The transaction could not be saved.')
           }
 
-          deps.onSaved?.(`Receipt ${updated.receiptNumber} updated.`)
+          deps.onSaved?.(`Transaction ${updated.receiptNumber} updated.`)
         } else {
           const created = await deps.onCreate?.(input)
 
           if (!created) {
-            throw new Error('The receipt could not be saved.')
+            throw new Error('The transaction could not be saved.')
           }
 
-          deps.onSaved?.(`Receipt ${created.receiptNumber} created.`)
+          deps.onSaved?.(`Transaction ${created.receiptNumber} created.`)
         }
 
         clearReceiptDraft()
@@ -1012,7 +1039,7 @@ export function createReceiptForm(
         elements.panel.hidden = true
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : 'The receipt could not be saved.'
+          error instanceof Error ? error.message : 'The transaction could not be saved.'
         showFormError(doc, 'receipt', message)
       } finally {
         submitting = false
@@ -1022,7 +1049,7 @@ export function createReceiptForm(
   }
 
   function handleCancel() {
-    if (dirty && !globalThis.confirm('Discard the unsaved receipt?')) {
+    if (dirty && !globalThis.confirm('Discard the unsaved transaction?')) {
       return
     }
 

@@ -3,13 +3,33 @@ export const RECEIPT_DIRECTIONS = ['received', 'paid'] as const
 export type ReceiptDirection = (typeof RECEIPT_DIRECTIONS)[number]
 
 export const RECEIPT_DIRECTION_LABELS: Record<ReceiptDirection, string> = {
-  received: 'Payment received',
-  paid: 'Payment made',
+  received: 'Money Received',
+  paid: 'Money Paid',
 }
 
 export const RECEIPT_DIRECTION_SHORT_LABELS: Record<ReceiptDirection, string> = {
   received: 'Received',
   paid: 'Paid',
+}
+
+export const RECEIPT_CONTACT_LABELS: Record<ReceiptDirection, string> = {
+  received: 'Received From',
+  paid: 'Paid To',
+}
+
+export const RECEIPT_DOCUMENT_LABELS: Record<ReceiptDirection, string> = {
+  received: 'Receipt',
+  paid: 'Payment Voucher',
+}
+
+export const RECEIPT_DOCUMENT_NUMBER_LABELS: Record<ReceiptDirection, string> = {
+  received: 'Receipt No.',
+  paid: 'Voucher No.',
+}
+
+export const RECEIPT_AMOUNT_LABELS: Record<ReceiptDirection, string> = {
+  received: 'Amount Received',
+  paid: 'Amount Paid',
 }
 
 export function isReceiptDirection(value: unknown): value is ReceiptDirection {
@@ -25,7 +45,7 @@ export function normalizeReceiptDirection(value: unknown): ReceiptDirection {
   }
 
   if (!isReceiptDirection(value)) {
-    throw new Error('Receipt direction must be received or paid.')
+    throw new Error('Transaction direction must be received or paid.')
   }
 
   return value

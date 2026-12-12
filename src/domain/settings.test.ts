@@ -142,6 +142,7 @@ describe('settings domain', () => {
       [SETTING_KEYS.profilePhoto]: 'https://example.com/photo.png',
       [SETTING_KEYS.profileSignature]: 'data:image/png;base64,abc',
       [SETTING_KEYS.receiptPrefix]: 'AT',
+      [SETTING_KEYS.voucherPrefix]: 'PV',
       [SETTING_KEYS.receiptCurrency]: 'INR',
       [SETTING_KEYS.receiptTaxRate]: '18',
       [SETTING_KEYS.receiptNumberFormat]: '{PREFIX}/{YYYY}/{0000}',

@@ -215,7 +215,7 @@ describe('Customer page', () => {
     await waitFor(
       () =>
         fixture.elements.customerDeleteMessage?.textContent.includes(
-          '2 linked receipts',
+          '2 linked transactions',
         ) === true,
     )
 
@@ -351,7 +351,7 @@ describe('Customer page', () => {
     expect(receiptCells.slice(0, 6).map((cell) => cell.textContent)).toEqual([
       'RCP-2026-0001',
       '02 Nov 2026',
-      'Received',
+      'Money Received',
       'Rent',
       '₹1,000.00',
       '₹1,000.00',

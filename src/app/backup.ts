@@ -161,7 +161,7 @@ export function createBackupPage(
   function configureDeleteDialog() {
     elements.deleteLabel.textContent = `Type ${DELETE_CONFIRMATION}`
     elements.deleteDescription.textContent =
-      `This permanently deletes every customer, property, receipt, and setting from both Individual and Business. Type ${DELETE_CONFIRMATION} to confirm. This cannot be undone.`
+      `This permanently deletes every contact, property, transaction, and setting from both Individual and Business. Type ${DELETE_CONFIRMATION} to confirm. This cannot be undone.`
     elements.deleteInput.type = 'text'
     elements.deleteInput.removeAttribute('inputmode')
     elements.deleteInput.removeAttribute('pattern')
@@ -186,7 +186,7 @@ export function createBackupPage(
         serializeBackup(backup),
         'application/json;charset=utf-8',
       )
-      elements.exportStatus.textContent = `Backup created ${formatDate(backup.manifest.createdAt)} with ${backup.receipts.length} receipt${backup.receipts.length === 1 ? '' : 's'}.`
+      elements.exportStatus.textContent = `Backup created ${formatDate(backup.manifest.createdAt)} with ${backup.receipts.length} transaction${backup.receipts.length === 1 ? '' : 's'}.`
       setNotice('Backup downloaded. Store it somewhere safe.')
     } catch (error) {
       setExportError(errorMessage(error))
@@ -271,7 +271,7 @@ export function createBackupPage(
     const counts: Array<[string, number]> = [
       ['Customers', backup.manifest.counts.customers],
       ['Properties', backup.manifest.counts.properties],
-      ['Receipts', backup.manifest.counts.receipts],
+      ['Transactions', backup.manifest.counts.receipts],
       ['Settings', backup.manifest.counts.settings],
     ]
 
@@ -300,7 +300,7 @@ export function createBackupPage(
     const mode = selectedMode()
     const warning =
       mode === 'replace'
-        ? 'Replace mode deletes every existing customer, property, and receipt before restoring. This cannot be undone. Continue?'
+        ? 'Replace mode deletes every existing contact, property, and transaction before restoring. This cannot be undone. Continue?'
         : 'Merge mode overwrites records with matching IDs and adds new records. Continue?'
 
     if (!globalThis.confirm(warning)) {
@@ -314,7 +314,7 @@ export function createBackupPage(
     try {
       const result: RestoreSummary = await restoreBackup(selected, mode)
       setNotice(
-        `Restore complete: ${result.customers} customers, ${result.properties} properties, ${result.receipts} receipts, ${result.settings} settings (${result.mode} mode).`,
+        `Restore complete: ${result.customers} contacts, ${result.properties} properties, ${result.receipts} transactions, ${result.settings} settings (${result.mode} mode).`,
       )
       elements.statusLine.textContent = 'Data restored. Reloading values from storage.'
       resetSelection()
@@ -495,7 +495,7 @@ export function createBackupPage(
       }
 
       const csv = toCsv(
-        ['Receipt number', 'Date', 'Customer', 'Property', 'Category', 'Amount (INR)', 'Payment method', 'Status', 'Reference'],
+        ['Transaction number', 'Date', 'Customer', 'Property', 'Category', 'Amount (INR)', 'Payment method', 'Status', 'Reference'],
         items.map((receipt) => [
           receipt.receiptNumber,
           receipt.receiptDate,
@@ -510,11 +510,11 @@ export function createBackupPage(
       )
 
       downloadTextFile(
-        timestampedFilename('paynote-receipts', 'csv'),
+        timestampedFilename('paynote-transactions', 'csv'),
         csv,
         'text/csv;charset=utf-8',
       )
-      setNotice('Receipt CSV downloaded.')
+      setNotice('Transaction CSV downloaded.')
     } catch (error) {
       setError(errorMessage(error))
     } finally {
@@ -528,7 +528,7 @@ export function createBackupPage(
   setBusy(false)
 
   async function refresh() {
-    elements.exportStatus.textContent = 'Exports include customers, properties, receipts, a receipt CSV, settings, and receipt numbering.'
+    elements.exportStatus.textContent = 'Exports include contacts, properties, transactions, a transaction CSV, settings, and transaction numbering.'
     return Promise.resolve()
   }
 

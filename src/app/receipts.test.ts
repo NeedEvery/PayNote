@@ -172,7 +172,7 @@ describe('Receipt list', () => {
 
     await controller.refresh()
 
-    expect(fixture.statusLine.textContent).toBe('Showing 1-2 of 2 receipts.')
+    expect(fixture.statusLine.textContent).toBe('Showing 1-2 of 2 transactions.')
     expect(fixture.table.hidden).toBe(false)
     expect(fixture.empty.hidden).toBe(true)
     expect(fixture.rows.children).toHaveLength(2)
@@ -234,18 +234,18 @@ describe('Receipt list', () => {
 
     await controller.refresh()
     expect(fixture.empty.hidden).toBe(false)
-    expect(fixture.emptyTitle.textContent).toBe('No receipts yet')
+    expect(fixture.emptyTitle.textContent).toBe('No transactions yet')
 
     fixture.search.value = 'missing'
     fixture.search.dispatch('input')
-    await waitFor(() => fixture.statusLine.textContent === 'No receipts match the current filters.')
-    expect(fixture.emptyTitle.textContent).toBe('No matching receipts')
+    await waitFor(() => fixture.statusLine.textContent === 'No transactions match the current filters.')
+    expect(fixture.emptyTitle.textContent).toBe('No matching transactions')
 
     fail = true
     await controller.refresh()
     expect(fixture.errorCard.hidden).toBe(false)
     expect(fixture.errorText.textContent).toBe('Database unavailable')
-    expect(fixture.statusLine.textContent).toBe('Receipts could not be loaded.')
+    expect(fixture.statusLine.textContent).toBe('Transactions could not be loaded.')
   })
 
   it('maps statuses to badge variants', () => {

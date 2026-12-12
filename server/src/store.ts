@@ -27,6 +27,18 @@ function nowIso() {
   return new Date().toISOString()
 }
 
+function formatReceiptNumber(template: string, prefix: string, year: number, sequence: number): string {
+  const format = template.trim() || '{PREFIX}-{YYYY}-{0000}'
+  const yearText = String(year)
+  return format
+    .replace(/\{PREFIX\}/gi, prefix)
+    .replace(/\{YYYY\}/gi, yearText)
+    .replace(/\{YY\}/gi, yearText.slice(-2))
+    .replace(/\{(0+)\}/g, (_match, padding: string) =>
+      String(sequence).padStart(padding.length, '0'),
+    )
+}
+
 const RECEIPT_STATUSES = ['draft', 'issued', 'partial', 'paid', 'cancelled'] as const
 const CONTACT_TYPES = ['customer', 'supplier', 'employee', 'other'] as const
 
@@ -142,7 +154,8 @@ export class ServerStore {
     const defaults: Array<[string, string]> = [
       ['profile.type', ctx.profile],
       ['business.name', ''],
-      ['receipt.prefix', 'PN'],
+      ['receipt.prefix', 'REC'],
+      ['voucher.prefix', 'PV'],
       ['receipt.timezone', 'Asia/Kolkata'],
     ]
     for (const [key, value] of defaults) {
@@ -195,6 +208,18 @@ export class ServerStore {
            DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`,
           { bind: [ctx.userId, ctx.profile, key, String(value), now] },
         )
+      }
+      for (const [key, direction] of [
+        ['receipt.prefix', 'received'],
+        ['voucher.prefix', 'paid'],
+      ] as const) {
+        const value = values[key]
+        if (value !== undefined && String(value).trim() !== '') {
+          this.db.exec(
+            `UPDATE receipt_sequences SET prefix=?, updated_at=? WHERE workspace_id=? AND profile=? AND direction=?`,
+            [String(value).trim(), now, ctx.userId, ctx.profile, direction],
+          )
+        }
       }
       return this.listSettings(ctx)
     })
@@ -290,7 +315,7 @@ export class ServerStore {
   deleteCustomer(ctx: StoreContext, id: string) {
     this.getCustomer(ctx, id)
     const used = Number(this.db.selectValue(`SELECT COUNT(*) FROM receipts WHERE workspace_id=? AND profile=? AND customer_id=? AND deleted_at IS NULL`, [ctx.userId, ctx.profile, id]) ?? 0)
-    if (used > 0) throw new Error('This customer has receipts and cannot be deleted.')
+    if (used > 0) throw new Error('This customer has transactions and cannot be deleted.')
     this.db.exec(`DELETE FROM customers WHERE workspace_id=? AND profile=? AND id=?`, { bind: [ctx.userId, ctx.profile, id] })
     return null
   }
@@ -422,7 +447,7 @@ export class ServerStore {
   deleteProperty(ctx: StoreContext, id: string) {
     this.getProperty(ctx, id)
     const used = Number(this.db.selectValue(`SELECT COUNT(*) FROM receipts WHERE workspace_id=? AND profile=? AND property_id=? AND deleted_at IS NULL`, [ctx.userId, ctx.profile, id]) ?? 0)
-    if (used > 0) throw new Error('This property has receipts and cannot be deleted.')
+    if (used > 0) throw new Error('This property has transactions and cannot be deleted.')
     this.db.exec(`DELETE FROM properties WHERE workspace_id=? AND profile=? AND id=?`, { bind: [ctx.userId, ctx.profile, id] })
     return null
   }
@@ -515,7 +540,7 @@ export class ServerStore {
   }
   updateTransaction(ctx: StoreContext, id: string, input: any) {
     const existing = this.getTransaction(ctx, id) as any
-    if (existing.receiptId) throw new Error('Receipt-linked income cannot be edited here. Edit the receipt instead.')
+    if (existing.receiptId) throw new Error('Transaction-linked income cannot be edited here. Edit the transaction instead.')
     const kind = String(input?.kind ?? existing.kind)
     if (!['income','expense','transfer'].includes(kind)) throw new Error('Transaction type is invalid.')
     const amountPaise = Math.trunc(Number(input?.amountPaise))
@@ -533,7 +558,7 @@ export class ServerStore {
   }
   deleteTransaction(ctx: StoreContext, id: string) {
     const existing = this.getTransaction(ctx, id) as any
-    if (existing.receiptId) throw new Error('Receipt-linked income cannot be deleted here. Delete/cancel the receipt instead.')
+    if (existing.receiptId) throw new Error('Transaction-linked income cannot be deleted here. Delete or cancel the transaction instead.')
     this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=? AND id=?`, { bind:[ctx.userId,ctx.profile,id] })
     return null
   }
@@ -674,7 +699,7 @@ export class ServerStore {
        WHERE r.workspace_id=? AND r.profile=? AND r.id=? AND r.deleted_at IS NULL`,
       [ctx.userId, ctx.profile, id],
     ) as any
-    if (!row) throw new Error('Receipt not found.')
+    if (!row) throw new Error('Transaction not found.')
     const details = this.db.selectObjects(`SELECT field_key as fieldKey, field_value as fieldValue FROM receipt_details WHERE receipt_id=? ORDER BY id ASC`, [id])
     const items = this.db.selectObjects(`SELECT description, quantity, rate_paise as ratePaise, discount_paise as discountPaise, line_total_paise as lineTotalPaise FROM receipt_items WHERE receipt_id=? ORDER BY sort_order ASC, id ASC`, [id])
     const payments = this.db.selectObjects(
@@ -688,19 +713,51 @@ export class ServerStore {
     return { ...row, details, items, payments }
   }
 
-  private nextReceiptNumber(ctx: StoreContext, receiptDate: string, now: string): string {
+  private nextReceiptNumber(
+    ctx: StoreContext,
+    receiptDate: string,
+    now: string,
+    direction: 'received' | 'paid',
+  ): string {
     const year = Number(String(receiptDate).slice(0, 4)) || new Date().getFullYear()
-    const prefix = String(this.db.selectValue(`SELECT value FROM settings WHERE workspace_id=? AND profile=? AND key='receipt.prefix'`, [ctx.userId, ctx.profile]) ?? 'PN')
-    const row = this.db.selectObject(`SELECT next_number as nextNumber FROM receipt_sequences WHERE workspace_id=? AND profile=? AND year=?`, [ctx.userId, ctx.profile, year]) as any
-    const next = Math.max(1, Number(row?.nextNumber ?? 1))
-    this.db.exec(
-      `INSERT INTO receipt_sequences (workspace_id, profile, year, prefix, next_number, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(workspace_id, profile, year)
-       DO UPDATE SET next_number=excluded.next_number, prefix=excluded.prefix, updated_at=excluded.updated_at`,
-      { bind: [ctx.userId, ctx.profile, year, prefix, next + 1, now] },
+    const settingKey = direction === 'paid' ? 'voucher.prefix' : 'receipt.prefix'
+    const fallbackPrefix = direction === 'paid' ? 'PV' : 'REC'
+    const rawPrefix = this.db.selectValue(
+      `SELECT value FROM settings WHERE workspace_id=? AND profile=? AND key=?`,
+      [ctx.userId, ctx.profile, settingKey],
     )
-    return `${prefix}-${year}-${String(next).padStart(4, '0')}`
+    const prefix = String(rawPrefix ?? '').trim() || fallbackPrefix
+    const rawNumberFormat = this.db.selectValue(
+      `SELECT value FROM settings WHERE workspace_id=? AND profile=? AND key='receipt.numberFormat'`,
+      [ctx.userId, ctx.profile],
+    )
+    const numberFormat =
+      String(rawNumberFormat ?? '').trim() || '{PREFIX}-{YYYY}-{0000}'
+    const row = this.db.selectObject(
+      `SELECT next_number as nextNumber FROM receipt_sequences WHERE workspace_id=? AND profile=? AND year=? AND direction=?`,
+      [ctx.userId, ctx.profile, year, direction],
+    ) as any
+    let next = Math.max(1, Number(row?.nextNumber ?? 1))
+    let receiptNumber = formatReceiptNumber(numberFormat, prefix, year, next)
+
+    while (
+      this.db.selectValue(
+        `SELECT 1 FROM receipts WHERE workspace_id=? AND profile=? AND receipt_number=?`,
+        [ctx.userId, ctx.profile, receiptNumber],
+      )
+    ) {
+      next += 1
+      receiptNumber = formatReceiptNumber(numberFormat, prefix, year, next)
+    }
+
+    this.db.exec(
+      `INSERT INTO receipt_sequences (workspace_id, profile, year, direction, prefix, next_number, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(workspace_id, profile, year, direction)
+       DO UPDATE SET next_number=excluded.next_number, prefix=excluded.prefix, updated_at=excluded.updated_at`,
+      { bind: [ctx.userId, ctx.profile, year, direction, prefix, next + 1, now] },
+    )
+    return receiptNumber
   }
 
   private replaceReceiptChildren(receiptId: string, input: any) {
@@ -781,7 +838,7 @@ export class ServerStore {
        FROM receipts r WHERE r.workspace_id=? AND r.profile=? AND r.id=?`,
       [ctx.userId, ctx.profile, receiptId],
     ) as any
-    if (!row) throw new Error('Receipt not found.')
+    if (!row) throw new Error('Transaction not found.')
     let derived = storedStatus
     if (storedStatus !== 'cancelled' && storedStatus !== 'draft') {
       const paid = Number(row.paidPaise ?? 0)
@@ -796,9 +853,9 @@ export class ServerStore {
     const now = nowIso()
     const id = randomUUID()
     const receiptDate = String(input.receiptDate ?? '').trim()
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(receiptDate)) throw new Error('Receipt date is required.')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(receiptDate)) throw new Error('Transaction date is required.')
     const receiptType = String(input.receiptType ?? '').trim()
-    if (!receiptType) throw new Error('Receipt type is required.')
+    if (!receiptType) throw new Error('Transaction type is required.')
     const paymentMethod = String(input.paymentMethod ?? '').trim()
     if (!paymentMethod) throw new Error('Payment method is required.')
     const amountPaise = Math.trunc(Number(input.amountPaise))
@@ -806,7 +863,7 @@ export class ServerStore {
     const direction = input.direction === 'paid' ? 'paid' : 'received'
     const status = normalizeReceiptStatus(input.status)
     return this.db.transaction('IMMEDIATE', () => {
-      const receiptNumber = this.nextReceiptNumber(ctx, receiptDate, now)
+      const receiptNumber = this.nextReceiptNumber(ctx, receiptDate, now, direction)
       this.db.exec(
         `INSERT INTO receipts (id, workspace_id, profile, receipt_number, receipt_type, direction, customer_id, property_id, receipt_date, payment_period, amount_paise, payment_method, reference_number, description, notes, status, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -819,7 +876,7 @@ export class ServerStore {
           : input.initialPayment
         if (initial && Number(initial.amountPaise ?? 0) > 0) {
           const paymentAmount = Math.trunc(Number(initial.amountPaise))
-          if (paymentAmount > amountPaise) throw new Error('Payment cannot be more than the receipt amount.')
+          if (paymentAmount > amountPaise) throw new Error('Payment cannot be more than the transaction amount.')
           const receipt = this.getReceipt(ctx, id) as any
           this.insertReceiptPayment(ctx, receipt, {
             amountPaise: paymentAmount,
@@ -841,9 +898,9 @@ export class ServerStore {
     return this.db.transaction('IMMEDIATE', () => {
       const existing = this.getReceipt(ctx, id) as any
       const receiptDate = String(input.receiptDate ?? existing.receiptDate ?? '').trim()
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(receiptDate)) throw new Error('Receipt date is required.')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(receiptDate)) throw new Error('Transaction date is required.')
       const receiptType = String(input.receiptType ?? existing.receiptType ?? '').trim()
-      if (!receiptType) throw new Error('Receipt type is required.')
+      if (!receiptType) throw new Error('Transaction type is required.')
       const paymentMethod = String(input.paymentMethod ?? existing.paymentMethod ?? '').trim()
       if (!paymentMethod) throw new Error('Payment method is required.')
       const amountPaise = Math.trunc(Number(input.amountPaise))
@@ -866,9 +923,9 @@ export class ServerStore {
   addReceiptPayment(ctx: StoreContext, id: string, input: any) {
     return this.db.transaction('IMMEDIATE', () => {
       const receipt = this.getReceipt(ctx, id) as any
-      if (receipt.status === 'cancelled') throw new Error('Cancelled receipts cannot receive payments.')
-      if (receipt.status === 'draft') throw new Error('Issue the receipt before recording a payment.')
-      if (Number(receipt.outstandingPaise ?? 0) <= 0) throw new Error('This receipt is already fully paid.')
+      if (receipt.status === 'cancelled') throw new Error('Cancelled transactions cannot receive payments.')
+      if (receipt.status === 'draft') throw new Error('Issue the transaction before recording a payment.')
+      if (Number(receipt.outstandingPaise ?? 0) <= 0) throw new Error('This transaction is already fully paid.')
       const amountPaise = Math.trunc(Number(input?.amountPaise ?? 0))
       if (!Number.isFinite(amountPaise) || amountPaise <= 0) throw new Error('Payment amount must be greater than zero.')
       if (amountPaise > Number(receipt.outstandingPaise ?? 0)) throw new Error('Payment cannot be more than the outstanding amount.')
@@ -885,7 +942,7 @@ export class ServerStore {
         `SELECT id, transaction_id as transactionId FROM receipt_payments WHERE workspace_id=? AND profile=? AND receipt_id=? AND id=? AND deleted_at IS NULL`,
         [ctx.userId, ctx.profile, id, paymentId],
       ) as any
-      if (!payment) throw new Error('Receipt payment not found.')
+      if (!payment) throw new Error('Transaction payment not found.')
       if (payment.transactionId) {
         this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=? AND id=?`, { bind: [ctx.userId, ctx.profile, payment.transactionId] })
       }
@@ -1199,13 +1256,13 @@ export class ServerStore {
       }
     }
     const settings = this.listSettings(ctx)
-    const sequences = this.db.selectObjects(`SELECT year, prefix, next_number as nextNumber, updated_at as updatedAt FROM receipt_sequences WHERE workspace_id=? AND profile=? ORDER BY year ASC`, [ctx.userId, ctx.profile])
+    const sequences = this.db.selectObjects(`SELECT year, direction, prefix, next_number as nextNumber, updated_at as updatedAt FROM receipt_sequences WHERE workspace_id=? AND profile=? ORDER BY year ASC, direction ASC`, [ctx.userId, ctx.profile])
     const data = { customers, properties, receipts, receiptCsv: '', settings, sequences }
     return {
       manifest: {
         app: 'paynote',
         formatVersion: 1,
-        schemaVersion: 7,
+        schemaVersion: 8,
         createdAt: nowIso(),
         checksum: backupChecksum(data),
         counts: { customers: customers.length, properties: properties.length, receipts: receipts.length, settings: settings.length },
@@ -1246,7 +1303,7 @@ export class ServerStore {
         : []
     if (source.length === 0) return
     const amount = source.reduce((sum: number, p: any) => sum + Math.max(0, Math.trunc(Number(p?.amountPaise ?? 0))), 0)
-    if (amount > amountPaise) throw new Error('Backup receipt payments exceed the receipt amount.')
+    if (amount > amountPaise) throw new Error('Backup transaction payments exceed the transaction amount.')
     const kind = receipt.direction === 'paid' ? 'expense' : 'income'
     const transactionStatus = status === 'cancelled' ? 'void' : 'active'
     for (const payment of source) {
@@ -1340,11 +1397,12 @@ export class ServerStore {
       this.ensureSettings(ctx)
       for (const seq of data.sequences) {
         if (seq?.year === undefined || seq?.year === null) continue
+        const direction = seq.direction === 'paid' ? 'paid' : 'received'
         this.db.exec(
-          `INSERT INTO receipt_sequences (workspace_id,profile,year,prefix,next_number,updated_at)
-           VALUES (?,?,?,?,?,?)
-           ON CONFLICT(workspace_id,profile,year) DO UPDATE SET prefix=excluded.prefix,next_number=MAX(receipt_sequences.next_number,excluded.next_number),updated_at=excluded.updated_at`,
-          { bind: [ctx.userId, ctx.profile, Number(seq.year), String(seq.prefix ?? 'PN'), Math.max(1, Number(seq.nextNumber ?? 1)), String(seq.updatedAt ?? now)] },
+          `INSERT INTO receipt_sequences (workspace_id,profile,year,direction,prefix,next_number,updated_at)
+           VALUES (?,?,?,?,?,?,?)
+           ON CONFLICT(workspace_id,profile,year,direction) DO UPDATE SET prefix=excluded.prefix,next_number=MAX(receipt_sequences.next_number,excluded.next_number),updated_at=excluded.updated_at`,
+          { bind: [ctx.userId, ctx.profile, Number(seq.year), direction, String(seq.prefix ?? (direction === 'paid' ? 'PV' : 'REC')), Math.max(1, Number(seq.nextNumber ?? 1)), String(seq.updatedAt ?? now)] },
         )
       }
       return { customers: data.customers.length, properties: data.properties.length, receipts: data.receipts.length, settings: data.settings.length, mode }

@@ -63,7 +63,7 @@ export function createTransactionsPage(document: Document, kind: Kind) {
       if (monthEl) monthEl.textContent = formatCurrency(monthTotal)
       if (!items.length) { rows.innerHTML = `<tr class="table-empty-row"><td colspan="8">No ${kind} records yet.</td></tr>`; return }
       rows.innerHTML = items.map((t:any)=>{
-        const source = t.receiptId ? `<span class="finance-source-pill">Receipt ${esc(t.receiptNumber||'')}</span>` : '<span class="finance-source-pill muted">Manual</span>'
+        const source = t.receiptId ? `<span class="finance-source-pill">Transaction ${esc(t.receiptNumber||'')}</span>` : '<span class="finance-source-pill muted">Manual</span>'
         const desc = [t.description, t.notes].filter(Boolean).map((v:any)=>esc(v)).join(' · ')
         const actions = t.receiptId
           ? '<span class="muted">Auto-synced</span>'

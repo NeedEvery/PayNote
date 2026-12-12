@@ -91,7 +91,20 @@ try {
   const createReceipt = await post('/api/db', { method: 'receipts.create', params: { receiptType: 'rent', customerId, amountPaise: 1200, paymentMethod: 'cash', receiptDate: '2026-01-03' } })
   const receiptPayload = await createReceipt.json() as any
   assert.equal(receiptPayload.ok, true)
-  assert.match(receiptPayload.result.receiptNumber, /^PN-\d{4}-\d{4}$/)
+  assert.match(receiptPayload.result.receiptNumber, /^REC-\d{4}-\d{4}$/)
+
+  const createVoucher = await post('/api/db', { method: 'receipts.create', params: { receiptType: 'rent', direction: 'paid', amountPaise: 500, paymentMethod: 'cash', receiptDate: '2026-01-03' } })
+  const voucherPayload = await createVoucher.json() as any
+  assert.equal(voucherPayload.ok, true)
+  assert.equal(voucherPayload.result.direction, 'paid')
+  assert.match(voucherPayload.result.receiptNumber, /^PV-\d{4}-0001$/)
+
+  const createSecondReceipt = await post('/api/db', { method: 'receipts.create', params: { receiptType: 'rent', amountPaise: 700, paymentMethod: 'cash', receiptDate: '2026-01-03' } })
+  const secondReceiptPayload = await createSecondReceipt.json() as any
+  assert.match(secondReceiptPayload.result.receiptNumber, /^REC-\d{4}-0002$/)
+
+  await post('/api/db', { method: 'receipts.delete', params: { id: voucherPayload.result.id } })
+  await post('/api/db', { method: 'receipts.delete', params: { id: secondReceiptPayload.result.id } })
 
   const contactDetail = await post('/api/db', { method: 'customers.detail', params: { id: customerId } })
   const contactDetailPayload = await contactDetail.json() as any

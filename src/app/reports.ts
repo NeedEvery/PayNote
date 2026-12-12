@@ -354,7 +354,7 @@ export function createReports(
         tr.append(label, count, total, share)
         tr.setAttribute(
           'aria-label',
-          `${labelForBreakdown(key, row)}: ${formatCurrency(row.totalPaise)} across ${row.count} receipt${row.count === 1 ? '' : 's'}`,
+          `${labelForBreakdown(key, row)}: ${formatCurrency(row.totalPaise)} across ${row.count} transaction${row.count === 1 ? '' : 's'}`,
         )
         body.append(tr)
       }
@@ -419,8 +419,8 @@ export function createReports(
     const range = describeRange(currentFilters)
     elements.statusLine.textContent =
       value.receiptCount === 0
-        ? `No active receipts ${range}.`
-        : `${value.receiptCount} active receipt${value.receiptCount === 1 ? '' : 's'} ${range}.`
+        ? `No active transactions ${range}.`
+        : `${value.receiptCount} active transaction${value.receiptCount === 1 ? '' : 's'} ${range}.`
   }
 
   async function refresh(): Promise<void> {
@@ -482,11 +482,11 @@ export function createReports(
     }
 
     const csv = toCsv(
-      ['Report', 'Receipts', 'Amount (INR)', 'Notes'],
+      ['Report', 'Transactions', 'Amount (INR)', 'Notes'],
       [
         ['Summary', currentSummary.receiptCount, (currentSummary.totalPaise / 100).toFixed(2), describeRange(currentFilters)],
         ['Average', '', (currentSummary.averagePaise / 100).toFixed(2), ''],
-        ['Cancelled receipts', currentSummary.cancelledCount, '', ''],
+        ['Cancelled transactions', currentSummary.cancelledCount, '', ''],
         ['Income received', '', (currentSummary.incomePaise / 100).toFixed(2), ''],
         ['Expenses paid', '', (currentSummary.expensePaise / 100).toFixed(2), ''],
         ['Net', '', (currentSummary.netPaise / 100).toFixed(2), ''],
@@ -529,7 +529,7 @@ export function createReports(
     const totals = doc.createElement('dl')
     totals.className = 'receipt-sheet-meta'
     appendRow(totals, 'Total collected', formatCurrency(currentSummary.totalPaise))
-    appendRow(totals, 'Receipts', String(currentSummary.receiptCount))
+    appendRow(totals, 'Transactions', String(currentSummary.receiptCount))
     appendRow(totals, 'Average', formatCurrency(currentSummary.averagePaise))
     appendRow(totals, 'Cancelled', String(currentSummary.cancelledCount))
     appendRow(totals, 'Income received', formatCurrency(currentSummary.incomePaise))
@@ -554,7 +554,7 @@ export function createReports(
       const head = doc.createElement('thead')
       const headRow = doc.createElement('tr')
 
-      for (const label of ['Period', 'Receipts', 'Amount']) {
+      for (const label of ['Period', 'Transactions', 'Amount']) {
         const cell = doc.createElement('th')
         cell.textContent = label
         headRow.append(cell)

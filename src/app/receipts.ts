@@ -1,6 +1,7 @@
 import {
-  RECEIPT_DIRECTION_SHORT_LABELS,
+  RECEIPT_DIRECTION_LABELS,
 } from '../domain/receipt-direction.ts'
+import { canonicalPath } from './navigation.ts'
 import {
   RECEIPT_STATUS_LABELS,
   type ReceiptStatus,
@@ -131,8 +132,10 @@ export function createReceiptList(
   }
 
   function isActiveRoute(): boolean {
-    const path = (view?.location.hash ?? '').replace(/^#/, '').split('?')[0]
-    return path === '/receipts'
+    const path = canonicalPath(
+      (view?.location.hash ?? '').replace(/^#/, '').split('?')[0] ?? '',
+    )
+    return path === '/transactions'
   }
 
   function setBusy(busy: boolean) {
@@ -194,7 +197,7 @@ export function createReceiptList(
 
       const direction = doc.createElement('td')
       direction.className = 'table-cell-muted'
-      direction.textContent = RECEIPT_DIRECTION_SHORT_LABELS[receipt.direction]
+      direction.textContent = RECEIPT_DIRECTION_LABELS[receipt.direction]
 
       const customer = doc.createElement('td')
       customer.className = 'table-cell-muted'
@@ -249,21 +252,21 @@ export function createReceiptList(
     if (total === 0) {
       if (emptyTitle) {
         emptyTitle.textContent = hasActiveFilters()
-          ? 'No matching receipts'
-          : 'No receipts yet'
+          ? 'No matching transactions'
+          : 'No transactions yet'
       }
 
       if (emptyMessage) {
         emptyMessage.textContent = hasActiveFilters()
           ? 'Try a different search term, date range, or filter.'
-          : 'Create your first receipt to see it here.'
+          : 'Create your first transaction to see it here.'
       }
 
       status!.textContent = hasActiveFilters()
-        ? 'No receipts match the current filters.'
-        : 'No receipts yet.'
+        ? 'No transactions match the current filters.'
+        : 'No transactions yet.'
     } else {
-      status!.textContent = `Showing ${start}-${end} of ${total} receipt${total === 1 ? '' : 's'}.`
+      status!.textContent = `Showing ${start}-${end} of ${total} transaction${total === 1 ? '' : 's'}.`
     }
 
     pagination!.hidden = total <= pageSize
@@ -282,7 +285,7 @@ export function createReceiptList(
       errorText.textContent = errorMessage(error)
     }
 
-    status!.textContent = 'Receipts could not be loaded.'
+    status!.textContent = 'Transactions could not be loaded.'
   }
 
   async function refresh(): Promise<void> {
@@ -344,7 +347,7 @@ export function createReceiptList(
 
       const csv = toCsv(
         [
-          'Receipt number',
+          'Transaction number',
           'Date',
           'Direction',
           'Contact',
@@ -360,7 +363,7 @@ export function createReceiptList(
         items.map((receipt) => [
           receipt.receiptNumber,
           receipt.receiptDate,
-          RECEIPT_DIRECTION_SHORT_LABELS[receipt.direction],
+          RECEIPT_DIRECTION_LABELS[receipt.direction],
           receipt.customerName ?? '',
           receipt.propertyName ?? '',
           formatLabel(receipt.receiptType),
@@ -374,7 +377,7 @@ export function createReceiptList(
       )
 
       downloadTextFile(
-        timestampedFilename('paynote-receipts', 'csv'),
+        timestampedFilename('paynote-transactions', 'csv'),
         csv,
         'text/csv;charset=utf-8',
       )

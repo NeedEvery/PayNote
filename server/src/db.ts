@@ -348,6 +348,53 @@ function migrate(db: DatabaseSync): void {
           )`,
       ],
     },
+    {
+      version: 8,
+      name: 'direction_aware_numbering',
+      sql: [
+        `CREATE TABLE IF NOT EXISTS receipt_sequences_new (
+          workspace_id TEXT NOT NULL DEFAULT 'default',
+          profile TEXT NOT NULL DEFAULT 'business',
+          year INTEGER NOT NULL,
+          direction TEXT NOT NULL DEFAULT 'received'
+            CHECK (direction IN ('received', 'paid')),
+          prefix TEXT NOT NULL DEFAULT 'REC',
+          next_number INTEGER NOT NULL DEFAULT 1,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (workspace_id, profile, year, direction)
+        )`,
+        `INSERT OR IGNORE INTO receipt_sequences_new (
+          workspace_id, profile, year, direction, prefix, next_number, updated_at
+        )
+        SELECT workspace_id, profile, year, 'received', prefix, next_number, updated_at
+        FROM receipt_sequences`,
+        'DROP TABLE receipt_sequences',
+        'ALTER TABLE receipt_sequences_new RENAME TO receipt_sequences',
+        `INSERT INTO settings (workspace_id, profile, key, value, updated_at)
+        SELECT p.workspace_id, p.profile, 'voucher.prefix', 'PV', strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        FROM (SELECT DISTINCT workspace_id, profile FROM settings) p
+        WHERE NOT EXISTS (
+          SELECT 1 FROM settings s
+          WHERE s.workspace_id = p.workspace_id
+            AND s.profile = p.profile
+            AND s.key = 'voucher.prefix'
+        )`,
+        `UPDATE settings SET value = 'REC', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        WHERE key = 'receipt.prefix' AND value = 'PN'
+          AND NOT EXISTS (
+            SELECT 1 FROM receipts r
+            WHERE r.workspace_id = settings.workspace_id
+              AND r.profile = settings.profile
+          )`,
+        `UPDATE receipt_sequences SET prefix = 'REC', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        WHERE direction = 'received' AND prefix = 'PN'
+          AND NOT EXISTS (
+            SELECT 1 FROM receipts r
+            WHERE r.workspace_id = receipt_sequences.workspace_id
+              AND r.profile = receipt_sequences.profile
+          )`,
+      ],
+    },
   ]
 
   for (const migration of migrations) {

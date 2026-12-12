@@ -62,7 +62,7 @@ export function createTransaction(db: Database, input: TransactionInput): Transa
   return getTransaction(db,id)
 }
 export function updateTransaction(db: Database, id: string, input: TransactionInput): TransactionRecord {
-  const existing=getTransaction(db,id); if(existing.receiptId) throw new DbValidationError('Receipt-linked transactions cannot be edited here. Edit the receipt instead.')
+  const existing=getTransaction(db,id); if(existing.receiptId) throw new DbValidationError('Transaction-linked records cannot be edited here. Edit the transaction instead.')
   if(!['income','expense','transfer'].includes(input.kind)) throw new DbValidationError('Transaction type is invalid.')
   const amountPaise=requireNonNegativeInteger(input.amountPaise,'Amount'); if(amountPaise<=0) throw new DbValidationError('Amount must be greater than zero.')
   const transactionDate=requireDate(input.transactionDate,'Date'); const category=requireText(input.category,'Category',80)
@@ -73,6 +73,6 @@ export function updateTransaction(db: Database, id: string, input: TransactionIn
   return getTransaction(db,id)
 }
 export function deleteTransaction(db: Database, id: string): void {
-  const existing=getTransaction(db,id); if(existing.receiptId) throw new DbValidationError('Receipt-linked transactions cannot be deleted here. Delete/cancel the receipt instead.')
+  const existing=getTransaction(db,id); if(existing.receiptId) throw new DbValidationError('Transaction-linked records cannot be deleted here. Delete or cancel the transaction instead.')
   db.exec(`DELETE FROM transactions WHERE profile=? AND id=?`, {bind:[getDatabaseProfile(),id]})
 }

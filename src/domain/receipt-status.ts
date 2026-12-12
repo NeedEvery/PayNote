@@ -38,7 +38,7 @@ export function normalizeReceiptStatus(value: unknown): ReceiptStatus {
 
   if (!isReceiptStatus(value)) {
     throw new Error(
-      'Receipt status must be draft, issued, partial, paid, or cancelled.',
+      'Transaction status must be draft, issued, partial, paid, or cancelled.',
     )
   }
 
@@ -59,7 +59,7 @@ export function nextStatuses(from: ReceiptStatus): ReceiptStatus[] {
 export function assertTransition(from: ReceiptStatus, to: ReceiptStatus): void {
   if (!canTransition(from, to)) {
     throw new Error(
-      `A ${RECEIPT_STATUS_LABELS[from].toLowerCase()} receipt cannot be changed to ${RECEIPT_STATUS_LABELS[to].toLowerCase()}.`,
+      `A ${RECEIPT_STATUS_LABELS[from].toLowerCase()} transaction cannot be changed to ${RECEIPT_STATUS_LABELS[to].toLowerCase()}.`,
     )
   }
 }

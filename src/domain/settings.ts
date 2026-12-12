@@ -17,6 +17,7 @@ export const SETTING_KEYS = {
   profilePhoto: 'profile.photo',
   profileSignature: 'profile.signature',
   receiptPrefix: 'receipt.prefix',
+  voucherPrefix: 'voucher.prefix',
   receiptCurrency: 'receipt.currency',
   receiptTaxRate: 'receipt.taxRate',
   receiptNumberFormat: 'receipt.numberFormat',
@@ -72,6 +73,7 @@ export interface SettingsFormValues {
   profilePhoto: string
   profileSignature: string
   receiptPrefix: string
+  voucherPrefix: string
   receiptCurrency: string
   receiptTaxRate: string
   receiptNumberFormat: string
@@ -100,7 +102,8 @@ export const DEFAULT_SETTINGS: SettingsFormValues = {
   taxRegistrationDetails: '',
   profilePhoto: '',
   profileSignature: '',
-  receiptPrefix: 'PN',
+  receiptPrefix: 'REC',
+  voucherPrefix: 'PV',
   receiptCurrency: 'INR',
   receiptTaxRate: '',
   receiptNumberFormat: '{PREFIX}-{YYYY}-{0000}',
@@ -223,12 +226,20 @@ export function validateSettings(values: SettingsFormValues): SettingsErrors {
     errors.website = 'Website must start with http:// or https://.'
   }
 
-  const prefix = values.receiptPrefix.trim()
+  const receiptPrefix = values.receiptPrefix.trim()
 
-  if (!prefix) {
+  if (!receiptPrefix) {
     errors.receiptPrefix = 'Receipt prefix is required.'
-  } else if (!PREFIX_PATTERN.test(prefix)) {
+  } else if (!PREFIX_PATTERN.test(receiptPrefix)) {
     errors.receiptPrefix = 'Use up to 10 letters, numbers, or dashes.'
+  }
+
+  const voucherPrefix = values.voucherPrefix.trim()
+
+  if (!voucherPrefix) {
+    errors.voucherPrefix = 'Voucher prefix is required.'
+  } else if (!PREFIX_PATTERN.test(voucherPrefix)) {
+    errors.voucherPrefix = 'Use up to 10 letters, numbers, or dashes.'
   }
 
   const currency = values.receiptCurrency.trim()
@@ -330,6 +341,8 @@ export function settingsToFormValues(
     profileSignature:
       settings[SETTING_KEYS.profileSignature] ?? DEFAULT_SETTINGS.profileSignature,
     receiptPrefix: settings[SETTING_KEYS.receiptPrefix] ?? DEFAULT_SETTINGS.receiptPrefix,
+    voucherPrefix:
+      settings[SETTING_KEYS.voucherPrefix] ?? DEFAULT_SETTINGS.voucherPrefix,
     receiptCurrency:
       settings[SETTING_KEYS.receiptCurrency] ?? DEFAULT_SETTINGS.receiptCurrency,
     receiptTaxRate:
@@ -378,6 +391,7 @@ export function formValuesToSettings(
     [SETTING_KEYS.profilePhoto]: values.profilePhoto.trim(),
     [SETTING_KEYS.profileSignature]: values.profileSignature.trim(),
     [SETTING_KEYS.receiptPrefix]: values.receiptPrefix.trim().toUpperCase(),
+    [SETTING_KEYS.voucherPrefix]: values.voucherPrefix.trim().toUpperCase(),
     [SETTING_KEYS.receiptCurrency]: values.receiptCurrency.trim().toUpperCase(),
     [SETTING_KEYS.receiptTaxRate]: values.receiptTaxRate.trim(),
     [SETTING_KEYS.receiptNumberFormat]: values.receiptNumberFormat.trim(),

@@ -128,10 +128,11 @@ export function restoreBackup(
     setSetting(db, 'profile.type', profile)
 
     for (const sequence of backup.sequences) {
+      const direction = sequence.direction === 'paid' ? 'paid' : 'received'
       db.exec(
-        `INSERT INTO receipt_sequences (profile, year, prefix, next_number, updated_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(profile, year) DO UPDATE SET
+        `INSERT INTO receipt_sequences (profile, year, direction, prefix, next_number, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(profile, year, direction) DO UPDATE SET
            prefix = excluded.prefix,
            next_number = MAX(receipt_sequences.next_number, excluded.next_number),
            updated_at = excluded.updated_at`,
@@ -139,6 +140,7 @@ export function restoreBackup(
           bind: [
             profile,
             sequence.year,
+            direction,
             sequence.prefix,
             sequence.nextNumber,
             sequence.updatedAt,
@@ -181,10 +183,13 @@ function seedDefaultSettings(db: Database): void {
       sql: `INSERT INTO settings (profile, key, value, updated_at) VALUES
         (?, 'profile.type', ?, ?),
         (?, 'business.name', '', ?),
-        (?, 'receipt.prefix', 'PN', ?),
+        (?, 'receipt.prefix', 'REC', ?),
+        (?, 'voucher.prefix', 'PV', ?),
         (?, 'receipt.timezone', 'Asia/Kolkata', ?)`,
       bind: [
         profile,
+        profile,
+        updatedAt,
         profile,
         updatedAt,
         profile,
@@ -201,9 +206,9 @@ function seedDefaultSettings(db: Database): void {
 function buildReceiptCsv(receipts: ReceiptSummary[]): string {
   return toCsv(
     [
-      'Receipt number',
+      'Transaction number',
       'Date',
-      'Customer',
+      'Contact',
       'Property',
       'Category',
       'Amount (INR)',
@@ -250,11 +255,12 @@ function collectAll<T>(load: (offset: number) => T[]): T[] {
 function listSequences(db: Database): BackupSequence[] {
   return db
     .selectObjects(
-      'SELECT year, prefix, next_number, updated_at FROM receipt_sequences WHERE profile = ? ORDER BY year ASC',
+      'SELECT year, direction, prefix, next_number, updated_at FROM receipt_sequences WHERE profile = ? ORDER BY year ASC, direction ASC',
       [getDatabaseProfile()],
     )
     .map((row) => ({
       year: rowNumber(row, 'year'),
+      direction: rowText(row, 'direction') === 'paid' ? 'paid' : 'received',
       prefix: rowText(row, 'prefix'),
       nextNumber: rowNumber(row, 'next_number'),
       updatedAt: rowText(row, 'updated_at'),
@@ -304,7 +310,7 @@ function assertRestoreReference(
 
   if (!exists) {
     throw new DbValidationError(
-      'This backup contains a receipt that references a record outside this workspace.',
+      'This backup contains a transaction that references a record outside this workspace.',
     )
   }
 }

@@ -114,12 +114,14 @@ describe('settings repository', () => {
       'profile.type': 'business',
       'receipt.prefix': 'AT',
       'receipt.timezone': 'Asia/Kolkata',
+      'voucher.prefix': 'PV',
     })
     expect(listSettings(db).map((setting) => setting.key)).toEqual([
       'business.name',
       'profile.type',
       'receipt.prefix',
       'receipt.timezone',
+      'voucher.prefix',
     ])
 
     setSettings(db, { 'business.name': 'Updated' })
@@ -214,6 +216,63 @@ describe('receipt items and statuses', () => {
     expect(first.receiptNumber).toBe('AT-2026-0001')
     expect(second.receiptNumber).toBe('AT-2026-0002')
     expect(first.receiptNumber).not.toBe(second.receiptNumber)
+  })
+
+  it('keeps receipt and voucher numbering independent', () => {
+    openDatabase()
+
+    const receivedFirst = createReceipt(db, {
+      receiptType: 'rent',
+      direction: 'received',
+      receiptDate: '2026-11-03',
+      amountPaise: 100,
+      paymentMethod: 'cash',
+    })
+    const paidFirst = createReceipt(db, {
+      receiptType: 'rent',
+      direction: 'paid',
+      receiptDate: '2026-11-03',
+      amountPaise: 100,
+      paymentMethod: 'cash',
+    })
+    const receivedSecond = createReceipt(db, {
+      receiptType: 'rent',
+      direction: 'received',
+      receiptDate: '2026-11-04',
+      amountPaise: 100,
+      paymentMethod: 'cash',
+    })
+    const paidSecond = createReceipt(db, {
+      receiptType: 'rent',
+      direction: 'paid',
+      receiptDate: '2026-11-04',
+      amountPaise: 100,
+      paymentMethod: 'cash',
+    })
+
+    expect(receivedFirst.receiptNumber).toBe('REC-2026-0001')
+    expect(paidFirst.receiptNumber).toBe('PV-2026-0001')
+    expect(receivedSecond.receiptNumber).toBe('REC-2026-0002')
+    expect(paidSecond.receiptNumber).toBe('PV-2026-0002')
+
+    setSettings(db, { 'voucher.prefix': 'PAY' })
+    const paidThird = createReceipt(db, {
+      receiptType: 'rent',
+      direction: 'paid',
+      receiptDate: '2026-11-05',
+      amountPaise: 100,
+      paymentMethod: 'cash',
+    })
+    const receivedThird = createReceipt(db, {
+      receiptType: 'rent',
+      direction: 'received',
+      receiptDate: '2026-11-05',
+      amountPaise: 100,
+      paymentMethod: 'cash',
+    })
+
+    expect(paidThird.receiptNumber).toBe('PAY-2026-0003')
+    expect(receivedThird.receiptNumber).toBe('REC-2026-0003')
   })
 
   it('uses the configured receipt number format', () => {
@@ -366,7 +425,7 @@ describe('backup repository', () => {
     expect(backup.receipts).toHaveLength(3)
     expect(backup.receipts[0]?.details).toBeDefined()
     expect(backup.receipts[0]?.items).toBeDefined()
-    expect(backup.receiptCsv).toContain('PN-2026-0001')
+    expect(backup.receiptCsv).toContain('REC-2026-0001')
 
     const receipt = backup.receipts[0]!
     deleteReceipt(db, receipt.id)

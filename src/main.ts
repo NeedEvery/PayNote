@@ -205,7 +205,7 @@ function renderServerAuth(root: Document, onReady: (user: ServerUser) => Promise
       <div class="auth-heading">
         <p class="auth-eyebrow">Secure access</p>
         <h1 class="auth-title" id="auth-title">Sign in to PayNote</h1>
-        <p class="auth-description" id="auth-desc">Use your workspace account to access receipts and settings.</p>
+        <p class="auth-description" id="auth-desc">Use your workspace account to access transactions and settings.</p>
         <p class="auth-notice" data-auth-notice hidden></p>
       </div>
 
@@ -290,7 +290,7 @@ function renderServerAuth(root: Document, onReady: (user: ServerUser) => Promise
     if (login) login.textContent = registerMode ? 'Create account' : 'Sign in'
     if (register) register.textContent = registerMode ? 'Back to sign in' : 'Create account'
     if (title) title.textContent = registerMode ? 'Create your account' : 'Sign in to PayNote'
-    if (desc) desc.textContent = registerMode ? 'Create a private workspace account.' : 'Use your workspace account to access receipts and settings.'
+    if (desc) desc.textContent = registerMode ? 'Create a private workspace account.' : 'Use your workspace account to access transactions and settings.'
     if (divider) divider.hidden = registerMode
     if (registerHint) {
       registerHint.hidden = registerMode ? false : !signupAvailable

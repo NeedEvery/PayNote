@@ -105,7 +105,7 @@ describe('dashboard', () => {
     const row = elements.recent.children[0]
     expect(row?.children).toHaveLength(7)
     expect(row?.children[2]?.dataset.label).toBe('Direction')
-    expect(row?.children[2]?.textContent).toBe('Paid')
+    expect(row?.children[2]?.textContent).toBe('Money Paid')
 
     controller.destroy()
   })

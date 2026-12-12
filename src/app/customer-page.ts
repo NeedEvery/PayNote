@@ -4,7 +4,7 @@ import type {
   CustomerInput,
 } from '../db/types.ts'
 import type { ContactType } from '../domain/contacts.ts'
-import { RECEIPT_DIRECTION_SHORT_LABELS } from '../domain/receipt-direction.ts'
+import { RECEIPT_DIRECTION_LABELS } from '../domain/receipt-direction.ts'
 import { RECEIPT_STATUS_LABELS } from '../domain/receipt-status.ts'
 import type { CustomerLoader } from '../services/customers.ts'
 import * as customerService from '../services/customers.ts'
@@ -303,7 +303,7 @@ export function createCustomerPage(
     elements.detailStats.replaceChildren()
 
     const stats: Array<[string, string]> = [
-      ['Receipts', String(detail.receiptCount)],
+      ['Transactions', String(detail.receiptCount)],
       ['Received', formatCurrency(detail.receivedPaise)],
       ['Paid', formatCurrency(detail.paidPaise)],
       ['Receivable', formatCurrency(detail.receivablePaise)],
@@ -338,7 +338,7 @@ export function createCustomerPage(
       date.textContent = formatDate(receipt.receiptDate)
       const direction = doc.createElement('td')
       direction.className = `table-cell-muted dashboard-direction-${receipt.direction}`
-      direction.textContent = RECEIPT_DIRECTION_SHORT_LABELS[receipt.direction]
+      direction.textContent = RECEIPT_DIRECTION_LABELS[receipt.direction]
       const type = doc.createElement('td')
       type.className = 'table-cell-muted'
       type.textContent = formatLabel(receipt.receiptType)
@@ -388,7 +388,7 @@ export function createCustomerPage(
       const name = detail.customer.fullName
 
       if (detail.receiptCount > 0) {
-        elements.deleteMessage.textContent = `${name} has ${detail.receiptCount} linked receipt${detail.receiptCount === 1 ? '' : 's'}. Delete or reassign those receipts before deleting this contact.`
+        elements.deleteMessage.textContent = `${name} has ${detail.receiptCount} linked transaction${detail.receiptCount === 1 ? '' : 's'}. Delete or reassign those transactions before deleting this contact.`
         elements.deleteConfirm.disabled = true
       } else {
         elements.deleteMessage.textContent = `Delete ${name}? This action cannot be undone.`

@@ -76,7 +76,7 @@ describe('receipt form domain', () => {
       -1,
     )
 
-    expect(errors.receiptType).toBe('Choose a valid receipt category.')
+    expect(errors.receiptType).toBe('Choose a valid transaction category.')
     expect(errors.receiptDate).toBe('Enter a valid date.')
     expect(errors.paymentMethod).toBe('Choose a valid payment method.')
     expect(errors.status).toBe('Choose a valid status.')

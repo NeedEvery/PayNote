@@ -146,7 +146,7 @@ export function createApp(
       return
     }
 
-    storageWarning.textContent = `Storage is ${Math.round(ratio * 100)}% full. Export a backup and remove old receipts to free space.`
+    storageWarning.textContent = `Storage is ${Math.round(ratio * 100)}% full. Export a backup and remove old transactions to free space.`
     storageWarning.hidden = false
   }
 

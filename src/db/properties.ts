@@ -204,7 +204,7 @@ export function deleteProperty(db: Database, id: string): void {
     )
 
     if (receiptCount > 0) {
-      throw new DbConflictError('This property has receipts and cannot be deleted.')
+      throw new DbConflictError('This property has transactions and cannot be deleted.')
     }
 
     db.exec({

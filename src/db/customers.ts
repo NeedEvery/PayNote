@@ -235,7 +235,7 @@ export function deleteCustomer(db: Database, id: string): void {
     )
 
     if (receiptCount > 0) {
-      throw new DbConflictError('This customer has receipts and cannot be deleted.')
+      throw new DbConflictError('This customer has transactions and cannot be deleted.')
     }
 
     db.exec({

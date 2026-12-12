@@ -95,6 +95,7 @@ describe('receipt share links', () => {
       propertyName: 'Main Shop',
       category: 'Rent',
       amountPaise: 125050,
+      direction: 'received',
     })
   })
 
@@ -146,7 +147,31 @@ describe('receipt share links', () => {
       propertyName: 'Main Shop',
       category: 'Rent',
       amountPaise: 125050,
+      direction: 'received',
     })
+  })
+
+  it('treats compact links without a direction as received', () => {
+    const encodeBase64 = (
+      globalThis as unknown as { btoa(value: string): string }
+    ).btoa
+    const encoded = encodeBase64(
+      JSON.stringify([
+        1,
+        'PN-2026-0001',
+        '2026-11-03',
+        'Rent',
+        'Asha Traders',
+        'Asha Rao',
+        125050,
+        'Main Shop',
+      ]),
+    )
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '')
+
+    expect(decodeCompactReceiptShare(encoded).direction).toBe('received')
   })
 
   it('keeps unicode in compact QR links', async () => {

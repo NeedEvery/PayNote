@@ -60,10 +60,17 @@ export function setSetting(db: Database, key: string, value: string): void {
     { bind: [profile, settingKey, value, updatedAt] },
   )
 
-  if (settingKey === 'receipt.prefix' && value.trim() !== '') {
+  const direction =
+    settingKey === 'receipt.prefix'
+      ? 'received'
+      : settingKey === 'voucher.prefix'
+        ? 'paid'
+        : null
+
+  if (direction && value.trim() !== '') {
     db.exec(
-      'UPDATE receipt_sequences SET prefix = ?, updated_at = ? WHERE profile = ?',
-      { bind: [value.trim(), updatedAt, profile] },
+      'UPDATE receipt_sequences SET prefix = ?, updated_at = ? WHERE profile = ? AND direction = ?',
+      { bind: [value.trim(), updatedAt, profile, direction] },
     )
   }
 }

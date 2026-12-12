@@ -1,5 +1,8 @@
 import type { PrintableReceipt } from '../domain/print.ts'
-import { RECEIPT_DIRECTION_LABELS } from '../domain/receipt-direction.ts'
+import {
+  RECEIPT_DIRECTION_LABELS,
+  RECEIPT_DOCUMENT_LABELS,
+} from '../domain/receipt-direction.ts'
 import { amountInWords } from '../domain/words.ts'
 import {
   parseReceiptShare,
@@ -38,7 +41,7 @@ export async function openSharedReceipt(
   loading.hidden = false
   errorPanel.hidden = true
   sheet.replaceChildren()
-  doc.title = 'Receipt · PayNote'
+  doc.title = 'Shared document · PayNote'
 
   try {
     const details = await parseReceiptShare(token)
@@ -47,16 +50,16 @@ export async function openSharedReceipt(
       renderReceiptSheet(doc, printable, { footerMessage: '' }),
     )
     loading.hidden = true
-    doc.title = `${details.receiptNumber} · PayNote`
+    doc.title = `${RECEIPT_DOCUMENT_LABELS[details.direction ?? 'received']} ${details.receiptNumber} · PayNote`
     return true
   } catch (error) {
     loading.hidden = true
     errorMessage.textContent =
       error instanceof Error
         ? error.message
-        : 'This receipt link is invalid or has been altered.'
+        : 'This document link is invalid or has been altered.'
     errorPanel.hidden = false
-    doc.title = 'Receipt link unavailable · PayNote'
+    doc.title = 'Document link unavailable · PayNote'
     return false
   }
 }
@@ -88,6 +91,8 @@ export function clearSharedReceiptUrl(
 function printableFromShare(
   details: ReceiptShareDetails,
 ): PrintableReceipt {
+  const direction = details.direction ?? 'received'
+
   return {
     business: {
       name: details.businessName,
@@ -99,8 +104,8 @@ function printableFromShare(
     receiptNumber: details.receiptNumber,
     receiptDate: details.receiptDate,
     status: details.status,
-    direction: 'received',
-    directionLabel: RECEIPT_DIRECTION_LABELS.received,
+    direction,
+    directionLabel: RECEIPT_DIRECTION_LABELS[direction],
     paidPaise: details.amountPaise,
     outstandingPaise: 0,
     payments: [],
@@ -132,7 +137,7 @@ function required<T extends Element>(
   const element = doc.querySelector<T>(selector)
 
   if (!element) {
-    throw new Error(`Shared receipt markup is incomplete: ${selector}.`)
+    throw new Error(`Shared document markup is incomplete: ${selector}.`)
   }
 
   return element

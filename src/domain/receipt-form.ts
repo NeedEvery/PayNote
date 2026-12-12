@@ -178,13 +178,13 @@ export function validateReceiptForm(
   const errors: ReceiptFormErrors = {}
 
   if (!values.receiptType.trim()) {
-    errors.receiptType = 'Choose a receipt category.'
+    errors.receiptType = 'Choose a transaction category.'
   } else if (!isReceiptCategory(values.receiptType)) {
-    errors.receiptType = 'Choose a valid receipt category.'
+    errors.receiptType = 'Choose a valid transaction category.'
   }
 
   if (!values.receiptDate.trim()) {
-    errors.receiptDate = 'Receipt date is required.'
+    errors.receiptDate = 'Transaction date is required.'
   } else if (!isValidDate(values.receiptDate.trim())) {
     errors.receiptDate = 'Enter a valid date.'
   }
@@ -199,7 +199,7 @@ export function validateReceiptForm(
     if (!Number.isFinite(paidNow) || paidNow < 0) {
       errors.paidNow = 'Enter a valid payment amount.'
     } else if (totalPaise > 0 && paidNow > totalPaise) {
-      errors.paidNow = 'Payment now cannot be more than the receipt amount.'
+      errors.paidNow = 'Payment now cannot be more than the transaction amount.'
     }
   }
 

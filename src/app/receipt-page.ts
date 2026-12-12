@@ -146,6 +146,9 @@ function queryElements(doc: Document): PageElements {
     notice: doc.querySelector<HTMLElement>('[data-receipt-notice]'),
     formPanel: doc.querySelector<HTMLElement>('[data-receipt-form-panel]')!,
     detailPanel: doc.querySelector<HTMLElement>('[data-receipt-detail-panel]')!,
+    contactLabels: Array.from(
+      doc.querySelectorAll<HTMLElement>('[data-receipt-contact-label]'),
+    ),
     detailNumber: doc.querySelector<HTMLElement>('[data-receipt-detail-number]')!,
     detailStatus: doc.querySelector<HTMLElement>('[data-receipt-detail-status]')!,
     detailMeta: doc.querySelector<HTMLElement>('[data-receipt-detail-meta]')!,
@@ -388,12 +391,13 @@ export function createReceiptPage(
 
   function renderInfo(receipt: Receipt) {
     const rows: Array<[string, string]> = [
+      ['Document', RECEIPT_DOCUMENT_LABELS[receipt.direction]],
       ['Category', findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)],
       ['Direction', RECEIPT_DIRECTION_LABELS[receipt.direction]],
-      ['Contact', receipt.customerName ?? '—'],
+      [RECEIPT_CONTACT_LABELS[receipt.direction], receipt.customerName ?? '—'],
       ['Property', receipt.propertyName ?? '—'],
       ['Payment method', paymentMethodLabel(receipt.paymentMethod)],
-      ['Receipt date', formatDate(receipt.receiptDate)],
+      ['Transaction date', formatDate(receipt.receiptDate)],
       ['Payment period', receipt.paymentPeriod || '—'],
       [paymentReferenceLabel(receipt.paymentMethod), receipt.referenceNumber || '—'],
       ['Created', formatDate(receipt.createdAt)],
@@ -618,7 +622,11 @@ export function createReceiptPage(
 
   function renderDetail(receipt: Receipt) {
     elements.detailNumber.textContent = receipt.receiptNumber
-    elements.detailMeta.textContent = `${formatDate(receipt.receiptDate)} · ${findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)}`
+    elements.detailMeta.textContent = `${formatDate(receipt.receiptDate)} · ${RECEIPT_DOCUMENT_LABELS[receipt.direction]} · ${findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)}`
+
+    for (const label of elements.contactLabels) {
+      label.textContent = RECEIPT_CONTACT_LABELS[receipt.direction]
+    }
     elements.detailCategory.textContent =
       findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)
     elements.detailCustomer.textContent = receipt.customerName ?? 'Walk-in'
@@ -678,7 +686,7 @@ export function createReceiptPage(
       detailReceipt = updated
       detailId = updated.id
       renderDetail(updated)
-      setNotice(`Receipt ${updated.receiptNumber} marked ${RECEIPT_STATUS_LABELS[status].toLowerCase()}.`)
+      setNotice(`Transaction ${updated.receiptNumber} marked ${RECEIPT_STATUS_LABELS[status].toLowerCase()}.`)
       await list.refresh()
       view?.dispatchEvent(new CustomEvent('paynote:data-changed'))
     } catch (error) {
@@ -688,7 +696,7 @@ export function createReceiptPage(
 
   function confirmDelete(id: string) {
     deletingId = id
-    elements.deleteMessage.textContent = 'Delete this receipt? This action cannot be undone.'
+    elements.deleteMessage.textContent = 'Delete this transaction? This action cannot be undone.'
     elements.deleteConfirm.disabled = false
     elements.deletePanel.hidden = false
     elements.deleteCancel.focus?.()
@@ -718,7 +726,7 @@ export function createReceiptPage(
         showView('list')
       }
 
-      setNotice('Receipt deleted.')
+      setNotice('Transaction deleted.')
       await list.refresh()
       view?.dispatchEvent(new CustomEvent('paynote:data-changed'))
     } catch (error) {
@@ -800,12 +808,14 @@ export function createReceiptPage(
   }
 
   function handleRouteChange() {
-    const path = (view?.location.hash ?? '').replace(/^#/, '').split('?')[0]
+    const path = canonicalPath(
+      (view?.location.hash ?? '').replace(/^#/, '').split('?')[0] ?? '',
+    )
 
-    if (path === '/receipts/new') {
+    if (path === '/transactions/new') {
       openAdd()
       void loadListOptions()
-    } else if (path === '/receipts') {
+    } else if (path === '/transactions') {
       void loadListOptions()
       void list.refresh()
     }

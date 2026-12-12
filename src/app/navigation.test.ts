@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@guchho/test'
 
-import { adminNavigation, canAccessPath, defaultPathForRole, findNavItem, normalizePath, userNavigation } from './navigation.ts'
+import { adminNavigation, canAccessPath, canonicalPath, defaultPathForRole, findNavItem, normalizePath, userNavigation } from './navigation.ts'
 
 describe('normalizePath', () => {
   it('normalizes hash and plain paths', () => {
@@ -12,11 +12,20 @@ describe('normalizePath', () => {
   })
 })
 
+describe('canonicalPath', () => {
+  it('maps legacy receipt routes to transactions', () => {
+    expect(canonicalPath('/receipts')).toBe('/transactions')
+    expect(canonicalPath('#/receipts/new')).toBe('/transactions/new')
+    expect(canonicalPath('/receipts/')).toBe('/transactions')
+    expect(canonicalPath('/transactions/new')).toBe('/transactions/new')
+  })
+})
+
 describe('navigation', () => {
   it('contains the user destinations', () => {
     expect(userNavigation.map((item) => item.label)).toEqual([
       'Dashboard',
-      'Receipts',
+      'Transactions',
       'Income',
       'Expenses',
       'Accounts',
@@ -48,6 +57,8 @@ describe('navigation', () => {
     expect(canAccessPath('admin', '/receipts')).toBe(false)
     expect(defaultPathForRole('admin')).toBe('/admin')
     expect(defaultPathForRole('user')).toBe('/')
+    expect(findNavItem('#/receipts/new')?.label).toBe('Transactions')
+    expect(findNavItem('/transactions/new')?.label).toBe('Transactions')
     expect(findNavItem('#/admin/audit', 'admin')?.label).toBe('Audit Logs')
   })
 })

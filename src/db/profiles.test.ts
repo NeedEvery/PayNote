@@ -336,12 +336,13 @@ describe('profile-scoped data', () => {
       'profile.type',
       'receipt.prefix',
       'receipt.timezone',
+      'voucher.prefix',
     ])
     expect(getSetting(db, 'profile.type')).toBe('business')
 
     setDatabaseProfile('individual')
     expect(listCustomers(db).total).toBe(0)
     expect(getSetting(db, 'profile.type')).toBe('individual')
-    expect(getSetting(db, 'receipt.prefix')).toBe('PN')
+    expect(getSetting(db, 'receipt.prefix')).toBe('REC')
   })
 })

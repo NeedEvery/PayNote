@@ -433,6 +433,46 @@ const MIGRATIONS: readonly Migration[] = [
         )`,
     ],
   },
+  {
+    version: 8,
+    name: 'direction_aware_numbering',
+    statements: [
+      `CREATE TABLE receipt_sequences_new (
+        profile TEXT NOT NULL DEFAULT 'business',
+        year INTEGER NOT NULL,
+        direction TEXT NOT NULL DEFAULT 'received'
+          CHECK (direction IN ('received', 'paid')),
+        prefix TEXT NOT NULL DEFAULT 'REC',
+        next_number INTEGER NOT NULL DEFAULT 1 CHECK (next_number > 0),
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (profile, year, direction)
+      )`,
+      `INSERT INTO receipt_sequences_new (
+        profile, year, direction, prefix, next_number, updated_at
+      )
+      SELECT profile, year, 'received', prefix, next_number, updated_at
+      FROM receipt_sequences`,
+      'DROP TABLE receipt_sequences',
+      'ALTER TABLE receipt_sequences_new RENAME TO receipt_sequences',
+      `INSERT INTO settings (profile, key, value, updated_at)
+      SELECT p.profile, 'voucher.prefix', 'PV', ${NOW}
+      FROM (SELECT DISTINCT profile FROM settings) p
+      WHERE NOT EXISTS (
+        SELECT 1 FROM settings s
+        WHERE s.profile = p.profile AND s.key = 'voucher.prefix'
+      )`,
+      `UPDATE settings SET value = 'REC', updated_at = ${NOW}
+      WHERE key = 'receipt.prefix' AND value = 'PN'
+        AND NOT EXISTS (
+          SELECT 1 FROM receipts r WHERE r.profile = settings.profile
+        )`,
+      `UPDATE receipt_sequences SET prefix = 'REC', updated_at = ${NOW}
+      WHERE direction = 'received' AND prefix = 'PN'
+        AND NOT EXISTS (
+          SELECT 1 FROM receipts r WHERE r.profile = receipt_sequences.profile
+        )`,
+    ],
+  },
 ]
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]?.version ?? 0

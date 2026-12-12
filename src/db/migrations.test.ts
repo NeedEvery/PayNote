@@ -48,7 +48,26 @@ describe('database migrations', () => {
     expect(migrateDatabase(db)).toBe(LATEST_SCHEMA_VERSION)
     expect(
       db.selectValue(`SELECT value FROM settings WHERE key = 'receipt.prefix'`),
-    ).toBe('PN')
+    ).toBe('REC')
+  })
+
+  it('migrates unused default numbering without changing existing history', () => {
+    openDatabase()
+    migrateDatabase(db, 7)
+
+    expect(migrateDatabase(db)).toBe(LATEST_SCHEMA_VERSION)
+
+    expect(
+      db.selectValue(`SELECT value FROM settings WHERE key = 'receipt.prefix'`),
+    ).toBe('REC')
+    expect(
+      db.selectValue(`SELECT value FROM settings WHERE key = 'voucher.prefix'`),
+    ).toBe('PV')
+    expect(
+      db.selectValue(
+        `SELECT prefix FROM receipt_sequences WHERE direction = 'received'`,
+      ),
+    ).toBe('REC')
   })
 
   it('rejects a workspace created by a newer app version', () => {
@@ -203,6 +222,23 @@ describe('database migrations', () => {
         [sequenceYear],
       ),
     ).toBe(2)
+    expect(
+      db.selectValue(
+        `SELECT value FROM settings WHERE profile = 'business' AND key = 'receipt.prefix'`,
+      ),
+    ).toBe('PN')
+    expect(
+      db.selectValue(
+        `SELECT value FROM settings WHERE profile = 'business' AND key = 'voucher.prefix'`,
+      ),
+    ).toBe('PV')
+    expect(
+      db.selectValue(
+        `SELECT prefix FROM receipt_sequences
+         WHERE profile = 'business' AND direction = 'received' AND year = ?`,
+        [sequenceYear],
+      ),
+    ).toBe('PN')
     expect(
       db.selectValue(
         `SELECT COUNT(*) FROM receipt_sequences

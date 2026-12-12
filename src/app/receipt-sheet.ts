@@ -1,4 +1,9 @@
 import type { PrintableReceipt } from '../domain/print.ts'
+import {
+  RECEIPT_AMOUNT_LABELS,
+  RECEIPT_DOCUMENT_LABELS,
+  RECEIPT_DOCUMENT_NUMBER_LABELS,
+} from '../domain/receipt-direction.ts'
 import { formatTdsRate } from '../domain/tds.ts'
 import { getAppPreferences } from '../services/preferences.ts'
 import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
@@ -18,6 +23,9 @@ export function renderReceiptSheet(
   printable: PrintableReceipt,
   options: ReceiptSheetOptions = {},
 ): HTMLElement {
+  const direction = printable.direction
+  const isPaid = direction === 'paid'
+  const documentLabel = RECEIPT_DOCUMENT_LABELS[direction]
   const sheet = doc.createElement('article')
   sheet.className = 'receipt-sheet'
 
@@ -27,7 +35,7 @@ export function renderReceiptSheet(
   const titleBlock = doc.createElement('div')
   titleBlock.className = 'receipt-sheet-header-title'
   const title = doc.createElement('h1')
-  title.textContent = 'Receipt'
+  title.textContent = documentLabel
   const subtitle = doc.createElement('h2')
   subtitle.textContent = printable.category
   const subtitleRow = doc.createElement('div')
@@ -41,10 +49,9 @@ export function renderReceiptSheet(
     subtitleRow.append(status)
   }
   const tagline = doc.createElement('p')
-  tagline.textContent =
-    printable.direction === 'paid'
-      ? 'Payment Made Voucher'
-      : 'Official Payment Acknowledgement'
+  tagline.textContent = isPaid
+    ? 'Official Payment Voucher'
+    : 'Official Payment Acknowledgement'
   titleBlock.append(title, subtitleRow, tagline)
 
   const meta = doc.createElement('div')
@@ -53,7 +60,7 @@ export function renderReceiptSheet(
   const metaReceipt = doc.createElement('div')
   metaReceipt.className = 'receipt-sheet-meta-item'
   const metaReceiptLabel = doc.createElement('span')
-  metaReceiptLabel.textContent = 'Receipt No.'
+  metaReceiptLabel.textContent = RECEIPT_DOCUMENT_NUMBER_LABELS[direction]
   const metaReceiptValue = doc.createElement('strong')
   metaReceiptValue.textContent = printable.receiptNumber
   metaReceipt.append(metaReceiptLabel, metaReceiptValue)
@@ -118,8 +125,7 @@ export function renderReceiptSheet(
   receiverBox.className = 'receipt-sheet-party-box'
   const receiverHeading = doc.createElement('div')
   receiverHeading.className = 'receipt-sheet-box-title'
-  receiverHeading.textContent =
-    printable.direction === 'paid' ? 'Paid To' : 'Received From'
+  receiverHeading.textContent = isPaid ? 'Paid To' : 'Received From'
   const receiver = doc.createElement('div')
   receiver.className = 'receipt-sheet-details'
   const receiverName = doc.createElement('strong')
@@ -202,7 +208,7 @@ export function renderReceiptSheet(
       )
     }
   } else if (!isRent) {
-    appendPaymentRow('Amount Received', formatCurrency(printable.totalPaise))
+    appendPaymentRow(RECEIPT_AMOUNT_LABELS[direction], formatCurrency(printable.totalPaise))
   }
 
   appendPaymentRow('Amount in Words', printable.amountWords)
@@ -299,8 +305,8 @@ export function renderReceiptSheet(
   amount.textContent = formatCurrency(printable.totalPaise)
   const amountLabel = doc.createElement('p')
   amountLabel.textContent = printable.rentBilling
-    ? 'Net Amount Received'
-    : 'Total Amount Received'
+    ? `Net ${RECEIPT_AMOUNT_LABELS[direction]}`
+    : `Total ${RECEIPT_AMOUNT_LABELS[direction]}`
   amountBox.append(amount, amountLabel)
   sheet.append(amountBox)
 
@@ -325,9 +331,13 @@ export function renderReceiptSheet(
 
   const acknowledgement = doc.createElement('div')
   acknowledgement.className = 'receipt-sheet-acknowledgement'
-  acknowledgement.textContent = `I hereby acknowledge receipt of the above-mentioned amount from ${
-    printable.customerName || 'the customer'
-  }${printable.propertyName ? ` for ${printable.propertyName}` : ''} towards ${printable.category.toLowerCase()}.`
+  acknowledgement.textContent = isPaid
+    ? `I hereby acknowledge payment of the above-mentioned amount to ${
+        printable.customerName || 'the contact'
+      }${printable.propertyName ? ` for ${printable.propertyName}` : ''} towards ${printable.category.toLowerCase()}.`
+    : `I hereby acknowledge receipt of the above-mentioned amount from ${
+        printable.customerName || 'the contact'
+      }${printable.propertyName ? ` for ${printable.propertyName}` : ''} towards ${printable.category.toLowerCase()}.`
   sheet.append(acknowledgement)
 
   const signatureRow = doc.createElement('div')
@@ -338,13 +348,13 @@ export function renderReceiptSheet(
     qrBlock.className = 'receipt-sheet-qr'
     qrBlock.setAttribute(
       'aria-label',
-      `Scan to view receipt ${printable.receiptNumber}`,
+      `Scan to view ${documentLabel.toLowerCase()} ${printable.receiptNumber}`,
     )
     const qrGraphic = doc.createElement('div')
     qrGraphic.className = 'receipt-sheet-qr-code'
     qrGraphic.innerHTML = options.qr.svg
     const qrLabel = doc.createElement('span')
-    qrLabel.textContent = 'Scan to view receipt'
+    qrLabel.textContent = `Scan to view ${documentLabel.toLowerCase()}`
     qrBlock.append(qrGraphic, qrLabel)
     signatureRow.append(qrBlock)
   }

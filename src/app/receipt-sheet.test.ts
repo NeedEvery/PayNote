@@ -311,6 +311,23 @@ describe('receipt sheet', () => {
     expect(tableText).toContain('Property')
   })
 
+  it('renders a payment voucher for paid transactions', () => {
+    const document = new FakeDocument(new FakeWindow())
+    const sheet = renderReceiptSheet(document as unknown as Document, {
+      ...printable(),
+      receiptNumber: 'PV-2026-0001',
+      direction: 'paid',
+      directionLabel: 'Money Paid',
+      customerName: 'Landlord',
+    })
+
+    const text = collectText(sheet as unknown as FakeElement)
+
+    expect(text).toContain('Payment Voucher')
+    expect(text).toContain('Paid To')
+    expect(text).not.toContain('Received From')
+  })
+
   it('shows the customer address, mobile, and email in the receiver box', () => {
     const document = new FakeDocument(new FakeWindow())
     const sheet = renderReceiptSheet(

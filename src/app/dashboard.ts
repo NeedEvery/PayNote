@@ -1,5 +1,5 @@
 import type { ReceiptSummary } from '../db/types.ts'
-import { RECEIPT_DIRECTION_SHORT_LABELS } from '../domain/receipt-direction.ts'
+import { RECEIPT_DIRECTION_LABELS } from '../domain/receipt-direction.ts'
 import { RECEIPT_STATUS_LABELS } from '../domain/receipt-status.ts'
 import { rangeForPreset, type ReportSummary } from '../domain/reports.ts'
 import type { ReceiptLoader } from '../services/receipts.ts'
@@ -96,7 +96,7 @@ export function createDashboard(
     value: ReportSummary,
   ) {
     total.textContent = formatCurrency(value.totalPaise)
-    count.textContent = `${value.receiptCount} receipt${value.receiptCount === 1 ? '' : 's'}`
+    count.textContent = `${value.receiptCount} transaction${value.receiptCount === 1 ? '' : 's'}`
   }
 
   function netClass(paise: number): string {
@@ -127,7 +127,7 @@ export function createDashboard(
       link.className = 'link-button'
       link.textContent = receipt.receiptNumber
       link.addEventListener('click', () => {
-        view?.location.assign('#/receipts')
+        view?.location.assign('#/transactions')
         view?.dispatchEvent(
           new CustomEvent('paynote:open-receipt', { detail: receipt.id }),
         )
@@ -142,7 +142,7 @@ export function createDashboard(
       const direction = doc.createElement('td')
       direction.className = `table-cell-muted dashboard-direction-${receipt.direction}`
       direction.dataset.label = 'Direction'
-      direction.textContent = RECEIPT_DIRECTION_SHORT_LABELS[receipt.direction]
+      direction.textContent = RECEIPT_DIRECTION_LABELS[receipt.direction]
 
       const customer = doc.createElement('td')
       customer.className = 'table-cell-muted'
@@ -203,7 +203,7 @@ export function createDashboard(
       elements.payable.textContent = formatCurrency(all.payablePaise)
       renderRecent(recent.items)
       elements.status.textContent = all.receiptCount === 0
-        ? 'No active receipts yet. Create your first receipt to populate the dashboard.'
+        ? 'No active transactions yet. Create your first transaction to populate the dashboard.'
         : 'Dashboard up to date.'
     } catch (error) {
       if (destroyed || current !== requestId) {
@@ -224,7 +224,7 @@ export function createDashboard(
     void refresh()
   })
   elements.newReceipt?.addEventListener('click', () => {
-    view?.location.assign('#/receipts/new')
+    view?.location.assign('#/transactions/new')
   })
 
   function onRouteChange() {

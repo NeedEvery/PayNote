@@ -35,6 +35,7 @@ export interface BackupSetting {
 
 export interface BackupSequence {
   year: number
+  direction?: 'received' | 'paid'
   prefix: string
   nextNumber: number
   updatedAt: string
@@ -289,6 +290,10 @@ function validateSequence(value: unknown, index: number): void {
   }
 
   requireString(record.prefix, `sequences[${index}].prefix`)
+
+  if (record.direction !== undefined && !isReceiptDirection(record.direction)) {
+    throw new Error(`sequences[${index}].direction must be received or paid.`)
+  }
 
   if (
     typeof record.nextNumber !== 'number' ||

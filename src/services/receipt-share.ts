@@ -1,4 +1,8 @@
 import type { PrintableReceipt } from '../domain/print.ts'
+import {
+  isReceiptDirection,
+  type ReceiptDirection,
+} from '../domain/receipt-direction.ts'
 
 export interface ReceiptShareDetails {
   version: 1
@@ -16,6 +20,7 @@ export interface ReceiptShareDetails {
   propertyName: string
   category: string
   amountPaise: number
+  direction: ReceiptDirection
 }
 
 export interface ReceiptShareToken {
@@ -45,6 +50,7 @@ interface ShareWirePayload {
   p: string
   k: string
   a: number
+  dir: ReceiptDirection
 }
 
 const SHARE_VERSION = 1
@@ -52,7 +58,7 @@ const SHARE_QUERY_KEY = 'p'
 const SHARE_FRAGMENT_KEY = 'k'
 const COMPACT_SHARE_KEY = 'r'
 const COMPACT_SHARE_VERSION = 1
-const COMPACT_FIELDS = 8
+const COMPACT_FIELDS = 9
 const KEY_BYTES = 32
 const IV_BYTES = 12
 const TAG_BYTES = 16
@@ -60,7 +66,7 @@ const MAX_CIPHERTEXT_LENGTH = 4096
 const MAX_FIELD_LENGTH = 500
 const AAD = new TextEncoder().encode('paynote-receipt-share-v1')
 const INVALID_LINK_MESSAGE =
-  'This receipt link is invalid or has been altered.'
+  'This document link is invalid or has been altered.'
 
 function receiptShareDetails(
   printable: PrintableReceipt,
@@ -81,6 +87,7 @@ function receiptShareDetails(
     propertyName: printable.propertyName,
     category: printable.category,
     amountPaise: printable.totalPaise,
+    direction: printable.direction,
   }
 }
 
@@ -98,6 +105,7 @@ export function createReceiptQrLink(
     printable.customerName,
     printable.totalPaise,
     printable.propertyName,
+    printable.direction,
   ]
   const encoded = encodeBase64Url(
     new TextEncoder().encode(JSON.stringify(payload)),
@@ -220,6 +228,8 @@ export function decodeCompactReceiptShare(
         payload.length > 7 ? readOptionalString(payload[7]) : '',
       category: readString(payload[3]),
       amountPaise: amountPaise as number,
+      direction:
+        payload.length > 8 ? readDirection(payload[8]) : 'received',
     }
   } catch {
     throw new Error(INVALID_LINK_MESSAGE)
@@ -296,6 +306,7 @@ function toWirePayload(details: ReceiptShareDetails): ShareWirePayload {
     p: details.propertyName,
     k: details.category,
     a: details.amountPaise,
+    dir: details.direction,
   }
 }
 
@@ -335,11 +346,24 @@ function parseDetails(value: unknown): ReceiptShareDetails {
     propertyName: readString(payload.p),
     category: readString(payload.k),
     amountPaise: amountPaise as number,
+    direction: readDirection(payload.dir),
   }
 }
 
 function readString(value: unknown): string {
   if (typeof value !== 'string' || value.length > MAX_FIELD_LENGTH) {
+    throw new Error(INVALID_LINK_MESSAGE)
+  }
+
+  return value
+}
+
+function readDirection(value: unknown): ReceiptDirection {
+  if (value === undefined) {
+    return 'received'
+  }
+
+  if (!isReceiptDirection(value)) {
     throw new Error(INVALID_LINK_MESSAGE)
   }
 

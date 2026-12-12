@@ -399,8 +399,8 @@ describe('receipt repository', () => {
       referenceNumber: 'UPI-123',
     })
 
-    expect(first.receiptNumber).toBe('PN-2026-0001')
-    expect(second.receiptNumber).toBe('PN-2026-0002')
+    expect(first.receiptNumber).toBe('REC-2026-0001')
+    expect(second.receiptNumber).toBe('REC-2026-0002')
     expect(first.details).toEqual([{ fieldKey: 'Month', fieldValue: 'November' }])
     expect(listReceipts(db, { search: 'asha' }).total).toBe(2)
     expect(listReceipts(db, { receiptType: 'deposit' }).total).toBe(1)
@@ -418,7 +418,7 @@ describe('receipt repository', () => {
       details: [{ fieldKey: 'Month', fieldValue: 'November 2026' }],
     })
 
-    expect(updated.receiptNumber).toBe('PN-2026-0001')
+    expect(updated.receiptNumber).toBe('REC-2026-0001')
     expect(updated.details[0]?.fieldValue).toBe('November 2026')
     expect(listReceipts(db, { customerId: customer.id }).total).toBe(2)
 

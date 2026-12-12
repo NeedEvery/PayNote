@@ -309,7 +309,7 @@ export function createPropertyPage(
     elements.detailStats.replaceChildren()
 
     const stats: Array<[string, string]> = [
-      ['Receipts', String(detail.receiptCount)],
+      ['Transactions', String(detail.receiptCount)],
       ['Total collected', formatCurrency(detail.totalPaise)],
       ['Customers', String(detail.customers.length)],
     ]
@@ -338,7 +338,7 @@ export function createPropertyPage(
       const term = doc.createElement('dt')
       term.textContent = customer.fullName
       const description = doc.createElement('dd')
-      description.textContent = `${customer.receiptCount} receipt${customer.receiptCount === 1 ? '' : 's'} · ${formatCurrency(customer.totalPaise)}`
+      description.textContent = `${customer.receiptCount} transaction${customer.receiptCount === 1 ? '' : 's'} · ${formatCurrency(customer.totalPaise)}`
       row.append(term, description)
       elements.detailCustomers.append(row)
     }
@@ -399,7 +399,7 @@ export function createPropertyPage(
       const name = detail.property.name
 
       if (detail.receiptCount > 0) {
-        elements.deleteMessage.textContent = `${name} has ${detail.receiptCount} linked receipt${detail.receiptCount === 1 ? '' : 's'}. Delete or reassign those receipts before deleting this property.`
+        elements.deleteMessage.textContent = `${name} has ${detail.receiptCount} linked transaction${detail.receiptCount === 1 ? '' : 's'}. Delete or reassign those transactions before deleting this property.`
         elements.deleteConfirm.disabled = true
       } else {
         elements.deleteMessage.textContent = `Delete ${name}? This action cannot be undone.`

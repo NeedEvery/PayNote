@@ -268,7 +268,7 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
   {
     value: 'other',
     label: 'Other',
-    description: 'Any other receipt type.',
+    description: 'Any other transaction type.',
     fields: [
       {
         key: 'reference',

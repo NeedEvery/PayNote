@@ -102,7 +102,7 @@ export function listReceipts(
 ): ListResult<ReceiptSummary> {
   const { limit, offset } = normalizePage(options)
   const search = normalizeSearch(options.search)
-  const receiptType = optionalText(options.receiptType, 'Receipt type', 80)
+  const receiptType = optionalText(options.receiptType, 'Transaction type', 80)
   const direction = options.direction
     ? normalizeReceiptDirection(options.direction)
     : null
@@ -205,14 +205,14 @@ export function listReceipts(
 }
 
 export function getReceipt(db: Database, id: string): Receipt {
-  const receiptId = requireId(id, 'Receipt ID')
+  const receiptId = requireId(id, 'Transaction ID')
   const row = db.selectObject(
     `SELECT ${RECEIPT_COLUMNS} ${RECEIPT_FROM} WHERE r.id = ? AND r.profile = ?`,
     [receiptId, getDatabaseProfile()],
   )
 
   if (!row) {
-    throw new DbNotFoundError('Receipt not found.')
+    throw new DbNotFoundError('Transaction not found.')
   }
 
   const details = db.selectObjects(
@@ -248,7 +248,12 @@ export function createReceipt(db: Database, input: ReceiptInput): Receipt {
 
     const id = newId()
     const now = nowIso()
-    const receiptNumber = nextReceiptNumber(db, receipt.receiptDate, now)
+    const receiptNumber = nextReceiptNumber(
+      db,
+      receipt.receiptDate,
+      now,
+      receipt.direction,
+    )
 
     db.exec({
       sql: `INSERT INTO receipts (
@@ -315,7 +320,7 @@ export function updateReceipt(
   id: string,
   input: ReceiptInput,
 ): Receipt {
-  const receiptId = requireId(id, 'Receipt ID')
+  const receiptId = requireId(id, 'Transaction ID')
 
   return db.transaction('IMMEDIATE', () => {
     const existing = getReceipt(db, receiptId)
@@ -325,7 +330,7 @@ export function updateReceipt(
 
     if (receipt.amountPaise < existing.paidPaise) {
       throw new DbValidationError(
-        'Amount cannot be less than the amount already paid on this receipt.',
+        'Amount cannot be less than the amount already paid on this transaction.',
       )
     }
 
@@ -392,7 +397,7 @@ export function updateReceipt(
 }
 
 export function deleteReceipt(db: Database, id: string): void {
-  const receiptId = requireId(id, 'Receipt ID')
+  const receiptId = requireId(id, 'Transaction ID')
 
   db.transaction('IMMEDIATE', () => {
     const receipt = getReceipt(db, receiptId)
@@ -429,21 +434,21 @@ export function addReceiptPayment(
   id: string,
   input: ReceiptPaymentInput,
 ): Receipt {
-  const receiptId = requireId(id, 'Receipt ID')
+  const receiptId = requireId(id, 'Transaction ID')
 
   return db.transaction('IMMEDIATE', () => {
     const receipt = getReceipt(db, receiptId)
 
     if (receipt.status === 'cancelled') {
-      throw new DbValidationError('Cancelled receipts cannot receive payments.')
+      throw new DbValidationError('Cancelled transactions cannot receive payments.')
     }
 
     if (receipt.status === 'draft') {
-      throw new DbValidationError('Issue the receipt before recording a payment.')
+      throw new DbValidationError('Issue the transaction before recording a payment.')
     }
 
     if (receipt.outstandingPaise <= 0) {
-      throw new DbValidationError('This receipt is already fully paid.')
+      throw new DbValidationError('This transaction is already fully paid.')
     }
 
     const payment = normalizePaymentInput(input, receipt)
@@ -470,7 +475,7 @@ export function deleteReceiptPayment(
   id: string,
   paymentId: string,
 ): Receipt {
-  const receiptId = requireId(id, 'Receipt ID')
+  const receiptId = requireId(id, 'Transaction ID')
   const recordId = requireId(paymentId, 'Payment ID')
 
   return db.transaction('IMMEDIATE', () => {
@@ -482,7 +487,7 @@ export function deleteReceiptPayment(
     )
 
     if (!payment) {
-      throw new DbNotFoundError('Receipt payment not found.')
+      throw new DbNotFoundError('Transaction payment not found.')
     }
 
     const transactionId = rowNullableText(payment, 'transaction_id')
@@ -549,11 +554,11 @@ function normalizeReceipt(
       : normalizeStatus(input.status)
 
   return {
-    receiptType: requireText(input.receiptType, 'Receipt type', 80),
+    receiptType: requireText(input.receiptType, 'Transaction type', 80),
     direction: normalizeReceiptDirection(input.direction),
     customerId: optionalId(input.customerId, 'Contact ID'),
     propertyId: optionalId(input.propertyId, 'Property ID'),
-    receiptDate: requireDate(input.receiptDate, 'Receipt date'),
+    receiptDate: requireDate(input.receiptDate, 'Transaction date'),
     paymentPeriod: optionalText(input.paymentPeriod, 'Payment period', 100),
     amountPaise,
     paymentMethod: requireText(input.paymentMethod, 'Payment method', 80),
@@ -610,7 +615,7 @@ function resolveInitialPayment(
 
   if (amountPaise > receipt.amountPaise) {
     throw new DbValidationError(
-      'Payment cannot be more than the receipt amount.',
+      'Payment cannot be more than the transaction amount.',
     )
   }
 
@@ -835,7 +840,7 @@ function applyReceiptStatus(
   )
 
   if (!row) {
-    throw new DbNotFoundError('Receipt not found.')
+    throw new DbNotFoundError('Transaction not found.')
   }
 
   const baseStatus =
@@ -869,15 +874,25 @@ function selectPayments(
   )
 }
 
-function nextReceiptNumber(db: Database, receiptDate: string, now: string): string {
+function nextReceiptNumber(
+  db: Database,
+  receiptDate: string,
+  now: string,
+  direction: ReceiptDirection,
+): string {
   const year = Number(receiptDate.slice(0, 4))
   const profile = getDatabaseProfile()
+  const settingKey =
+    direction === 'paid' ? 'voucher.prefix' : 'receipt.prefix'
+  const fallbackPrefix = direction === 'paid' ? 'PV' : 'REC'
   const setting = db.selectValue(
-    `SELECT value FROM settings WHERE profile = ? AND key = 'receipt.prefix'`,
-    [profile],
+    `SELECT value FROM settings WHERE profile = ? AND key = ?`,
+    [profile, settingKey],
   )
   const defaultPrefix =
-    typeof setting === 'string' && setting.trim() !== '' ? setting.trim() : 'PN'
+    typeof setting === 'string' && setting.trim() !== ''
+      ? setting.trim()
+      : fallbackPrefix
   const formatSetting = db.selectValue(
     `SELECT value FROM settings WHERE profile = ? AND key = 'receipt.numberFormat'`,
     [profile],
@@ -888,29 +903,44 @@ function nextReceiptNumber(db: Database, receiptDate: string, now: string): stri
       : DEFAULT_RECEIPT_NUMBER_FORMAT
 
   db.exec({
-    sql: `INSERT INTO receipt_sequences (profile, year, prefix, next_number, updated_at)
-      VALUES (?, ?, ?, 1, ?)
-      ON CONFLICT(profile, year) DO NOTHING`,
-    bind: [profile, year, defaultPrefix, now],
+    sql: `INSERT INTO receipt_sequences (profile, year, direction, prefix, next_number, updated_at)
+      VALUES (?, ?, ?, ?, 1, ?)
+      ON CONFLICT(profile, year, direction) DO NOTHING`,
+    bind: [profile, year, direction, defaultPrefix, now],
   })
 
   const sequence = db.selectObject(
-    `SELECT prefix, next_number FROM receipt_sequences WHERE profile = ? AND year = ?`,
-    [profile, year],
+    `SELECT prefix, next_number FROM receipt_sequences
+     WHERE profile = ? AND year = ? AND direction = ?`,
+    [profile, year, direction],
   )
   const prefix = rowText(sequence ?? {}, 'prefix') || defaultPrefix
-  const nextNumber = Math.max(1, rowNumber(sequence ?? {}, 'next_number'))
-  const receiptNumber = formatReceiptNumber(format, {
+  let nextNumber = Math.max(1, rowNumber(sequence ?? {}, 'next_number'))
+  let receiptNumber = formatReceiptNumber(format, {
     prefix,
     year,
     sequence: nextNumber,
   })
 
+  while (
+    db.selectValue(
+      'SELECT 1 FROM receipts WHERE profile = ? AND receipt_number = ?',
+      [profile, receiptNumber],
+    )
+  ) {
+    nextNumber += 1
+    receiptNumber = formatReceiptNumber(format, {
+      prefix,
+      year,
+      sequence: nextNumber,
+    })
+  }
+
   db.exec({
     sql: `UPDATE receipt_sequences
       SET next_number = ?, updated_at = ?
-      WHERE profile = ? AND year = ?`,
-    bind: [nextNumber + 1, now, profile, year],
+      WHERE profile = ? AND year = ? AND direction = ?`,
+    bind: [nextNumber + 1, now, profile, year, direction],
   })
 
   return receiptNumber

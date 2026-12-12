@@ -198,7 +198,7 @@ describe('index.html shell', () => {
       'Search contacts',
       'No contacts yet',
       'Could not load contacts',
-      'Recent receipts for this contact',
+      'Recent transactions for this contact',
       '<th scope="col">Direction</th>',
       '<th scope="col">Paid</th>',
       '<th scope="col">Status</th>',
@@ -229,7 +229,7 @@ describe('index.html shell', () => {
       'data-dashboard-receivable',
       'data-dashboard-payable',
       'Financial overview',
-      'Receipt activity',
+      'Transaction activity',
       '<th scope="col">Direction</th>',
     ]) {
       expect(indexHtml).toContain(marker)

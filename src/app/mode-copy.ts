@@ -13,8 +13,8 @@ const MODE_COPY: Record<string, ModeCopy> = {
       'Self-hosted. Your records are stored on your own server and linked to your account.',
   },
   'dashboard-recent': {
-    offline: 'The latest receipts saved in this browser.',
-    selfhosted: 'The latest receipts in your workspace.',
+    offline: 'The latest transactions saved in this browser.',
+    selfhosted: 'The latest transactions in your workspace.',
   },
   'storage-title': {
     offline: 'Local storage',
@@ -44,9 +44,9 @@ const MODE_COPY: Record<string, ModeCopy> = {
   },
   'settings-profile-description': {
     offline:
-      'Personal or business details that appear on printed receipts. Everything is stored only in this browser.',
+      'Personal or business details that appear on printed documents. Everything is stored only in this browser.',
     selfhosted:
-      'Personal or business details that appear on printed receipts. Everything is stored in your server account.',
+      'Personal or business details that appear on printed documents. Everything is stored in your server account.',
   },
 }
 

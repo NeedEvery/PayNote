@@ -28,7 +28,7 @@ describe('applyModeCopy', () => {
     expect(text(doc)).toEqual([
       'Offline-first. Your records stay on this computer and are never uploaded.',
       'Local storage',
-      'Personal or business details that appear on printed receipts. Everything is stored only in this browser.',
+      'Personal or business details that appear on printed documents. Everything is stored only in this browser.',
     ])
   })
 
@@ -40,7 +40,7 @@ describe('applyModeCopy', () => {
     expect(text(doc)).toEqual([
       'Self-hosted. Your records are stored on your own server and linked to your account.',
       'Server storage',
-      'Personal or business details that appear on printed receipts. Everything is stored in your server account.',
+      'Personal or business details that appear on printed documents. Everything is stored in your server account.',
     ])
   })
 

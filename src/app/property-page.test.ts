@@ -223,7 +223,7 @@ describe('Property page', () => {
     await waitFor(
       () =>
         fixture.elements.propertyDeleteMessage?.textContent.includes(
-          '3 linked receipts',
+          '3 linked transactions',
         ) === true,
     )
 

@@ -1,0 +1,151 @@
+import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import { build } from 'guchho'
+
+const packageJson = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+)
+
+// guchho leaves `import.meta.env` untouched by default, so bake the public
+// PAYNOTE_* values into the bundle with a `define`. Only non-secret values are
+// ever exposed here — the API holds all secrets server-side on Homedroid.
+export function publicEnv() {
+  const env = {}
+
+  for (const key of ['PAYNOTE_MODE', 'PAYNOTE_API_BASE']) {
+    const value = process.env[key]
+    if (typeof value === 'string') {
+      env[key] = value
+    }
+  }
+
+  if (!env.PAYNOTE_MODE) {
+    env.PAYNOTE_MODE = 'offline'
+  }
+
+  // Self-hosted builds call the API on the same origin by default. Set
+  // PAYNOTE_API_BASE for split-origin deployments (scheme + host only).
+
+  return env
+}
+
+export function buildInfo() {
+  const env = publicEnv()
+  return {
+    mode: env.PAYNOTE_MODE,
+    apiBase: env.PAYNOTE_API_BASE ?? '',
+    version: packageJson.version,
+  }
+}
+
+export function createBuildOptions() {
+  return {
+    entrypoints: [
+      'index.html',
+      { in: 'src/db/sqlite.worker.ts', out: 'sqlite.worker' },
+    ],
+    outdir: 'dist',
+    format: 'esm',
+    loader: {
+      '.wasm': 'file',
+      '.webmanifest': 'file',
+    },
+    define: {
+      __APP_VERSION__: JSON.stringify(packageJson.version),
+      'import.meta.env': JSON.stringify(publicEnv()),
+    },
+    minify: true,
+  }
+}
+
+const pwaFiles = ['manifest.webmanifest', 'pwa-icon.svg', 'robots.txt']
+
+function copyPwaFiles(outdir) {
+  for (const file of pwaFiles) {
+    copyFileSync(new URL(`../${file}`, import.meta.url), join(outdir, file))
+  }
+
+  const html = readFileSync(join(outdir, 'index.html'), 'utf8')
+  const assets = new Set([
+    './',
+    './index.html',
+    './manifest.webmanifest',
+    './pwa-icon.svg',
+    './sqlite.worker.js',
+  ])
+
+  for (const match of html.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)) {
+    const path = match[1]
+
+    if (path.startsWith('./assets/')) {
+      assets.add(path)
+    }
+  }
+
+  for (const file of readdirSync(join(outdir, 'assets'))) {
+    if (file.endsWith('.wasm')) {
+      assets.add(`./assets/${file}`)
+    }
+  }
+
+  const serviceWorker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8').replace(
+    '/* __BUILD_ASSETS__ */',
+    [...assets].map((path) => `  '${path}',`).join('\n'),
+  )
+
+  writeFileSync(join(outdir, 'sw.js'), serviceWorker)
+}
+
+async function runBuild() {
+  if (process.argv.includes('--full')) {
+    process.env.PAYNOTE_MODE = 'selfhosted'
+    delete process.env.PAYNOTE_API_BASE
+  }
+
+  const buildOptions = createBuildOptions()
+
+  try {
+    const result = await build({
+      ...buildOptions,
+      metafile: true,
+    })
+
+    for (const warning of result.warnings) {
+      console.warn(warning.text)
+    }
+
+    copyPwaFiles(buildOptions.outdir)
+
+    const info = buildInfo()
+    writeFileSync(
+      join(buildOptions.outdir, 'paynote-build.json'),
+      `${JSON.stringify({ ...info, builtAt: new Date().toISOString() }, null, 2)}\n`,
+    )
+
+    for (const output of result.outputs ?? []) {
+      console.log(`${output.path} ${output.size} B`)
+    }
+
+    console.log(`Built in ${result.duration ?? 0}ms`)
+  } catch (error) {
+    if (error && typeof error === 'object' && Array.isArray(error.errors)) {
+      for (const message of error.errors) {
+        console.error(message.text)
+      }
+    } else {
+      console.error(error)
+    }
+
+    process.exitCode = 1
+  }
+}
+
+const isMain = process.argv[1]
+  ? pathToFileURL(resolve(process.argv[1])).href === import.meta.url
+  : false
+
+if (isMain) {
+  await runBuild()
+}

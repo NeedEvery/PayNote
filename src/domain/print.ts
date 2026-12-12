@@ -1,0 +1,196 @@
+import type { Customer, Receipt } from '../db/types.ts'
+
+import {
+  billingPeriodLabel,
+  DEFAULT_BILLING_PERIOD,
+  isBillingPeriod,
+} from './billing-period.ts'
+import { computeReceiptTotals } from './money.ts'
+import {
+  findCategory,
+  paymentMethodLabel,
+  paymentReferenceLabel,
+} from './receipt-categories.ts'
+import { RECEIPT_STATUS_LABELS } from './receipt-status.ts'
+import type { BusinessProfile } from './settings.ts'
+import { amountInWords } from './words.ts'
+
+export interface PrintableRentBilling {
+  monthlyPaise: number
+  billingPeriod: string
+  billingMonths: number
+  grossPaise: number
+  ratePercent: number | null
+  tdsPaise: number
+  netPaise: number
+}
+
+export interface PrintableReceipt {
+  business: BusinessProfile
+  receiptNumber: string
+  receiptDate: string
+  status: string
+  receiptType?: string
+  category: string
+  customerName: string
+  customerPhone: string
+  customerEmail: string
+  customerAddress: string
+  propertyName: string
+  propertyType: string
+  paymentMethod: string
+  referenceLabel: string
+  referenceNumber: string
+  description: string
+  notes: string
+  details: Array<{ label: string; value: string }>
+  items: Array<{
+    description: string
+    quantity: number
+    ratePaise: number
+    discountPaise: number
+    lineTotalPaise: number
+  }>
+  subtotalPaise: number
+  discountPaise: number
+  totalPaise: number
+  amountWords: string
+  rentBilling?: PrintableRentBilling | null
+}
+
+const INTERNAL_DETAIL_KEYS = new Set([
+  'monthlyRent',
+  'billingPeriod',
+  'billingMonths',
+  'grossRent',
+  'tdsAmount',
+  'tdsRate',
+])
+
+export function buildPrintableReceipt(
+  receipt: Receipt,
+  business: BusinessProfile,
+  customer?: Pick<Customer, 'phone' | 'email' | 'address'> | null,
+): PrintableReceipt {
+  const category = findCategory(receipt.receiptType)
+  const totals = computeReceiptTotals(
+    receipt.items.map((item) => ({
+      description: item.description,
+      quantity: item.quantity,
+      ratePaise: item.ratePaise,
+      discountPaise: item.discountPaise,
+    })),
+  )
+  const details = receipt.details
+    .filter((detail) => !INTERNAL_DETAIL_KEYS.has(detail.fieldKey))
+    .map((detail) => ({
+      label:
+        category?.fields.find((field) => field.key === detail.fieldKey)?.label ??
+        humanize(detail.fieldKey),
+      value: detail.fieldValue,
+    }))
+
+  if (receipt.paymentPeriod && !details.some((detail) => detail.label.toLowerCase().includes('period'))) {
+    details.push({ label: 'Payment period', value: receipt.paymentPeriod })
+  }
+
+  return {
+    business,
+    receiptNumber: receipt.receiptNumber,
+    receiptDate: receipt.receiptDate,
+    status: RECEIPT_STATUS_LABELS[receipt.status],
+    receiptType: receipt.receiptType,
+    category: category?.label ?? receipt.receiptType,
+    customerName: receipt.customerName ?? '',
+    customerPhone: customer?.phone ?? '',
+    customerEmail: customer?.email ?? '',
+    customerAddress: customer?.address ?? '',
+    propertyName: receipt.propertyName ?? '',
+    propertyType: receipt.propertyType ?? '',
+    paymentMethod: paymentMethodLabel(receipt.paymentMethod),
+    referenceLabel: paymentReferenceLabel(receipt.paymentMethod),
+    referenceNumber: receipt.referenceNumber ?? '',
+    description: receipt.description ?? '',
+    notes: receipt.notes ?? '',
+    details,
+    items: totals.items.map((item) => ({
+      description: item.description,
+      quantity: item.quantity,
+      ratePaise: item.ratePaise,
+      discountPaise: item.discountPaise,
+      lineTotalPaise: item.lineTotalPaise,
+    })),
+    subtotalPaise:
+      receipt.items.length > 0 ? totals.subtotalPaise : receipt.amountPaise,
+    discountPaise: totals.discountPaise,
+    totalPaise: receipt.amountPaise,
+    amountWords: amountInWords(receipt.amountPaise),
+    rentBilling: buildRentBilling(receipt),
+  }
+}
+
+function buildRentBilling(receipt: Receipt): PrintableRentBilling | null {
+  if (receipt.receiptType !== 'rent') {
+    return null
+  }
+
+  const details = new Map(
+    receipt.details.map((detail) => [detail.fieldKey, detail.fieldValue]),
+  )
+  const hasBilling = details.has('billingMonths') || details.has('monthlyRent')
+  const hasTds = details.has('tdsRate') || details.has('tdsAmount')
+
+  if (!hasBilling && !hasTds) {
+    return null
+  }
+
+  const storedPeriod = details.get('billingPeriod') ?? ''
+  const billingPeriod = isBillingPeriod(storedPeriod)
+    ? storedPeriod
+    : DEFAULT_BILLING_PERIOD
+  const storedMonths = Number(details.get('billingMonths'))
+  const billingMonths =
+    Number.isInteger(storedMonths) && storedMonths >= 1 ? storedMonths : 1
+  const storedMonthly = Number(details.get('monthlyRent'))
+  const storedGross = Number(details.get('grossRent'))
+  const grossPaise =
+    Number.isFinite(storedGross) && storedGross > 0
+      ? Math.round(storedGross * 100)
+      : 0
+  const monthlyPaise =
+    Number.isFinite(storedMonthly) && storedMonthly > 0
+      ? Math.round(storedMonthly * 100)
+      : grossPaise > 0
+        ? Math.round(grossPaise / billingMonths)
+        : 0
+  const storedRate = Number(details.get('tdsRate'))
+  const ratePercent =
+    Number.isFinite(storedRate) && storedRate > 0 ? storedRate : null
+  const storedTds = Number(details.get('tdsAmount'))
+  const tdsPaise =
+    ratePercent !== null && Number.isFinite(storedTds)
+      ? Math.round(storedTds * 100)
+      : 0
+  const resolvedGross = grossPaise > 0 ? grossPaise : monthlyPaise * billingMonths
+
+  if (resolvedGross <= 0) {
+    return null
+  }
+
+  return {
+    monthlyPaise,
+    billingPeriod: billingPeriodLabel(billingPeriod),
+    billingMonths,
+    grossPaise: resolvedGross,
+    ratePercent,
+    tdsPaise,
+    netPaise: receipt.amountPaise,
+  }
+}
+
+function humanize(value: string): string {
+  return value
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase())
+}

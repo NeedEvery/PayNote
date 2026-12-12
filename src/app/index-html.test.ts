@@ -1,0 +1,320 @@
+import { readFileSync } from 'node:fs'
+
+import { describe, expect, it } from '@guchho/test'
+
+import { navigation } from './navigation.ts'
+
+const indexHtml = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+const routes = [...navigation.map((item) => item.path), '*']
+const fields = [
+  'app-name',
+  'app-version',
+  'platform',
+  'storage-type',
+  'storage-engine',
+  'device-platform',
+  'database-path',
+  'record-count',
+  'usage-bytes',
+  'quota-bytes',
+]
+const mountPoints = [
+  'data-section-title',
+  'data-storage-status',
+  'data-storage-badge',
+  'data-schema-version',
+  'data-app-version',
+  'data-dashboard-error',
+  'data-error-message',
+  'data-retry',
+  'data-customer-search',
+  'data-customer-sort',
+  'data-customer-status',
+  'data-customer-table',
+  'data-customer-rows',
+  'data-customer-empty',
+  'data-customer-error',
+  'data-customer-pagination',
+  'data-settings',
+  'data-settings-form',
+  'data-settings-save',
+  'data-settings-reset',
+  'data-settings-theme',
+  'data-settings-notice',
+  'data-settings-error',
+  'data-settings-logo-preview',
+  'data-settings-logo-image',
+  'data-settings-preview-name',
+  'data-settings-preview-address',
+  'data-settings-preview-phone',
+  'data-settings-signature-image',
+  'data-settings-business-field',
+  'data-settings-individual-field',
+  'data-settings-photo-upload',
+  'data-settings-signature-draw',
+]
+
+describe('index.html shell', () => {
+  it('declares every route', () => {
+    for (const route of routes) {
+      const marker =
+        route === '/receipts/new'
+          ? 'data-route-alias="/receipts/new"'
+          : `data-route="${route}"`
+      expect(indexHtml).toContain(marker)
+    }
+  })
+
+  it('starts settings with the profile type selector', () => {
+    const formStart = indexHtml.indexOf('data-settings-form')
+    const profileType = indexHtml.indexOf('data-settings-input="profileType"')
+    const businessName = indexHtml.indexOf('data-settings-input="businessName"')
+
+    expect(profileType).toBeGreaterThan(formStart)
+    expect(profileType).toBeLessThan(businessName)
+    expect(indexHtml).toContain('settings-profile-type-individual')
+    expect(indexHtml).toContain('settings-profile-type-business')
+    expect(indexHtml).toContain('profile-type-switch')
+  })
+
+  it('declares individual personal information fields', () => {
+    for (const field of [
+      'businessName',
+      'businessPhone',
+      'businessEmail',
+      'businessAddress',
+      'profilePhoto',
+      'profileSignature',
+    ]) {
+      expect(indexHtml).toContain(`data-settings-input="${field}"`)
+    }
+
+    expect(indexHtml).toContain('data-settings-individual-field')
+    expect(indexHtml).toContain('Digital Signature')
+    expect(indexHtml).not.toContain('Upload Signature')
+    expect(indexHtml).not.toContain('data-settings-signature-upload')
+    expect(indexHtml).not.toContain('data-settings-signature-file')
+    expect(indexHtml).toContain('Draw Signature')
+    expect(indexHtml).toContain('Profile Photo')
+  })
+
+  it('links the manifest and omits header-only CSP directives', () => {
+    expect(indexHtml).toContain('href="./manifest.webmanifest"')
+    expect(indexHtml).not.toContain('frame-ancestors')
+  })
+
+  it('starts with app shells hidden (no PIN screen)', () => {
+    expect(indexHtml).not.toContain('data-pin-screen')
+    expect(indexHtml).toContain('data-app-shell')
+    expect(indexHtml).toContain('data-admin-shell')
+  })
+
+  it('declares the backup export and restore controls', () => {
+    for (const marker of [
+      'data-backup-export',
+      'data-backup-export-error',
+      'data-backup-file',
+      'data-backup-delete-modal',
+      'data-backup-delete-form',
+      'data-backup-delete-description',
+      'data-backup-delete-label',
+      'data-backup-delete-input',
+      'data-backup-delete-submit',
+      'data-backup-delete-cancel',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+
+    expect(indexHtml).not.toContain('data-backup-export-passphrase')
+    expect(indexHtml).not.toContain('data-backup-restore-passphrase')
+  })
+
+  it('declares the standalone shared receipt view', () => {
+    for (const marker of [
+      'data-shared-receipt',
+      'data-shared-receipt-loading',
+      'data-shared-receipt-error',
+      'data-shared-receipt-error-message',
+      'data-shared-receipt-sheet',
+      'data-shared-receipt-open',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+  })
+
+  it('declares every navigation destination', () => {
+    for (const item of navigation) {
+      expect(indexHtml).toContain(`href="#${item.path}" data-nav`)
+    }
+  })
+
+  it('declares the rent billing and TDS controls', () => {
+    for (const marker of [
+      'data-receipt-amount-label',
+      'data-receipt-billing-field',
+      'data-receipt-input="billingPeriod"',
+      'data-receipt-custom-months-field',
+      'data-receipt-input="customBillingMonths"',
+      'data-receipt-subtotal-row',
+      'data-receipt-discount-row',
+      'data-receipt-gross-row',
+      'data-receipt-gross',
+      'data-receipt-total-rent-row',
+      'data-receipt-total-rent',
+      'data-receipt-tds-row',
+      'data-receipt-tds',
+      'data-receipt-tds-label',
+      'data-receipt-total-label',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+  })
+
+  it('declares the dashboard mount points', () => {
+    for (const mountPoint of mountPoints) {
+      expect(indexHtml).toContain(mountPoint)
+    }
+
+    for (const field of fields) {
+      expect(indexHtml).toContain(`data-field="${field}"`)
+    }
+  })
+
+  it('tags mode-dependent copy so wording can follow the runtime mode', () => {
+    for (const key of [
+      'sidebar-note',
+      'dashboard-recent',
+      'storage-title',
+      'storage-description',
+      'storage-quota-label',
+      'storage-location-description',
+      'foundation-storage',
+      'foundation-service',
+      'settings-profile-description',
+    ]) {
+      expect(indexHtml).toContain(`data-mode-copy="${key}"`)
+    }
+  })
+
+  it('declares the admin dashboard enhancement controls', () => {
+    for (const marker of [
+      'data-admin-refresh',
+      'data-admin-last-activity',
+      'data-admin-signup-chart',
+      'data-admin-signup-summary',
+      'data-admin-health-reset',
+      'data-admin-health-never',
+      'data-admin-health-dormant',
+      'data-admin-status-active-bar',
+      'data-admin-status-disabled-bar',
+      'data-admin-status-suspended-bar',
+      'data-admin-backup',
+      'data-admin-backup-last',
+      'data-admin-backup-status',
+      'data-admin-user-search',
+      'data-admin-user-role',
+      'data-admin-user-status',
+      'data-admin-user-reset',
+      'data-admin-user-sort',
+      'data-admin-user-count',
+      'data-admin-name-modal',
+      'data-admin-name-form',
+      'data-admin-name-input',
+      'data-admin-audit-search',
+      'data-admin-audit-action',
+      'data-admin-audit-actor',
+      'data-admin-audit-count',
+      'data-admin-audit-export',
+      'data-admin-audit-loadmore',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+  })
+
+  it('declares the registration policy controls', () => {
+    for (const marker of [
+      'data-admin-signup-state',
+      'admin-signup-stats',
+      'admin-signup-policy-grid',
+      'data-admin-signup-stat-status',
+      'data-admin-signup-stat-capacity',
+      'data-admin-signup-stat-max',
+      'data-admin-signup-stat-rate',
+      'data-admin-signup-stat-domains',
+      'data-admin-signup-open',
+      'data-admin-signup-link',
+      'data-admin-signup-copy',
+      'data-admin-signup-copy-status',
+      'data-admin-signup-form',
+      'data-admin-signup-notice',
+      'data-admin-signup-domains',
+      'data-admin-signup-max-users',
+      'data-admin-signup-rate-limit',
+      'data-admin-signup-error',
+      'data-admin-signup-recent',
+      'data-admin-signup-recent-empty',
+      'data-admin-signup-recent-count',
+      'data-admin-signup-recent-refresh',
+      'data-admin-signup-preview',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+  })
+
+  it('declares the reset password modal controls', () => {
+    for (const marker of [
+      'data-admin-reset-modal',
+      'data-admin-reset-form',
+      'admin-reset-card',
+      'data-admin-reset-description',
+      'data-admin-reset-email',
+      'data-admin-reset-generate',
+      'data-admin-reset-input',
+      'data-admin-reset-error',
+      'data-admin-reset-submit',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+  })
+
+  it('declares the admin system diagnostics and security posture controls', () => {
+    for (const marker of [
+      'admin-system-grid',
+      'admin-system-stats',
+      'data-admin-system-health',
+      'data-admin-system-refresh',
+      'data-admin-system-app-version',
+      'data-admin-system-mode',
+      'data-admin-system-built',
+      'data-admin-system-node',
+      'data-admin-system-platform',
+      'data-admin-system-uptime',
+      'data-admin-system-memory',
+      'data-admin-system-server-time',
+      'data-admin-system-db-path',
+      'data-admin-system-schema',
+      'data-admin-system-journal',
+      'data-admin-system-size',
+      'data-admin-system-count-users',
+      'data-admin-system-count-customers',
+      'data-admin-system-count-properties',
+      'data-admin-system-count-receipts',
+      'data-admin-system-count-sessions',
+      'data-admin-system-count-audit',
+      'data-admin-sec-cookies',
+      'data-admin-sec-secure',
+      'data-admin-sec-proxy',
+      'data-admin-sec-cors',
+      'data-admin-sec-backup-key',
+      'data-admin-sec-backup-dir',
+      'data-admin-sec-admin-emails',
+      'data-admin-sec-password',
+      'data-admin-sec-session',
+      'data-admin-sec-rate-login',
+      'data-admin-sec-rate-register',
+      'data-admin-system-error',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+  })
+})

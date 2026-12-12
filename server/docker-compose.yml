@@ -1,0 +1,17 @@
+services:
+  paynote-server:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    ports:
+      - "8787:8787"
+    environment:
+      PORT: 8787
+      PAYNOTE_DB_PATH: /data/paynote.sqlite
+      PAYNOTE_TRUST_PROXY: "1"
+    volumes:
+      - paynote_data:/data
+    restart: unless-stopped
+
+volumes:
+  paynote_data:

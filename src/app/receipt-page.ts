@@ -1,0 +1,698 @@
+import type {
+  Customer,
+  CustomerInput,
+  Property,
+  PropertyInput,
+  Receipt,
+  ReceiptInput,
+} from '../db/types.ts'
+import { billingPeriodLabel } from '../domain/billing-period.ts'
+import { buildPrintableReceipt, type PrintableReceipt } from '../domain/print.ts'
+import {
+  findCategory,
+  paymentMethodLabel,
+  paymentReferenceLabel,
+} from '../domain/receipt-categories.ts'
+import {
+  RECEIPT_STATUS_LABELS,
+  nextStatuses,
+  type ReceiptStatus,
+} from '../domain/receipt-status.ts'
+import {
+  businessProfileFromSettings,
+  type BusinessProfile,
+} from '../domain/settings.ts'
+import { amountInWords } from '../domain/words.ts'
+import type { CustomerLoader } from '../services/customers.ts'
+import * as customerService from '../services/customers.ts'
+import type { PropertyLoader } from '../services/properties.ts'
+import * as propertyService from '../services/properties.ts'
+import { createQrSvg } from '../services/qr.ts'
+import { createReceiptQrLink } from '../services/receipt-share.ts'
+import * as receiptService from '../services/receipts.ts'
+import { readSettings } from '../services/settings.ts'
+import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
+
+import { createReceiptForm, type ReceiptFormController } from './receipt-form.ts'
+import {
+  renderReceiptSheet,
+  type ReceiptQr,
+} from './receipt-sheet.ts'
+import {
+  createReceiptList,
+  statusVariant,
+  type ReceiptListController,
+} from './receipts.ts'
+
+const DETAIL_LABELS: Record<string, string> = {
+  monthlyRent: 'Monthly rent',
+  billingPeriod: 'Billing period',
+  billingMonths: 'Billing months',
+  grossRent: 'Total rent',
+  tdsAmount: 'TDS deducted',
+}
+
+export interface ReceiptPageDeps {
+  list?: typeof receiptService.listReceipts
+  get?: typeof receiptService.getReceipt
+  create?: typeof receiptService.createReceipt
+  update?: typeof receiptService.updateReceipt
+  remove?: typeof receiptService.deleteReceipt
+  loadCustomers?: CustomerLoader
+  loadCustomer?: (id: string) => Promise<Customer>
+  loadProperties?: PropertyLoader
+  createCustomer?: (input: CustomerInput) => Promise<Customer>
+  createProperty?: (input: PropertyInput) => Promise<Property>
+  loadBusiness?: () => Promise<BusinessProfile>
+}
+
+export interface ReceiptPageController {
+  refresh(): Promise<void>
+  openAdd(): void
+  openEdit(id: string): Promise<void>
+  openDetail(id: string): Promise<void>
+  destroy(): void
+}
+
+interface PageElements {
+  listContainer: HTMLElement
+  addButton: HTMLButtonElement
+  emptyAdd: HTMLButtonElement | null
+  notice: HTMLElement | null
+  formPanel: HTMLElement
+  detailPanel: HTMLElement
+  detailNumber: HTMLElement
+  detailStatus: HTMLElement
+  detailMeta: HTMLElement
+  detailCategory: HTMLElement
+  detailCustomer: HTMLElement
+  detailProperty: HTMLElement
+  detailAmount: HTMLElement
+  detailWords: HTMLElement
+  detailInfo: HTMLElement
+  detailFields: HTMLElement
+  detailFieldsSection: HTMLElement
+  detailItems: HTMLTableSectionElement
+  detailItemsEmpty: HTMLElement
+  detailItemsTable: HTMLElement
+  detailDescription: HTMLElement
+  detailDescriptionSection: HTMLElement
+  detailNotes: HTMLElement
+  detailNotesSection: HTMLElement
+  statusActions: HTMLElement
+  detailEdit: HTMLButtonElement
+  detailDuplicate: HTMLButtonElement
+  detailDelete: HTMLButtonElement
+  detailPrint: HTMLButtonElement
+  detailClose: HTMLButtonElement
+  deletePanel: HTMLElement
+  deleteMessage: HTMLElement
+  deleteConfirm: HTMLButtonElement
+  deleteCancel: HTMLButtonElement
+  printArea: HTMLElement
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'An unexpected error occurred.'
+}
+
+function queryElements(doc: Document): PageElements {
+  const elements: PageElements = {
+    listContainer: doc.querySelector<HTMLElement>('[data-receipt-list]')!,
+    addButton: doc.querySelector<HTMLButtonElement>('[data-receipt-add]')!,
+    emptyAdd: doc.querySelector<HTMLButtonElement>('[data-receipt-empty-add]'),
+    notice: doc.querySelector<HTMLElement>('[data-receipt-notice]'),
+    formPanel: doc.querySelector<HTMLElement>('[data-receipt-form-panel]')!,
+    detailPanel: doc.querySelector<HTMLElement>('[data-receipt-detail-panel]')!,
+    detailNumber: doc.querySelector<HTMLElement>('[data-receipt-detail-number]')!,
+    detailStatus: doc.querySelector<HTMLElement>('[data-receipt-detail-status]')!,
+    detailMeta: doc.querySelector<HTMLElement>('[data-receipt-detail-meta]')!,
+    detailCategory: doc.querySelector<HTMLElement>('[data-receipt-detail-category]')!,
+    detailCustomer: doc.querySelector<HTMLElement>('[data-receipt-detail-customer]')!,
+    detailProperty: doc.querySelector<HTMLElement>('[data-receipt-detail-property]')!,
+    detailAmount: doc.querySelector<HTMLElement>('[data-receipt-detail-amount]')!,
+    detailWords: doc.querySelector<HTMLElement>('[data-receipt-detail-words]')!,
+    detailInfo: doc.querySelector<HTMLElement>('[data-receipt-detail-info]')!,
+    detailFields: doc.querySelector<HTMLElement>('[data-receipt-detail-fields]')!,
+    detailFieldsSection: doc.querySelector<HTMLElement>('[data-receipt-detail-fields-section]')!,
+    detailItems: doc.querySelector<HTMLTableSectionElement>('[data-receipt-detail-items]')!,
+    detailItemsEmpty: doc.querySelector<HTMLElement>('[data-receipt-detail-items-empty]')!,
+    detailItemsTable: doc.querySelector<HTMLElement>('[data-receipt-detail-items-table]')!,
+    detailDescription: doc.querySelector<HTMLElement>('[data-receipt-detail-description]')!,
+    detailDescriptionSection: doc.querySelector<HTMLElement>(
+      '[data-receipt-detail-description-section]',
+    )!,
+    detailNotes: doc.querySelector<HTMLElement>('[data-receipt-detail-notes]')!,
+    detailNotesSection: doc.querySelector<HTMLElement>('[data-receipt-detail-notes-section]')!,
+    statusActions: doc.querySelector<HTMLElement>('[data-receipt-status-actions]')!,
+    detailEdit: doc.querySelector<HTMLButtonElement>('[data-receipt-detail-edit]')!,
+    detailDuplicate: doc.querySelector<HTMLButtonElement>('[data-receipt-detail-duplicate]')!,
+    detailDelete: doc.querySelector<HTMLButtonElement>('[data-receipt-detail-delete]')!,
+    detailPrint: doc.querySelector<HTMLButtonElement>('[data-receipt-detail-print]')!,
+    detailClose: doc.querySelector<HTMLButtonElement>('[data-receipt-detail-close]')!,
+    deletePanel: doc.querySelector<HTMLElement>('[data-receipt-delete-panel]')!,
+    deleteMessage: doc.querySelector<HTMLElement>('[data-receipt-delete-message]')!,
+    deleteConfirm: doc.querySelector<HTMLButtonElement>('[data-receipt-delete-confirm]')!,
+    deleteCancel: doc.querySelector<HTMLButtonElement>('[data-receipt-delete-cancel]')!,
+    printArea: doc.querySelector<HTMLElement>('[data-print-receipt]')!,
+  }
+
+  for (const [name, value] of Object.entries(elements)) {
+    if (value === null && name !== 'emptyAdd' && name !== 'notice') {
+      throw new Error(`Receipt page markup is incomplete: ${name}.`)
+    }
+  }
+
+  return elements
+}
+
+export function createReceiptPage(
+  doc: Document,
+  deps: ReceiptPageDeps = {},
+): ReceiptPageController {
+  const view = doc.defaultView
+  const elements = queryElements(doc)
+  const get = deps.get ?? receiptService.getReceipt
+  const create = deps.create ?? receiptService.createReceipt
+  const update = deps.update ?? receiptService.updateReceipt
+  const remove = deps.remove ?? receiptService.deleteReceipt
+  const loadCustomers = deps.loadCustomers ?? customerService.listCustomers
+  const loadCustomer = deps.loadCustomer ?? customerService.getCustomer
+  const loadProperties = deps.loadProperties ?? propertyService.listProperties
+
+  let detailId: string | null = null
+  let detailReceipt: Receipt | null = null
+  let deletingId: string | null = null
+
+  const list: ReceiptListController = createReceiptList(doc, {
+    load: deps.list,
+    onView: (receipt) => {
+      void openDetail(receipt.id)
+    },
+    onEdit: (receipt) => {
+      void openEdit(receipt.id)
+    },
+    onDelete: (receipt) => {
+      void confirmDelete(receipt.id)
+    },
+  })
+
+  const form: ReceiptFormController = createReceiptForm(doc, {
+    loadCustomers,
+    loadProperties,
+    createCustomer: deps.createCustomer ?? customerService.createCustomer,
+    createProperty: deps.createProperty ?? propertyService.createProperty,
+    onCreate: create,
+    onUpdate: update,
+    onSaved: (message) => {
+      setNotice(message)
+      showView('list')
+      void list.refresh()
+      view?.dispatchEvent(new CustomEvent('paynote:data-changed'))
+    },
+    onCancel: () => {
+      showView('list')
+    },
+  })
+
+  function setNotice(message: string) {
+    if (!elements.notice) {
+      return
+    }
+
+    elements.notice.textContent = message
+    elements.notice.hidden = message === ''
+  }
+
+  async function loadListOptions() {
+    try {
+      const [customers, properties] = await Promise.all([
+        loadCustomers({ limit: 200, offset: 0 }),
+        loadProperties({ limit: 200, offset: 0 }),
+      ])
+
+      populateFilter(
+        doc.querySelector<HTMLSelectElement>('[data-receipt-customer]'),
+        'All customers',
+        customers.items.map((customer) => ({
+          value: customer.id,
+          label: customer.fullName,
+        })),
+      )
+      populateFilter(
+        doc.querySelector<HTMLSelectElement>('[data-receipt-property]'),
+        'All properties',
+        properties.items.map((property) => ({
+          value: property.id,
+          label: property.name,
+        })),
+      )
+    } catch {
+      return
+    }
+  }
+
+  function showView(next: 'list' | 'form' | 'detail') {
+    elements.listContainer.hidden = next !== 'list'
+    elements.formPanel.hidden = next !== 'form'
+    elements.detailPanel.hidden = next !== 'detail'
+    elements.deletePanel.hidden = true
+    deletingId = null
+  }
+
+  function openAdd() {
+    setNotice('')
+    showView('form')
+    form.openAdd()
+    void form.refreshOptions()
+  }
+
+  async function openEdit(id: string) {
+    try {
+      const receipt = await get(id)
+      setNotice('')
+      showView('form')
+      await form.refreshOptions()
+      form.openEdit(receipt)
+    } catch (error) {
+      setNotice(errorMessage(error))
+    }
+  }
+
+  function receiptToInput(receipt: Receipt, status: ReceiptStatus): ReceiptInput {
+    return {
+      receiptType: receipt.receiptType,
+      customerId: receipt.customerId,
+      propertyId: receipt.propertyId,
+      receiptDate: receipt.receiptDate,
+      paymentPeriod: receipt.paymentPeriod,
+      amountPaise: receipt.amountPaise,
+      paymentMethod: receipt.paymentMethod,
+      referenceNumber: receipt.referenceNumber,
+      description: receipt.description,
+      notes: receipt.notes,
+      status,
+      details: receipt.details.map((detail) => ({
+        fieldKey: detail.fieldKey,
+        fieldValue: detail.fieldValue,
+      })),
+      items: receipt.items.map((item) => ({
+        description: item.description,
+        quantity: item.quantity,
+        ratePaise: item.ratePaise,
+        discountPaise: item.discountPaise,
+      })),
+    }
+  }
+
+  function renderStatus(receipt: Receipt) {
+    elements.detailStatus.className = `badge badge-${statusVariant(receipt.status)}`
+    elements.detailStatus.textContent = RECEIPT_STATUS_LABELS[receipt.status]
+    elements.statusActions.replaceChildren()
+
+    const transitions = nextStatuses(receipt.status).filter(
+      (status) => status !== receipt.status,
+    )
+
+    for (const status of transitions) {
+      const button = doc.createElement('button')
+      button.type = 'button'
+      button.className = 'button button-small button-secondary'
+      button.textContent = `Mark ${RECEIPT_STATUS_LABELS[status].toLowerCase()}`
+      button.dataset.receiptTransition = status
+      button.addEventListener('click', () => {
+        void changeStatus(status)
+      })
+      elements.statusActions.append(button)
+    }
+
+    elements.statusActions.hidden = transitions.length === 0
+  }
+
+  function renderInfo(receipt: Receipt) {
+    const rows: Array<[string, string]> = [
+      ['Category', findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)],
+      ['Customer', receipt.customerName ?? '—'],
+      ['Property', receipt.propertyName ?? '—'],
+      ['Payment method', paymentMethodLabel(receipt.paymentMethod)],
+      ['Receipt date', formatDate(receipt.receiptDate)],
+      ['Payment period', receipt.paymentPeriod || '—'],
+      [paymentReferenceLabel(receipt.paymentMethod), receipt.referenceNumber || '—'],
+      ['Created', formatDate(receipt.createdAt)],
+      ['Updated', formatDate(receipt.updatedAt)],
+    ]
+
+    elements.detailInfo.replaceChildren()
+
+    for (const [label, value] of rows) {
+      const row = doc.createElement('div')
+      row.className = 'info-row'
+      const term = doc.createElement('dt')
+      term.textContent = label
+      const description = doc.createElement('dd')
+      description.textContent = value
+      row.append(term, description)
+      elements.detailInfo.append(row)
+    }
+  }
+
+  function renderDetails(receipt: Receipt) {
+    const category = findCategory(receipt.receiptType)
+    elements.detailFields.replaceChildren()
+
+    for (const detail of receipt.details) {
+      const label =
+        category?.fields.find((field) => field.key === detail.fieldKey)?.label ??
+        DETAIL_LABELS[detail.fieldKey] ??
+        formatLabel(detail.fieldKey)
+
+      const row = doc.createElement('div')
+      row.className = 'info-row'
+      const term = doc.createElement('dt')
+      term.textContent = label
+      const description = doc.createElement('dd')
+      description.textContent =
+        detail.fieldKey === 'billingPeriod'
+          ? billingPeriodLabel(detail.fieldValue)
+          : detail.fieldValue
+      row.append(term, description)
+      elements.detailFields.append(row)
+    }
+
+    elements.detailFieldsSection.hidden = receipt.details.length === 0
+  }
+
+  function renderItems(receipt: Receipt) {
+    elements.detailItems.replaceChildren()
+    const items = receipt.items
+    elements.detailItemsTable.hidden = items.length === 0
+    elements.detailItemsEmpty.hidden = items.length > 0
+
+    for (const item of items) {
+      const row = doc.createElement('tr')
+      const description = doc.createElement('td')
+      description.className = 'table-cell-primary'
+      description.textContent = item.description
+      const quantity = doc.createElement('td')
+      quantity.className = 'table-cell-muted'
+      quantity.textContent = formatQuantity(item.quantity)
+      const rate = doc.createElement('td')
+      rate.textContent = formatCurrency(item.ratePaise)
+      const discount = doc.createElement('td')
+      discount.textContent = formatCurrency(item.discountPaise)
+      const total = doc.createElement('td')
+      total.textContent = formatCurrency(item.lineTotalPaise)
+      row.append(description, quantity, rate, discount, total)
+      elements.detailItems.append(row)
+    }
+  }
+
+  function renderText(receipt: Receipt) {
+    elements.detailDescription.textContent = receipt.description || ''
+    elements.detailDescriptionSection.hidden = !receipt.description
+    elements.detailNotes.textContent = receipt.notes || ''
+    elements.detailNotesSection.hidden = !receipt.notes
+  }
+
+  function renderDetail(receipt: Receipt) {
+    elements.detailNumber.textContent = receipt.receiptNumber
+    elements.detailMeta.textContent = `${formatDate(receipt.receiptDate)} · ${findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)}`
+    elements.detailCategory.textContent =
+      findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)
+    elements.detailCustomer.textContent = receipt.customerName ?? 'Walk-in'
+    elements.detailProperty.textContent = receipt.propertyName ?? 'No property'
+    elements.detailAmount.textContent = formatCurrency(receipt.amountPaise)
+    elements.detailWords.textContent = amountInWords(receipt.amountPaise)
+    renderStatus(receipt)
+    renderInfo(receipt)
+    renderDetails(receipt)
+    renderItems(receipt)
+    renderText(receipt)
+  }
+
+  async function openDetail(id: string) {
+    try {
+      const receipt = await get(id)
+      detailId = receipt.id
+      detailReceipt = receipt
+      renderDetail(receipt)
+      showView('detail')
+      elements.detailNumber.focus?.()
+    } catch (error) {
+      setNotice(errorMessage(error))
+    }
+  }
+
+  function closeDetail() {
+    detailId = null
+    detailReceipt = null
+    showView('list')
+    elements.addButton.focus?.()
+  }
+
+  async function changeStatus(status: ReceiptStatus) {
+    if (!detailReceipt) {
+      return
+    }
+
+    try {
+      const updated = await update(
+        detailReceipt.id,
+        receiptToInput(detailReceipt, status),
+      )
+      detailReceipt = updated
+      detailId = updated.id
+      renderDetail(updated)
+      setNotice(`Receipt ${updated.receiptNumber} marked ${RECEIPT_STATUS_LABELS[status].toLowerCase()}.`)
+      await list.refresh()
+      view?.dispatchEvent(new CustomEvent('paynote:data-changed'))
+    } catch (error) {
+      setNotice(errorMessage(error))
+    }
+  }
+
+  function confirmDelete(id: string) {
+    deletingId = id
+    elements.deleteMessage.textContent = 'Delete this receipt? This action cannot be undone.'
+    elements.deleteConfirm.disabled = false
+    elements.deletePanel.hidden = false
+    elements.deleteCancel.focus?.()
+  }
+
+  function cancelDelete() {
+    deletingId = null
+    elements.deletePanel.hidden = true
+  }
+
+  async function deleteNow() {
+    if (!deletingId || elements.deleteConfirm.disabled) {
+      return
+    }
+
+    const id = deletingId
+    elements.deleteConfirm.disabled = true
+
+    try {
+      await remove(id)
+      deletingId = null
+      elements.deletePanel.hidden = true
+
+      if (detailId === id) {
+        detailId = null
+        detailReceipt = null
+        showView('list')
+      }
+
+      setNotice('Receipt deleted.')
+      await list.refresh()
+      view?.dispatchEvent(new CustomEvent('paynote:data-changed'))
+    } catch (error) {
+      elements.deleteMessage.textContent = errorMessage(error)
+      elements.deleteConfirm.disabled = false
+    }
+  }
+
+  async function loadBusiness(): Promise<BusinessProfile> {
+    if (deps.loadBusiness) {
+      return deps.loadBusiness()
+    }
+
+    try {
+      return businessProfileFromSettings(await readSettings())
+    } catch {
+      return { name: '', address: '', phone: '', email: '', logo: '' }
+    }
+  }
+
+  async function printReceipt() {
+    if (!detailReceipt) {
+      return
+    }
+
+    try {
+      const [business, customer] = await Promise.all([
+        loadBusiness(),
+        detailReceipt.customerId
+          ? loadCustomer(detailReceipt.customerId).catch(() => null)
+          : Promise.resolve(null),
+      ])
+      const printable = buildPrintableReceipt(
+        detailReceipt,
+        business,
+        customer,
+      )
+      const qr = await createReceiptQr(printable)
+      elements.printArea.replaceChildren(
+        renderReceiptSheet(doc, printable, { qr }),
+      )
+      view?.print?.()
+    } catch (error) {
+      setNotice(errorMessage(error))
+    }
+  }
+
+  async function createReceiptQr(
+    printable: PrintableReceipt,
+  ): Promise<ReceiptQr | undefined> {
+    try {
+      const href = view?.location.href ?? ''
+
+      if (!/^https?:/i.test(href)) {
+        return undefined
+      }
+
+      const share = createReceiptQrLink(href, printable)
+
+      return {
+        svg: await createQrSvg(share.url),
+        link: share.url,
+      }
+    } catch (error) {
+      setNotice(errorMessage(error))
+      return undefined
+    }
+  }
+
+  function handleAddFromDetail() {
+    if (!detailReceipt) {
+      openAdd()
+      return
+    }
+
+    showView('form')
+    form.openDuplicate(detailReceipt)
+    void form.refreshOptions()
+  }
+
+  function handleRouteChange() {
+    const path = (view?.location.hash ?? '').replace(/^#/, '').split('?')[0]
+
+    if (path === '/receipts/new') {
+      openAdd()
+      void loadListOptions()
+    } else if (path === '/receipts') {
+      void loadListOptions()
+      void list.refresh()
+    }
+  }
+
+  function handleDataChanged() {
+    void loadListOptions()
+    void list.refresh()
+  }
+
+  function handleProfileChanged() {
+    detailId = null
+    detailReceipt = null
+    deletingId = null
+    form.reset()
+    setNotice('')
+    showView('list')
+    void loadListOptions()
+    void list.refresh()
+  }
+
+  function handleOpenReceipt(event: Event) {
+    const id = (event as CustomEvent<string>).detail
+
+    if (id) {
+      void openDetail(id)
+    }
+  }
+
+  elements.addButton.addEventListener('click', openAdd)
+  elements.emptyAdd?.addEventListener('click', openAdd)
+  elements.detailClose.addEventListener('click', closeDetail)
+  elements.detailEdit.addEventListener('click', () => {
+    if (detailId) {
+      void openEdit(detailId)
+    }
+  })
+  elements.detailDelete.addEventListener('click', () => {
+    if (detailId) {
+      confirmDelete(detailId)
+    }
+  })
+  elements.detailDuplicate.addEventListener('click', handleAddFromDetail)
+  elements.detailPrint.addEventListener('click', () => {
+    void printReceipt()
+  })
+  elements.deleteCancel.addEventListener('click', cancelDelete)
+  elements.deleteConfirm.addEventListener('click', () => {
+    void deleteNow()
+  })
+  view?.addEventListener('hashchange', handleRouteChange)
+  view?.addEventListener('paynote:data-changed', handleDataChanged)
+  view?.addEventListener('paynote:profile-changed', handleProfileChanged)
+  view?.addEventListener('paynote:open-receipt', handleOpenReceipt)
+
+  handleRouteChange()
+  void loadListOptions()
+
+  return {
+    refresh: () => list.refresh(),
+    openAdd,
+    openEdit,
+    openDetail,
+    destroy() {
+      list.destroy()
+      form.destroy()
+      view?.removeEventListener('hashchange', handleRouteChange)
+      view?.removeEventListener('paynote:data-changed', handleDataChanged)
+      view?.removeEventListener('paynote:profile-changed', handleProfileChanged)
+      view?.removeEventListener('paynote:open-receipt', handleOpenReceipt)
+    },
+  }
+}
+
+function populateFilter(
+  select: HTMLSelectElement | null,
+  placeholder: string,
+  options: Array<{ value: string; label: string }>,
+) {
+  if (!select) {
+    return
+  }
+
+  const current = select.value
+  select.replaceChildren()
+  const empty = select.ownerDocument.createElement('option')
+  empty.value = ''
+  empty.textContent = placeholder
+  select.append(empty)
+
+  for (const option of options) {
+    const element = select.ownerDocument.createElement('option')
+    element.value = option.value
+    element.textContent = option.label
+    select.append(element)
+  }
+
+  if (current && options.some((option) => option.value === current)) {
+    select.value = current
+  }
+}
+
+function formatQuantity(quantity: number): string {
+  return Number.isInteger(quantity) ? String(quantity) : quantity.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')
+}

@@ -1,0 +1,2773 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://paynote-api.needevery.in; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <link rel="icon" type="image/svg+xml" href="./public/favicon.svg" />
+    <link rel="apple-touch-icon" href="./pwa-icon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0f766e" />
+    <meta
+      name="description"
+      content="PayNote — Simple Receipts. Organized Payments. Browser-based receipt and payment manager."
+    />
+    <title>PayNote</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <div class="global-error" data-global-error role="alert" hidden>
+      <svg class="icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
+      <p data-global-error-message>Something unexpected happened.</p>
+      <div class="global-error-actions">
+        <button class="button button-small button-secondary" type="button" data-global-error-reload>
+          Reload
+        </button>
+        <button class="button button-small button-secondary" type="button" data-global-error-dismiss>
+          Dismiss
+        </button>
+      </div>
+    </div>
+
+    <svg class="svg-sprite" aria-hidden="true">
+      <defs>
+        <symbol id="icon-receipt" viewBox="0 0 24 24">
+          <path d="M6 2h12a1 1 0 0 1 1 1v18l-3-2-3 2-3-2-3 2V3a1 1 0 0 1 1-1Z"></path>
+          <path d="M9 7h6M9 11h6M9 15h4"></path>
+        </symbol>
+        <symbol id="icon-dashboard" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+        </symbol>
+        <symbol id="icon-plus" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 8v8M8 12h8"></path>
+        </symbol>
+        <symbol id="icon-history" viewBox="0 0 24 24">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5M12 7v5l3 2"></path>
+        </symbol>
+        <symbol id="icon-users" viewBox="0 0 24 24">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </symbol>
+        <symbol id="icon-building" viewBox="0 0 24 24">
+          <rect x="4" y="3" width="16" height="18" rx="2"></rect>
+          <path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M9 21v-2h6v2"></path>
+        </symbol>
+        <symbol id="icon-chart" viewBox="0 0 24 24">
+          <path d="M3 3v18h18"></path>
+          <path d="m7 15 4-4 3 3 5-6"></path>
+        </symbol>
+        <symbol id="icon-database" viewBox="0 0 24 24">
+          <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+          <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path>
+          <path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"></path>
+        </symbol>
+        <symbol id="icon-settings" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path
+            d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"
+          ></path>
+        </symbol>
+        <symbol id="icon-shield" viewBox="0 0 24 24">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
+          <path d="m9 12 2 2 4-4"></path>
+        </symbol>
+        <symbol id="icon-lock" viewBox="0 0 24 24">
+          <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </symbol>
+        <symbol id="icon-eye" viewBox="0 0 24 24">
+          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </symbol>
+        <symbol id="icon-eye-off" viewBox="0 0 24 24">
+          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+          <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+          <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+          <path d="m2 2 20 20"></path>
+        </symbol>
+        <symbol id="icon-monitor" viewBox="0 0 24 24">
+          <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+          <path d="M8 21h8M12 17v4"></path>
+        </symbol>
+        <symbol id="icon-hard-drive" viewBox="0 0 24 24">
+          <path
+            d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"
+          ></path>
+          <path d="M2 12h20M6 16h.01M10 16h.01"></path>
+        </symbol>
+        <symbol id="icon-layers" viewBox="0 0 24 24">
+          <path d="m12 2 9 5-9 5-9-5 9-5Z"></path>
+          <path d="m3 12 9 5 9-5M3 17l9 5 9-5"></path>
+        </symbol>
+        <symbol id="icon-alert" viewBox="0 0 24 24">
+          <path
+            d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"
+          ></path>
+          <path d="M12 9v4M12 17h.01"></path>
+        </symbol>
+        <symbol id="icon-check" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="m8 12 3 3 5-6"></path>
+        </symbol>
+        <symbol id="icon-logout" viewBox="0 0 24 24">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <path d="m16 17 5-5-5-5"></path>
+          <path d="M21 12H9"></path>
+        </symbol>
+        <symbol id="icon-file-question" viewBox="0 0 24 24">
+          <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2Z"></path>
+          <path d="M14 2v6h6M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"></path>
+        </symbol>
+      </defs>
+    </svg>
+
+    <section
+      class="shared-receipt"
+      data-shared-receipt
+      aria-labelledby="shared-receipt-title"
+      hidden
+    >
+      <div class="shared-receipt-shell">
+        <header class="shared-receipt-header">
+          <div class="shared-receipt-brand">
+            <span class="brand-mark">
+              <svg class="icon" aria-hidden="true"><use href="#icon-receipt"></use></svg>
+            </span>
+            <span class="brand-copy">
+              <strong>PayNote</strong>
+              <small>Shared receipt</small>
+            </span>
+          </div>
+          <a class="button button-small button-secondary" href="./" data-shared-receipt-open>
+            Open PayNote
+          </a>
+        </header>
+
+        <h1 class="sr-only" id="shared-receipt-title">Shared receipt</h1>
+        <p class="shared-receipt-loading" data-shared-receipt-loading role="status">
+          Opening receipt…
+        </p>
+        <div class="card error-card" data-shared-receipt-error role="alert" hidden>
+          <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
+          <div>
+            <h2 class="card-title">Receipt unavailable</h2>
+            <p class="card-description" data-shared-receipt-error-message>
+              This receipt link is invalid or has been altered.
+            </p>
+          </div>
+        </div>
+        <div class="shared-receipt-sheet" data-shared-receipt-sheet></div>
+      </div>
+    </section>
+
+    <div class="app" data-app-shell data-user-shell hidden>
+      <aside class="sidebar">
+        <a class="brand" href="#/" aria-label="PayNote dashboard">
+          <span class="brand-mark">
+            <svg class="icon" aria-hidden="true"><use href="#icon-receipt"></use></svg>
+          </span>
+          <span class="brand-copy">
+            <strong>PayNote</strong>
+            <small>Receipts &amp; Payments</small>
+          </span>
+        </a>
+
+        <nav class="nav" aria-label="Primary">
+          <a class="nav-link" href="#/" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-dashboard"></use></svg><span>Dashboard</span></a>
+          <a class="nav-link" href="#/receipts/new" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>New Receipt</span></a>
+          <a class="nav-link" href="#/receipts" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg><span>Receipt History</span></a>
+          <a class="nav-link" href="#/customers" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-users"></use></svg><span>Customers</span></a>
+          <a class="nav-link" href="#/properties" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg><span>Properties</span></a>
+          <a class="nav-link" href="#/reports" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg><span>Reports</span></a>
+          <a class="nav-link" href="#/backup" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-database"></use></svg><span>Backup &amp; Restore</span></a>
+          <a class="nav-link" href="#/settings" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span>Settings</span></a>
+        </nav>
+
+        <div class="sidebar-footer">
+          <svg class="icon" aria-hidden="true"><use href="#icon-shield"></use></svg>
+          <p data-mode-copy="sidebar-note">Offline-first. Your records stay on this computer and are never uploaded.</p>
+        </div>
+      </aside>
+
+      <div class="app-body">
+        <header class="topbar">
+          <div class="topbar-context">
+            <p class="topbar-eyebrow">PayNote</p>
+            <p class="topbar-section" data-section-title>Dashboard</p>
+          </div>
+          <div class="topbar-meta">
+
+            <span class="status status-loading" data-storage-status role="status" aria-live="polite">
+              <span class="spinner" aria-hidden="true"></span>
+              Checking storage
+            </span>
+            <span class="badge badge-neutral" data-app-version>v0.1.0</span>
+            <button class="button button-secondary button-small" type="button" data-server-logout hidden><svg class="icon" aria-hidden="true"><use href="#icon-logout"></use></svg><span>Sign out</span></button>
+          </div>
+        </header>
+
+        <main class="content" id="main-content">
+          <section
+            class="page"
+            id="page-dashboard"
+            data-route="/"
+            aria-labelledby="dashboard-title"
+          >
+            <div class="page-header">
+              <div>
+                <h1 class="page-title" id="dashboard-title">Dashboard</h1>
+                <p class="page-description">A browser-based overview of your PayNote workspace.</p>
+              </div>
+            </div>
+
+            <div class="card error-card" data-dashboard-error hidden>
+              <svg class="card-icon icon-danger" aria-hidden="true">
+                <use href="#icon-alert"></use>
+              </svg>
+              <div>
+                <h2 class="card-title">Workspace unavailable</h2>
+                <p class="card-description" data-error-message>
+                  The workspace could not be loaded.
+                </p>
+                <button class="button button-secondary" type="button" data-retry>Try again</button>
+              </div>
+            </div>
+
+            <div data-dashboard>
+              <p class="list-status" data-dashboard-status aria-live="polite">
+                Loading dashboard…
+              </p>
+
+              <div class="page-actions dashboard-actions">
+                <button class="button button-primary" type="button" data-dashboard-new>
+                  <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                  New receipt
+                </button>
+                <a class="button button-secondary" href="#/receipts">View receipt history</a>
+                <a class="button button-secondary" href="#/reports">Open reports</a>
+              </div>
+
+              <div class="stat-grid stat-grid-wide">
+                <div class="stat">
+                  <span class="stat-value" data-dashboard-today-total>₹0.00</span>
+                  <span class="stat-label">Today</span>
+                  <span class="stat-detail" data-dashboard-today-count>0 receipts</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value" data-dashboard-month-total>₹0.00</span>
+                  <span class="stat-label">This month</span>
+                  <span class="stat-detail" data-dashboard-month-count>0 receipts</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value" data-dashboard-year-total>₹0.00</span>
+                  <span class="stat-label">This year</span>
+                  <span class="stat-detail" data-dashboard-year-count>0 receipts</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value" data-dashboard-all-total>₹0.00</span>
+                  <span class="stat-label">All time</span>
+                  <span class="stat-detail" data-dashboard-all-count>0 receipts</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value" data-dashboard-average>₹0.00</span>
+                  <span class="stat-label">Average receipt</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value" data-dashboard-cancelled>0</span>
+                  <span class="stat-label">Cancelled receipts</span>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Recent activity</h2>
+                    <p class="card-description" data-mode-copy="dashboard-recent">The latest receipts saved in this browser.</p>
+                  </div>
+                  <svg class="card-icon" aria-hidden="true"><use href="#icon-history"></use></svg>
+                </div>
+                <div class="card-content">
+                  <div class="table-scroll" data-dashboard-recent-table>
+                    <table class="table">
+                      <caption class="sr-only">Recent receipts</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Number</th>
+                          <th scope="col">Date</th>
+                          <th scope="col">Customer</th>
+                          <th scope="col">Category</th>
+                          <th scope="col">Amount</th>
+                          <th scope="col">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody data-dashboard-recent></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-dashboard-recent-empty hidden>
+                    No receipts yet. Create your first receipt to see recent activity.
+                  </p>
+                </div>
+              </div>
+
+              <div class="card error-card" data-dashboard-error-panel role="alert" hidden>
+                <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
+                <div>
+                  <h2 class="card-title">Could not load dashboard</h2>
+                  <p class="card-description" data-dashboard-error-message></p>
+                  <button class="button button-secondary" type="button" data-dashboard-retry>
+                    Try again
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid">
+              <section class="card" aria-labelledby="application-title">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title" id="application-title">Application</h2>
+                    <p class="card-description">Web app and version information.</p>
+                  </div>
+                  <svg class="card-icon" aria-hidden="true"><use href="#icon-monitor"></use></svg>
+                </div>
+                <div class="card-content">
+                  <dl class="info-list">
+                    <div class="info-row">
+                      <dt>Name</dt>
+                      <dd data-field="app-name">—</dd>
+                    </div>
+                    <div class="info-row">
+                      <dt>Version</dt>
+                      <dd data-field="app-version">—</dd>
+                    </div>
+                    <div class="info-row">
+                      <dt>Platform</dt>
+                      <dd data-field="platform">—</dd>
+                    </div>
+                    <div class="info-row">
+                      <dt>Storage</dt>
+                      <dd data-field="storage-type">—</dd>
+                    </div>
+                  </dl>
+                </div>
+              </section>
+
+              <section class="card" aria-labelledby="storage-title">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title" id="storage-title" data-mode-copy="storage-title">Local storage</h2>
+                    <p class="card-description" data-mode-copy="storage-description">Browser storage health and usage.</p>
+                  </div>
+                  <svg class="card-icon" aria-hidden="true">
+                    <use href="#icon-hard-drive"></use>
+                  </svg>
+                </div>
+                <div class="card-content">
+                  <p class="notice notice-warning" data-storage-warning role="alert" hidden></p>
+                  <dl class="info-list">
+                    <div class="info-row">
+                      <dt>Status</dt>
+                      <dd>
+                        <span class="badge badge-neutral" data-storage-badge>Checking</span>
+                      </dd>
+                    </div>
+                    <div class="info-row">
+                      <dt>Records stored</dt>
+                      <dd data-field="record-count">—</dd>
+                    </div>
+                    <div class="info-row">
+                      <dt>Estimated usage</dt>
+                      <dd data-field="usage-bytes">—</dd>
+                    </div>
+                    <div class="info-row">
+                      <dt data-mode-copy="storage-quota-label">Browser quota</dt>
+                      <dd data-field="quota-bytes">—</dd>
+                    </div>
+                    <div class="info-row">
+                      <dt>Schema</dt>
+                      <dd>
+                        <span class="badge badge-brand" data-schema-version>—</span>
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </section>
+
+              <section class="card span-2" aria-labelledby="location-title">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title" id="location-title">Storage location</h2>
+                    <p class="card-description" data-mode-copy="storage-location-description">
+                      Data is kept in this browser profile. Clearing site data removes your records.
+                    </p>
+                  </div>
+                  <svg class="card-icon" aria-hidden="true">
+                    <use href="#icon-hard-drive"></use>
+                  </svg>
+                </div>
+                <div class="card-content">
+                  <dl class="info-list">
+                    <div class="info-row">
+                      <dt>Storage engine</dt>
+                      <dd data-field="storage-engine">—</dd>
+                    </div>
+                    <div class="info-row">
+                      <dt>Database</dt>
+                      <dd class="mono" data-field="database-path">—</dd>
+                    </div>
+                    <div class="info-row">
+                      <dt>Device</dt>
+                      <dd data-field="device-platform">—</dd>
+                    </div>
+                  </dl>
+                </div>
+              </section>
+
+              <section class="card span-2" aria-labelledby="foundation-title">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title" id="foundation-title">Foundation status</h2>
+                    <p class="card-description">Phase 1 checks are complete when all items pass.</p>
+                  </div>
+                  <svg class="card-icon" aria-hidden="true"><use href="#icon-layers"></use></svg>
+                </div>
+                <div class="card-content">
+                  <ul class="feature-list">
+                    <li>
+                      <svg class="icon icon-success" aria-hidden="true">
+                        <use href="#icon-check"></use>
+                      </svg>
+                      Web app shell and navigation ready
+                    </li>
+                    <li>
+                      <svg class="icon icon-success" aria-hidden="true">
+                        <use href="#icon-check"></use>
+                      </svg>
+                      <span data-mode-copy="foundation-storage">Browser storage available</span>
+                    </li>
+                    <li>
+                      <svg class="icon icon-success" aria-hidden="true">
+                        <use href="#icon-check"></use>
+                      </svg>
+                      <span data-mode-copy="foundation-service">Typed local data service ready</span>
+                    </li>
+                    <li>
+                      <svg class="icon icon-success" aria-hidden="true">
+                        <use href="#icon-check"></use>
+                      </svg>
+                      Production web build ready
+                    </li>
+                  </ul>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section
+            class="page"
+            id="page-receipts"
+            data-route="/receipts"
+            data-route-alias="/receipts/new"
+            aria-labelledby="receipts-title"
+            hidden
+          >
+            <div class="page-header">
+              <div>
+                <h1 class="page-title" id="receipts-title">Receipts</h1>
+                <p class="page-description">
+                  Create receipts, search your history, print, and update payment status.
+                </p>
+              </div>
+              <div class="page-actions">
+                <button class="button button-primary" type="button" data-receipt-add>
+                  <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                  New receipt
+                </button>
+              </div>
+            </div>
+
+            <p class="notice" data-receipt-notice role="status" aria-live="polite" hidden></p>
+
+            <div class="card form-card" data-receipt-form-panel hidden>
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-receipt-form-title>New receipt</h2>
+                  <p class="card-description">
+                    The receipt number is assigned automatically when you save.
+                  </p>
+                </div>
+              </div>
+              <p class="form-notice" data-receipt-form-notice role="status" hidden></p>
+              <form class="form" data-receipt-form novalidate>
+                <div class="form-grid">
+                  <label class="field">
+                    <span class="field-label">Category <span class="required">*</span></span>
+                    <select class="input" name="receiptType" data-receipt-input="receiptType">
+                      <option value="rent">Rent</option>
+                      <option value="deposit">Deposit</option>
+                      <option value="maintenance">Maintenance</option>
+                      <option value="utilities">Utilities</option>
+                      <option value="purchase">Purchase</option>
+                      <option value="sale">Sale</option>
+                      <option value="service">Service</option>
+                      <option value="salary">Salary</option>
+                      <option value="commission">Commission</option>
+                      <option value="loan">Loan</option>
+                      <option value="donation">Donation</option>
+                      <option value="other">Other</option>
+                    </select>
+                    <span class="field-error" data-receipt-field-error="receiptType" hidden></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Status</span>
+                    <select class="input" name="status" data-receipt-input="status">
+                      <option value="draft">Draft</option>
+                      <option value="issued" selected>Issued</option>
+                      <option value="paid">Paid</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                    <span class="field-error" data-receipt-field-error="status" hidden></span>
+                  </label>
+
+                  <div class="field">
+                    <span class="field-label">Customer</span>
+                    <div class="input-row">
+                      <select class="input" name="customerId" data-receipt-input="customerId">
+                        <option value="">No customer</option>
+                      </select>
+                      <button
+                        class="button button-small button-secondary"
+                        type="button"
+                        data-receipt-customer-new
+                      >
+                        New
+                      </button>
+                    </div>
+                    <span class="field-error" data-receipt-field-error="customerId" hidden></span>
+                  </div>
+                  <div class="field">
+                    <span class="field-label">Property</span>
+                    <div class="input-row">
+                      <select class="input" name="propertyId" data-receipt-input="propertyId">
+                        <option value="">No property</option>
+                      </select>
+                      <button
+                        class="button button-small button-secondary"
+                        type="button"
+                        data-receipt-property-new
+                      >
+                        New
+                      </button>
+                    </div>
+                    <span class="field-error" data-receipt-field-error="propertyId" hidden></span>
+                  </div>
+
+                  <div class="card inset-card span-2" data-receipt-customer-panel hidden>
+                    <div class="form-grid">
+                      <label class="field">
+                        <span class="field-label">Customer name <span class="required">*</span></span>
+                        <input class="input" type="text" maxlength="200" data-receipt-customer-name />
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Phone</span>
+                        <input class="input" type="tel" maxlength="40" data-receipt-customer-phone />
+                      </label>
+                    </div>
+                    <p class="form-error" data-receipt-customer-error role="alert" hidden></p>
+                    <div class="form-actions">
+                      <button class="button button-small button-primary" type="button" data-receipt-customer-save>
+                        Add customer
+                      </button>
+                      <button class="button button-small button-secondary" type="button" data-receipt-customer-cancel>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="card inset-card span-2" data-receipt-property-panel hidden>
+                    <div class="form-grid">
+                      <label class="field">
+                        <span class="field-label">Property name <span class="required">*</span></span>
+                        <input class="input" type="text" maxlength="200" data-receipt-property-name />
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Property type</span>
+                        <select class="input" data-receipt-property-type>
+                          <option value="house">House</option>
+                          <option value="godown">Godown</option>
+                          <option value="shop">Shop</option>
+                          <option value="other">Other</option>
+                        </select>
+                      </label>
+                    </div>
+                    <p class="form-error" data-receipt-property-error role="alert" hidden></p>
+                    <div class="form-actions">
+                      <button class="button button-small button-primary" type="button" data-receipt-property-save>
+                        Add property
+                      </button>
+                      <button class="button button-small button-secondary" type="button" data-receipt-property-cancel>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+
+                  <label class="field">
+                    <span class="field-label">Receipt date <span class="required">*</span></span>
+                    <input class="input" type="date" name="receiptDate" data-receipt-input="receiptDate" />
+                    <span class="field-error" data-receipt-field-error="receiptDate" hidden></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Payment method <span class="required">*</span></span>
+                    <select class="input" name="paymentMethod" data-receipt-input="paymentMethod">
+                      <option value="cash">Cash</option>
+                      <option value="upi">UPI</option>
+                      <option value="bank-transfer">Bank transfer</option>
+                      <option value="cheque">Cheque</option>
+                      <option value="card">Card</option>
+                      <option value="other">Other</option>
+                    </select>
+                    <span class="field-error" data-receipt-field-error="paymentMethod" hidden></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label"><span data-receipt-amount-label>Amount</span> <span class="required">*</span></span>
+                    <input
+                      class="input"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      name="amount"
+                      inputmode="decimal"
+                      placeholder="0.00"
+                      data-receipt-input="amount"
+                    />
+                    <span class="field-error" data-receipt-field-error="amount" hidden></span>
+                  </label>
+                  <label class="field" data-receipt-billing-field>
+                    <span class="field-label">Billing period</span>
+                    <select class="input" name="billingPeriod" data-receipt-input="billingPeriod">
+                      <option value="monthly">Monthly</option>
+                      <option value="quarterly">Quarterly (3 months)</option>
+                      <option value="half-yearly">Half-Yearly (6 months)</option>
+                      <option value="yearly">Yearly (12 months)</option>
+                      <option value="custom">Custom Period</option>
+                    </select>
+                    <span class="field-error" data-receipt-field-error="billingPeriod" hidden></span>
+                  </label>
+                  <label class="field" data-receipt-custom-months-field hidden>
+                    <span class="field-label">Number of months</span>
+                    <input
+                      class="input"
+                      type="number"
+                      min="1"
+                      step="1"
+                      name="customBillingMonths"
+                      inputmode="numeric"
+                      placeholder="e.g. 2"
+                      data-receipt-input="customBillingMonths"
+                    />
+                    <span class="field-error" data-receipt-field-error="customBillingMonths" hidden></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label" data-receipt-reference-label>Reference number</span>
+                    <input
+                      class="input"
+                      type="text"
+                      maxlength="100"
+                      name="referenceNumber"
+                      data-receipt-input="referenceNumber"
+                    />
+                    <span class="field-error" data-receipt-field-error="referenceNumber" hidden></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Payment period</span>
+                    <input
+                      class="input"
+                      type="text"
+                      maxlength="100"
+                      placeholder="e.g. November 2026"
+                      name="paymentPeriod"
+                      data-receipt-input="paymentPeriod"
+                    />
+                    <span class="field-error" data-receipt-field-error="paymentPeriod" hidden></span>
+                  </label>
+                  <label class="field span-2">
+                    <span class="field-label">Description</span>
+                    <input
+                      class="input"
+                      type="text"
+                      maxlength="2000"
+                      name="description"
+                      data-receipt-input="description"
+                    />
+                    <span class="field-error" data-receipt-field-error="description" hidden></span>
+                  </label>
+                </div>
+
+                <div class="form-section">
+                  <h3 class="section-heading">Category details</h3>
+                  <div class="form-grid" data-receipt-details></div>
+                </div>
+
+                <div class="form-section">
+                  <div class="section-heading-row">
+                    <h3 class="section-heading">Line items</h3>
+                    <button class="button button-small button-secondary" type="button" data-receipt-add-item>
+                      Add item
+                    </button>
+                  </div>
+                  <p class="field-hint">
+                    Optional. When items are present, the receipt total is calculated from them and the amount field is locked. TDS applies only to rent receipts without line items.
+                  </p>
+                  <div class="line-items" data-receipt-items></div>
+                  <dl class="totals-list">
+                    <div class="info-row" data-receipt-subtotal-row>
+                      <dt>Subtotal</dt>
+                      <dd data-receipt-subtotal>₹0.00</dd>
+                    </div>
+                    <div class="info-row" data-receipt-discount-row>
+                      <dt>Discount</dt>
+                      <dd data-receipt-discount>₹0.00</dd>
+                    </div>
+                    <div class="info-row" data-receipt-gross-row hidden>
+                      <dt>Monthly rent</dt>
+                      <dd data-receipt-gross>₹0.00</dd>
+                    </div>
+                    <div class="info-row" data-receipt-total-rent-row hidden>
+                      <dt>Total rent</dt>
+                      <dd data-receipt-total-rent>₹0.00</dd>
+                    </div>
+                    <div class="info-row" data-receipt-tds-row hidden>
+                      <dt data-receipt-tds-label>TDS deducted</dt>
+                      <dd data-receipt-tds>₹0.00</dd>
+                    </div>
+                    <div class="info-row totals-row">
+                      <dt data-receipt-total-label>Total</dt>
+                      <dd data-receipt-total>₹0.00</dd>
+                    </div>
+                    <div class="info-row">
+                      <dt>In words</dt>
+                      <dd data-receipt-words>Zero rupees only</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <label class="field">
+                  <span class="field-label">Notes</span>
+                  <textarea
+                    class="input input-textarea"
+                    rows="3"
+                    maxlength="2000"
+                    name="notes"
+                    data-receipt-input="notes"
+                  ></textarea>
+                  <span class="field-error" data-receipt-field-error="notes" hidden></span>
+                </label>
+
+                <p class="form-error" data-receipt-form-error role="alert" hidden></p>
+                <div class="form-actions">
+                  <button class="button button-primary" type="submit" data-receipt-save>
+                    Save receipt
+                  </button>
+                  <button class="button button-secondary" type="button" data-receipt-cancel>
+                    Cancel
+                  </button>
+                  <span class="draft-status" data-receipt-draft-status hidden></span>
+                </div>
+              </form>
+            </div>
+
+            <div class="card" data-receipt-detail-panel hidden>
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-receipt-detail-number tabindex="-1">Receipt</h2>
+                  <p class="card-description" data-receipt-detail-meta></p>
+                </div>
+                <div class="page-actions">
+                  <span class="badge badge-brand" data-receipt-detail-status>Issued</span>
+                  <button class="button button-small button-secondary" type="button" data-receipt-detail-edit>Edit</button>
+                  <button class="button button-small button-secondary" type="button" data-receipt-detail-duplicate>Duplicate</button>
+                  <button class="button button-small button-secondary" type="button" data-receipt-detail-print>Print / PDF</button>
+                  <button class="button button-small button-secondary" type="button" data-receipt-detail-delete>Delete</button>
+                  <button class="button button-small button-secondary" type="button" data-receipt-detail-close>Back to list</button>
+                </div>
+              </div>
+              <div class="card-content stack">
+                <div class="receipt-summary">
+                  <div>
+                    <span class="stat-label">Customer</span>
+                    <strong data-receipt-detail-customer>—</strong>
+                  </div>
+                  <div>
+                    <span class="stat-label">Property</span>
+                    <strong data-receipt-detail-property>—</strong>
+                  </div>
+                  <div>
+                    <span class="stat-label">Category</span>
+                    <strong data-receipt-detail-category>—</strong>
+                  </div>
+                  <div>
+                    <span class="stat-label">Total</span>
+                    <strong data-receipt-detail-amount>—</strong>
+                  </div>
+                </div>
+                <p class="amount-words" data-receipt-detail-words></p>
+                <div class="status-actions" data-receipt-status-actions></div>
+
+                <dl class="info-list" data-receipt-detail-info></dl>
+
+                <div data-receipt-detail-fields-section>
+                  <h3 class="section-heading">Category details</h3>
+                  <dl class="info-list" data-receipt-detail-fields></dl>
+                </div>
+
+                <div>
+                  <h3 class="section-heading">Line items</h3>
+                  <div class="table-scroll" data-receipt-detail-items-table>
+                    <table class="table">
+                      <caption class="sr-only">Receipt line items</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Description</th>
+                          <th scope="col">Qty</th>
+                          <th scope="col">Rate</th>
+                          <th scope="col">Discount</th>
+                          <th scope="col">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody data-receipt-detail-items></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-receipt-detail-items-empty hidden>
+                    This receipt uses a single entered amount and has no line items.
+                  </p>
+                </div>
+
+                <div data-receipt-detail-description-section>
+                  <h3 class="section-heading">Description</h3>
+                  <p data-receipt-detail-description></p>
+                </div>
+                <div data-receipt-detail-notes-section>
+                  <h3 class="section-heading">Notes</h3>
+                  <p data-receipt-detail-notes></p>
+                </div>
+              </div>
+            </div>
+
+            <div
+              class="card error-card"
+              data-receipt-delete-panel
+              role="alertdialog"
+              aria-labelledby="receipt-delete-title"
+              hidden
+            >
+              <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
+              <div>
+                <h2 class="card-title" id="receipt-delete-title">Delete receipt</h2>
+                <p class="card-description" data-receipt-delete-message></p>
+                <div class="form-actions">
+                  <button class="button button-danger" type="button" data-receipt-delete-confirm>
+                    Delete receipt
+                  </button>
+                  <button class="button button-secondary" type="button" data-receipt-delete-cancel>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div data-receipt-list>
+              <div class="list-toolbar list-toolbar-wrap" role="search">
+                <label class="field field-grow">
+                  <span class="field-label">Search receipts</span>
+                  <input
+                    class="input"
+                    type="search"
+                    name="receipt-search"
+                    placeholder="Number, customer, property, or description"
+                    autocomplete="off"
+                    spellcheck="false"
+                    data-receipt-search
+                  />
+                </label>
+                <label class="field">
+                  <span class="field-label">Category</span>
+                  <select class="input" name="receipt-type" data-receipt-type>
+                    <option value="">All categories</option>
+                    <option value="rent">Rent</option>
+                    <option value="deposit">Deposit</option>
+                    <option value="maintenance">Maintenance</option>
+                    <option value="utilities">Utilities</option>
+                    <option value="purchase">Purchase</option>
+                    <option value="sale">Sale</option>
+                    <option value="service">Service</option>
+                    <option value="salary">Salary</option>
+                    <option value="commission">Commission</option>
+                    <option value="loan">Loan</option>
+                    <option value="donation">Donation</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Status</span>
+                  <select class="input" name="receipt-status" data-receipt-status>
+                    <option value="">All statuses</option>
+                    <option value="draft">Draft</option>
+                    <option value="issued">Issued</option>
+                    <option value="paid">Paid</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Customer</span>
+                  <select class="input" name="receipt-customer" data-receipt-customer>
+                    <option value="">All customers</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Property</span>
+                  <select class="input" name="receipt-property" data-receipt-property>
+                    <option value="">All properties</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">From</span>
+                  <input class="input" type="date" name="receipt-from" data-receipt-from />
+                </label>
+                <label class="field">
+                  <span class="field-label">To</span>
+                  <input class="input" type="date" name="receipt-to" data-receipt-to />
+                </label>
+                <div class="field field-actions">
+                  <button class="button button-small button-secondary" type="button" data-receipt-clear-filters>
+                    Clear filters
+                  </button>
+                  <button class="button button-small button-secondary" type="button" data-receipt-export>
+                    Export CSV
+                  </button>
+                </div>
+              </div>
+
+              <p class="list-status" data-receipt-list-status aria-live="polite">
+                Loading receipts…
+              </p>
+
+              <div class="card table-scroll" data-receipt-table hidden>
+                <table class="table">
+                  <caption class="sr-only">Receipt history</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Number</th>
+                      <th scope="col">Date</th>
+                      <th scope="col">Customer</th>
+                      <th scope="col">Property</th>
+                      <th scope="col">Category</th>
+                      <th scope="col">Amount</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody data-receipt-rows></tbody>
+                </table>
+              </div>
+
+              <div class="empty-state" data-receipt-empty hidden>
+                <span class="empty-icon">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-receipt"></use></svg>
+                </span>
+                <h2 data-receipt-empty-title>No receipts yet</h2>
+                <p data-receipt-empty-message>Create your first receipt to see it here.</p>
+                <button class="button button-primary" type="button" data-receipt-empty-add>
+                  Create your first receipt
+                </button>
+              </div>
+
+              <div class="card error-card" data-receipt-list-error role="alert" hidden>
+                <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
+                <div>
+                  <h2 class="card-title">Could not load receipts</h2>
+                  <p class="card-description" data-receipt-list-error-message>
+                    The receipt list could not be loaded.
+                  </p>
+                  <button class="button button-secondary" type="button" data-receipt-list-retry>
+                    Try again
+                  </button>
+                </div>
+              </div>
+
+              <nav class="pagination" data-receipt-pagination aria-label="Receipt pages" hidden>
+                <button class="button button-secondary" type="button" data-receipt-previous>
+                  Previous
+                </button>
+                <span class="pagination-status" data-receipt-page>Page 1</span>
+                <button class="button button-secondary" type="button" data-receipt-next>
+                  Next
+                </button>
+              </nav>
+            </div>
+
+            <div class="print-only" data-print-receipt aria-hidden="true"></div>
+          </section>
+
+          <section
+            class="page"
+            id="page-customers"
+            data-route="/customers"
+            aria-labelledby="customers-title"
+            hidden
+          >
+            <div class="page-header">
+              <div>
+                <h1 class="page-title" id="customers-title">Customers</h1>
+                <p class="page-description">
+                  Manage the people and businesses you issue receipts to.
+                </p>
+              </div>
+              <div class="page-actions">
+                <button class="button button-primary" type="button" data-customer-add>
+                  <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                  Add customer
+                </button>
+              </div>
+            </div>
+
+            <p class="notice" data-customer-notice role="status" aria-live="polite" hidden></p>
+
+            <div class="card form-card" data-customer-form-panel hidden>
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-customer-form-title>Add customer</h2>
+                  <p class="card-description">
+                    Name is required. Phone, email, address, and notes are optional.
+                  </p>
+                </div>
+              </div>
+              <form class="form" data-customer-form novalidate>
+                <div class="form-grid">
+                  <label class="field">
+                    <span class="field-label">Full name <span class="required">*</span></span>
+                    <input
+                      class="input"
+                      type="text"
+                      name="fullName"
+                      autocomplete="name"
+                      maxlength="200"
+                      data-customer-input="fullName"
+                    />
+                    <span class="field-error" data-customer-field-error="fullName" hidden></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Phone</span>
+                    <input
+                      class="input"
+                      type="tel"
+                      name="phone"
+                      autocomplete="tel"
+                      maxlength="40"
+                      data-customer-input="phone"
+                    />
+                    <span class="field-error" data-customer-field-error="phone" hidden></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Email</span>
+                    <input
+                      class="input"
+                      type="email"
+                      name="email"
+                      autocomplete="email"
+                      maxlength="200"
+                      data-customer-input="email"
+                    />
+                    <span class="field-error" data-customer-field-error="email" hidden></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Address</span>
+                    <input
+                      class="input"
+                      type="text"
+                      name="address"
+                      autocomplete="street-address"
+                      maxlength="500"
+                      data-customer-input="address"
+                    />
+                    <span class="field-error" data-customer-field-error="address" hidden></span>
+                  </label>
+                  <label class="field span-2">
+                    <span class="field-label">Notes</span>
+                    <textarea
+                      class="input input-textarea"
+                      name="notes"
+                      rows="3"
+                      maxlength="2000"
+                      data-customer-input="notes"
+                    ></textarea>
+                    <span class="field-error" data-customer-field-error="notes" hidden></span>
+                  </label>
+                </div>
+                <p class="form-error" data-customer-form-error role="alert" hidden></p>
+                <div class="form-actions">
+                  <button class="button button-primary" type="submit" data-customer-save>
+                    Save customer
+                  </button>
+                  <button class="button button-secondary" type="button" data-customer-cancel>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card" data-customer-detail-panel hidden>
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-customer-detail-name tabindex="-1">Customer</h2>
+                  <p class="card-description" data-customer-detail-meta></p>
+                </div>
+                <div class="page-actions">
+                  <button
+                    class="button button-small button-secondary"
+                    type="button"
+                    data-customer-detail-edit
+                  >
+                    Edit
+                  </button>
+                  <button
+                    class="button button-small button-secondary"
+                    type="button"
+                    data-customer-detail-delete
+                  >
+                    Delete
+                  </button>
+                  <button
+                    class="button button-small button-secondary"
+                    type="button"
+                    data-customer-detail-close
+                  >
+                    Back to list
+                  </button>
+                </div>
+              </div>
+              <div class="card-content stack">
+                <div class="stat-grid" data-customer-detail-stats></div>
+                <dl class="info-list" data-customer-detail-info></dl>
+                <div>
+                  <h3 class="section-heading">Recent receipts</h3>
+                  <div class="table-scroll">
+                    <table class="table">
+                      <caption class="sr-only">Recent receipts for this customer</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Number</th>
+                          <th scope="col">Date</th>
+                          <th scope="col">Type</th>
+                          <th scope="col">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody data-customer-detail-receipts></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-customer-detail-empty hidden>
+                    No receipts have been issued to this customer yet.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div
+              class="card error-card"
+              data-customer-delete-panel
+              role="alertdialog"
+              aria-labelledby="customer-delete-title"
+              hidden
+            >
+              <svg class="card-icon icon-danger" aria-hidden="true">
+                <use href="#icon-alert"></use>
+              </svg>
+              <div>
+                <h2 class="card-title" id="customer-delete-title">Delete customer</h2>
+                <p class="card-description" data-customer-delete-message></p>
+                <div class="form-actions">
+                  <button
+                    class="button button-danger"
+                    type="button"
+                    data-customer-delete-confirm
+                  >
+                    Delete customer
+                  </button>
+                  <button
+                    class="button button-secondary"
+                    type="button"
+                    data-customer-delete-cancel
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div data-customer-list>
+              <div class="list-toolbar" role="search">
+                <label class="field field-grow">
+                  <span class="field-label">Search customers</span>
+                  <input
+                    class="input"
+                    type="search"
+                    name="customer-search"
+                    placeholder="Name, phone, or email"
+                    autocomplete="off"
+                    spellcheck="false"
+                    data-customer-search
+                  />
+                </label>
+                <label class="field">
+                  <span class="field-label">Sort by</span>
+                  <select class="input" name="customer-sort" data-customer-sort>
+                    <option value="name:asc">Name A–Z</option>
+                    <option value="name:desc">Name Z–A</option>
+                    <option value="updatedAt:desc">Recently updated</option>
+                    <option value="updatedAt:asc">Oldest updated</option>
+                    <option value="createdAt:desc">Newest added</option>
+                    <option value="createdAt:asc">Oldest added</option>
+                  </select>
+                </label>
+              </div>
+
+              <p class="list-status" data-customer-status aria-live="polite">
+                Loading customers…
+              </p>
+
+              <div class="card table-scroll" data-customer-table hidden>
+                <table class="table">
+                  <caption class="sr-only">Customers</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Customer</th>
+                      <th scope="col">Phone</th>
+                      <th scope="col">Email</th>
+                      <th scope="col">Address</th>
+                      <th scope="col">Updated</th>
+                      <th scope="col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody data-customer-rows></tbody>
+                </table>
+              </div>
+
+              <div class="empty-state" data-customer-empty hidden>
+                <span class="empty-icon">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-users"></use></svg>
+                </span>
+                <h2 data-customer-empty-title>No customers yet</h2>
+                <p data-customer-empty-message>Customer records will appear here once you add them.</p>
+                <button class="button button-primary" type="button" data-customer-empty-add>
+                  Add your first customer
+                </button>
+              </div>
+
+              <div class="card error-card" data-customer-error role="alert" hidden>
+                <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
+                <div>
+                  <h2 class="card-title">Could not load customers</h2>
+                  <p class="card-description" data-customer-error-message>
+                    The customer list could not be loaded.
+                  </p>
+                  <button class="button button-secondary" type="button" data-customer-retry>
+                    Try again
+                  </button>
+                </div>
+              </div>
+
+              <nav class="pagination" data-customer-pagination aria-label="Customer pages" hidden>
+                <button class="button button-secondary" type="button" data-customer-previous>
+                  Previous
+                </button>
+                <span class="pagination-status" data-customer-page>Page 1</span>
+                <button class="button button-secondary" type="button" data-customer-next>
+                  Next
+                </button>
+              </nav>
+            </div>
+          </section>
+
+          <section
+            class="page"
+            id="page-properties"
+            data-route="/properties"
+            aria-labelledby="properties-title"
+            hidden
+          >
+            <div class="page-header">
+              <div>
+                <h1 class="page-title" id="properties-title">Properties</h1>
+                <p class="page-description">Track houses, godowns, shops, and other properties.</p>
+              </div>
+              <div class="page-actions">
+                <button class="button button-primary" type="button" data-property-add>
+                  <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                  Add property
+                </button>
+              </div>
+            </div>
+
+            <p class="notice" data-property-notice role="status" aria-live="polite" hidden></p>
+
+            <div class="card form-card" data-property-form-panel hidden>
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-property-form-title>Add property</h2>
+                  <p class="card-description">
+                    Name and type are required. Other details are optional.
+                  </p>
+                </div>
+              </div>
+              <form class="form" data-property-form novalidate>
+                <div class="form-grid">
+                  <label class="field">
+                    <span class="field-label">Property name <span class="required">*</span></span>
+                    <input
+                      class="input"
+                      type="text"
+                      name="name"
+                      maxlength="200"
+                      data-property-input="name"
+                    />
+                    <span class="field-error" data-property-field-error="name" hidden></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Property type <span class="required">*</span></span>
+                    <select class="input" name="propertyType" data-property-input="propertyType">
+                      <option value="house">House</option>
+                      <option value="godown">Godown</option>
+                      <option value="shop">Shop</option>
+                      <option value="other">Other</option>
+                    </select>
+                    <span
+                      class="field-error"
+                      data-property-field-error="propertyType"
+                      hidden
+                    ></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Property number</span>
+                    <input
+                      class="input"
+                      type="text"
+                      name="propertyNumber"
+                      maxlength="100"
+                      data-property-input="propertyNumber"
+                    />
+                    <span
+                      class="field-error"
+                      data-property-field-error="propertyNumber"
+                      hidden
+                    ></span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">Address</span>
+                    <input
+                      class="input"
+                      type="text"
+                      name="address"
+                      autocomplete="street-address"
+                      maxlength="500"
+                      data-property-input="address"
+                    />
+                    <span class="field-error" data-property-field-error="address" hidden></span>
+                  </label>
+                  <label class="field span-2">
+                    <span class="field-label">Description</span>
+                    <textarea
+                      class="input input-textarea"
+                      name="description"
+                      rows="3"
+                      maxlength="2000"
+                      data-property-input="description"
+                    ></textarea>
+                    <span
+                      class="field-error"
+                      data-property-field-error="description"
+                      hidden
+                    ></span>
+                  </label>
+                  <label class="field span-2">
+                    <span class="field-label">Notes</span>
+                    <textarea
+                      class="input input-textarea"
+                      name="notes"
+                      rows="3"
+                      maxlength="2000"
+                      data-property-input="notes"
+                    ></textarea>
+                    <span class="field-error" data-property-field-error="notes" hidden></span>
+                  </label>
+                </div>
+                <p class="form-error" data-property-form-error role="alert" hidden></p>
+                <div class="form-actions">
+                  <button class="button button-primary" type="submit" data-property-save>
+                    Save property
+                  </button>
+                  <button class="button button-secondary" type="button" data-property-cancel>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card" data-property-detail-panel hidden>
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-property-detail-name tabindex="-1">Property</h2>
+                  <p class="card-description" data-property-detail-meta></p>
+                </div>
+                <div class="page-actions">
+                  <button
+                    class="button button-small button-secondary"
+                    type="button"
+                    data-property-detail-edit
+                  >
+                    Edit
+                  </button>
+                  <button
+                    class="button button-small button-secondary"
+                    type="button"
+                    data-property-detail-delete
+                  >
+                    Delete
+                  </button>
+                  <button
+                    class="button button-small button-secondary"
+                    type="button"
+                    data-property-detail-close
+                  >
+                    Back to list
+                  </button>
+                </div>
+              </div>
+              <div class="card-content stack">
+                <div class="stat-grid" data-property-detail-stats></div>
+                <dl class="info-list" data-property-detail-info></dl>
+                <div>
+                  <h3 class="section-heading">Linked customers</h3>
+                  <dl class="info-list" data-property-detail-customers></dl>
+                  <p class="list-status" data-property-detail-customers-empty hidden>
+                    No customers have receipts for this property yet.
+                  </p>
+                </div>
+                <div>
+                  <h3 class="section-heading">Recent receipts</h3>
+                  <div class="table-scroll">
+                    <table class="table">
+                      <caption class="sr-only">Recent receipts for this property</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Number</th>
+                          <th scope="col">Date</th>
+                          <th scope="col">Customer</th>
+                          <th scope="col">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody data-property-detail-receipts></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-property-detail-empty hidden>
+                    No receipts have been issued for this property yet.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div
+              class="card error-card"
+              data-property-delete-panel
+              role="alertdialog"
+              aria-labelledby="property-delete-title"
+              hidden
+            >
+              <svg class="card-icon icon-danger" aria-hidden="true">
+                <use href="#icon-alert"></use>
+              </svg>
+              <div>
+                <h2 class="card-title" id="property-delete-title">Delete property</h2>
+                <p class="card-description" data-property-delete-message></p>
+                <div class="form-actions">
+                  <button
+                    class="button button-danger"
+                    type="button"
+                    data-property-delete-confirm
+                  >
+                    Delete property
+                  </button>
+                  <button
+                    class="button button-secondary"
+                    type="button"
+                    data-property-delete-cancel
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div data-property-list>
+              <div class="list-toolbar" role="search">
+                <label class="field field-grow">
+                  <span class="field-label">Search properties</span>
+                  <input
+                    class="input"
+                    type="search"
+                    name="property-search"
+                    placeholder="Name, number, or address"
+                    autocomplete="off"
+                    spellcheck="false"
+                    data-property-search
+                  />
+                </label>
+                <label class="field">
+                  <span class="field-label">Type</span>
+                  <select class="input" name="property-type" data-property-type>
+                    <option value="">All types</option>
+                    <option value="house">House</option>
+                    <option value="godown">Godown</option>
+                    <option value="shop">Shop</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Sort by</span>
+                  <select class="input" name="property-sort" data-property-sort>
+                    <option value="name:asc">Name A–Z</option>
+                    <option value="name:desc">Name Z–A</option>
+                    <option value="updatedAt:desc">Recently updated</option>
+                    <option value="updatedAt:asc">Oldest updated</option>
+                    <option value="createdAt:desc">Newest added</option>
+                    <option value="createdAt:asc">Oldest added</option>
+                  </select>
+                </label>
+              </div>
+
+              <p class="list-status" data-property-status aria-live="polite">
+                Loading properties…
+              </p>
+
+              <div class="card table-scroll" data-property-table hidden>
+                <table class="table">
+                  <caption class="sr-only">Properties</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Property</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Number</th>
+                      <th scope="col">Address</th>
+                      <th scope="col">Updated</th>
+                      <th scope="col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody data-property-rows></tbody>
+                </table>
+              </div>
+
+              <div class="empty-state" data-property-empty hidden>
+                <span class="empty-icon">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg>
+                </span>
+                <h2 data-property-empty-title>No properties yet</h2>
+                <p data-property-empty-message>
+                  Property records will appear here once you add them.
+                </p>
+                <button class="button button-primary" type="button" data-property-empty-add>
+                  Add your first property
+                </button>
+              </div>
+
+              <div class="card error-card" data-property-error role="alert" hidden>
+                <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
+                <div>
+                  <h2 class="card-title">Could not load properties</h2>
+                  <p class="card-description" data-property-error-message>
+                    The property list could not be loaded.
+                  </p>
+                  <button class="button button-secondary" type="button" data-property-retry>
+                    Try again
+                  </button>
+                </div>
+              </div>
+
+              <nav class="pagination" data-property-pagination aria-label="Property pages" hidden>
+                <button class="button button-secondary" type="button" data-property-previous>
+                  Previous
+                </button>
+                <span class="pagination-status" data-property-page>Page 1</span>
+                <button class="button button-secondary" type="button" data-property-next>
+                  Next
+                </button>
+              </nav>
+            </div>
+          </section>
+
+          <section
+            class="page"
+            id="page-reports"
+            data-route="/reports"
+            aria-labelledby="reports-title"
+            hidden
+          >
+            <div class="page-header">
+              <div>
+                <h1 class="page-title" id="reports-title">Reports</h1>
+                <p class="page-description">
+                  Review collections by period, category, customer, and property.
+                </p>
+              </div>
+              <div class="page-actions">
+                <button class="button button-secondary" type="button" data-report-export>
+                  Export CSV
+                </button>
+                <button class="button button-secondary" type="button" data-report-print>
+                  Print / PDF
+                </button>
+              </div>
+            </div>
+
+            <div class="card form-card reports-card" data-reports>
+              <div class="list-toolbar list-toolbar-wrap" role="search">
+                <label class="field">
+                  <span class="field-label">Period</span>
+                  <select class="input" data-report-preset>
+                    <option value="today">Today</option>
+                    <option value="week">This week</option>
+                    <option value="month" selected>This month</option>
+                    <option value="year">This year</option>
+                    <option value="all">All time</option>
+                    <option value="custom">Custom range</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">From</span>
+                  <input class="input" type="date" data-report-from />
+                </label>
+                <label class="field">
+                  <span class="field-label">To</span>
+                  <input class="input" type="date" data-report-to />
+                </label>
+                <label class="field">
+                  <span class="field-label">Category</span>
+                  <select class="input" data-report-category></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Status</span>
+                  <select class="input" data-report-status></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Customer</span>
+                  <select class="input" data-report-customer></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Property</span>
+                  <select class="input" data-report-property></select>
+                </label>
+                <label class="field field-grow">
+                  <span class="field-label">Search</span>
+                  <input class="input" type="search" placeholder="Number, notes, customer" data-report-search />
+                </label>
+                <div class="field field-actions">
+                  <button class="button button-small button-primary" type="button" data-report-apply>
+                    Apply
+                  </button>
+                  <button class="button button-small button-secondary" type="button" data-report-clear>
+                    Reset
+                  </button>
+                </div>
+              </div>
+
+              <p class="list-status" data-report-status-line aria-live="polite">Loading report…</p>
+
+              <div class="stat-grid">
+                <div class="stat">
+                  <span class="stat-value" data-report-total>₹0.00</span>
+                  <span class="stat-label">Total collected</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value" data-report-count>0</span>
+                  <span class="stat-label">Receipts</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value" data-report-average>₹0.00</span>
+                  <span class="stat-label">Average receipt</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value" data-report-cancelled>0</span>
+                  <span class="stat-label">Cancelled receipts</span>
+                </div>
+              </div>
+
+              <div class="report-chart-card">
+                <h2 class="section-heading">Monthly trend</h2>
+                <div class="chart" data-report-chart role="img" aria-label="Monthly collections chart"></div>
+                <p class="list-status" data-report-chart-empty hidden>No collections in this range.</p>
+              </div>
+
+              <div class="report-grid">
+                <div class="report-block">
+                  <h2 class="section-heading">By day</h2>
+                  <div class="table-scroll" data-report-table="day">
+                    <table class="table">
+                      <thead><tr><th scope="col">Day</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <tbody data-report-rows="day"></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-report-empty="day" hidden>No daily activity.</p>
+                </div>
+                <div class="report-block">
+                  <h2 class="section-heading">By month</h2>
+                  <div class="table-scroll" data-report-table="month">
+                    <table class="table">
+                      <thead><tr><th scope="col">Month</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <tbody data-report-rows="month"></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-report-empty="month" hidden>No monthly activity.</p>
+                </div>
+                <div class="report-block">
+                  <h2 class="section-heading">By year</h2>
+                  <div class="table-scroll" data-report-table="year">
+                    <table class="table">
+                      <thead><tr><th scope="col">Year</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <tbody data-report-rows="year"></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-report-empty="year" hidden>No yearly activity.</p>
+                </div>
+                <div class="report-block">
+                  <h2 class="section-heading">By category</h2>
+                  <div class="table-scroll" data-report-table="category">
+                    <table class="table">
+                      <thead><tr><th scope="col">Category</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <tbody data-report-rows="category"></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-report-empty="category" hidden>No category activity.</p>
+                </div>
+                <div class="report-block">
+                  <h2 class="section-heading">By payment method</h2>
+                  <div class="table-scroll" data-report-table="payment">
+                    <table class="table">
+                      <thead><tr><th scope="col">Method</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <tbody data-report-rows="payment"></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-report-empty="payment" hidden>No payment activity.</p>
+                </div>
+                <div class="report-block">
+                  <h2 class="section-heading">By customer</h2>
+                  <div class="table-scroll" data-report-table="customer">
+                    <table class="table">
+                      <thead><tr><th scope="col">Customer</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <tbody data-report-rows="customer"></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-report-empty="customer" hidden>No customer activity.</p>
+                </div>
+                <div class="report-block">
+                  <h2 class="section-heading">By property</h2>
+                  <div class="table-scroll" data-report-table="property">
+                    <table class="table">
+                      <thead><tr><th scope="col">Property</th><th scope="col">Receipts</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+                      <tbody data-report-rows="property"></tbody>
+                    </table>
+                  </div>
+                  <p class="list-status" data-report-empty="property" hidden>No property activity.</p>
+                </div>
+              </div>
+
+              <div class="card error-card" data-report-error role="alert" hidden>
+                <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
+                <div>
+                  <h2 class="card-title">Could not load report</h2>
+                  <p class="card-description" data-report-error-message></p>
+                  <button class="button button-secondary" type="button" data-report-retry>Try again</button>
+                </div>
+              </div>
+
+            </div>
+
+            <div class="print-only" data-print-report aria-hidden="true"></div>
+          </section>
+
+          <section
+            class="page"
+            id="page-backup"
+            data-route="/backup"
+            aria-labelledby="backup-title"
+            hidden
+          >
+            <div class="page-header">
+              <div>
+                <h1 class="page-title" id="backup-title">Backup &amp; Restore</h1>
+                <p class="page-description">Protect your records with backups.</p>
+              </div>
+            </div>
+
+            <div class="grid" data-backup>
+              <section class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Export backup</h2>
+                    <p class="card-description">
+                      Downloads a JSON file with customers, properties, receipts, line items, settings, numbering, and a receipt CSV.
+                    </p>
+                  </div>
+                  <svg class="card-icon" aria-hidden="true"><use href="#icon-database"></use></svg>
+                </div>
+                <div class="card-content stack">
+                  <p class="list-status" data-backup-export-status>
+                    Export includes customers, properties, receipts, settings, and receipt numbering.
+                  </p>
+                  <p class="form-error" data-backup-export-error role="alert" hidden></p>
+                  <div class="form-actions">
+                    <button class="button button-primary" type="button" data-backup-export>
+                      Download backup
+                    </button>
+                    <button class="button button-secondary" type="button" data-backup-csv>
+                      Export receipt CSV
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Restore backup</h2>
+                    <p class="card-description">
+                      Select a PayNote JSON backup. Files are validated before anything is changed.
+                    </p>
+                  </div>
+                  <svg class="card-icon" aria-hidden="true"><use href="#icon-shield"></use></svg>
+                </div>
+                <div class="card-content stack">
+                  <label class="file-drop" data-backup-dropzone>
+                    <input type="file" accept="application/json,.json" data-backup-file hidden />
+                    <svg class="icon" aria-hidden="true"><use href="#icon-hard-drive"></use></svg>
+                    <span data-backup-file-label>Choose a backup file</span>
+                    <small>or drop a .json backup here</small>
+                  </label>
+
+                  <div class="card inset-card" data-backup-preview hidden>
+                    <h3 class="card-title" data-backup-preview-name>Backup file</h3>
+                    <p class="card-description" data-backup-preview-meta></p>
+                    <div class="stat-grid" data-backup-preview-counts></div>
+                  </div>
+
+                  <fieldset class="field">
+                    <legend class="field-label">Restore mode</legend>
+                    <label class="radio-row">
+                      <input type="radio" name="backup-mode" value="merge" data-backup-mode checked />
+                      <span><strong>Merge</strong> — update matching IDs and add new records.</span>
+                    </label>
+                    <label class="radio-row">
+                      <input type="radio" name="backup-mode" value="replace" data-backup-mode />
+                      <span><strong>Replace</strong> — delete all current records first. This cannot be undone.</span>
+                    </label>
+                  </fieldset>
+
+                  <p class="form-error" data-backup-error role="alert" hidden></p>
+                  <p class="notice" data-backup-notice role="status" aria-live="polite" hidden></p>
+                  <p class="list-status" data-backup-status-line>
+                    No backup selected.
+                  </p>
+                  <div class="form-actions">
+                    <button class="button button-danger" type="button" data-backup-restore disabled>
+                      Restore backup
+                    </button>
+                    <button class="button button-secondary" type="button" data-backup-clear>
+                      Clear selection
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card">
+                <header class="card-header">
+                  <div>
+                    <h2 class="card-title">Delete database</h2>
+                    <p class="card-description">Permanently remove all customers, properties, receipts, and settings from both Individual and Business.</p>
+                  </div>
+                </header>
+                <div class="card-body stack">
+                  <p class="list-status">This action cannot be undone.</p>
+                  <div class="card-actions">
+                    <button class="button button-danger" type="button" data-backup-delete-all>
+                      Delete all data
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card span-2 error-card" data-backup-error-panel hidden>
+                <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
+                <div>
+                  <h2 class="card-title">Backup action failed</h2>
+                  <p class="card-description" data-backup-error-message></p>
+                </div>
+              </section>
+
+              <div class="modal" data-backup-delete-modal hidden>
+                <div class="modal-backdrop"></div>
+                <form
+                  class="modal-card"
+                  data-backup-delete-form
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="backup-delete-title"
+                  novalidate
+                >
+                  <input
+                    type="text"
+                    name="username"
+                    autocomplete="username"
+                    value="PayNote"
+                    hidden
+                  />
+                  <div>
+                    <h2 class="card-title" id="backup-delete-title">Delete all data?</h2>
+                    <p class="card-description" data-backup-delete-description>
+                      This permanently deletes every customer, property, receipt,
+                      and setting from both Individual and Business. This cannot be
+                      undone.
+                    </p>
+                  </div>
+                  <label class="field">
+                    <span class="field-label" data-backup-delete-label>Type DELETE</span>
+                    <input
+                      class="input"
+                      type="text"
+                      autocomplete="off"
+                      data-backup-delete-input
+                    />
+                  </label>
+                  <p class="form-error" data-backup-delete-error role="alert" hidden></p>
+                  <div class="form-actions">
+                    <button class="button button-secondary" type="button" data-backup-delete-cancel>
+                      Cancel
+                    </button>
+                    <button class="button button-danger" type="submit" data-backup-delete-submit>
+                      Delete all data
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </section>
+
+
+
+          <section
+            class="page"
+            id="page-settings"
+            data-route="/settings"
+            aria-labelledby="settings-title"
+            hidden
+          >
+            <div class="page-header">
+              <div>
+                <h1 class="page-title" id="settings-title">Settings</h1>
+                <p class="page-description">
+                  Configure business details, receipt preferences, and appearance.
+                </p>
+              </div>
+            </div>
+
+            <div class="grid" data-settings>
+              <section class="card span-2">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Profile details</h2>
+                    <p class="card-description" data-mode-copy="settings-profile-description">
+                      Personal or business details that appear on printed receipts. Everything is stored only in this browser.
+                    </p>
+                  </div>
+                  <svg class="card-icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
+                </div>
+                <div class="card-content">
+                  <form class="form" data-settings-form novalidate>
+                    <div class="form-grid">
+                      <div class="field span-2">
+                        <span class="field-label">Profile Type</span>
+                        <div class="profile-type-switch" role="group" aria-label="Select profile type">
+                          <input
+                            type="radio"
+                            name="settingsProfileType"
+                            id="settings-profile-type-individual"
+                            value="individual"
+                            data-settings-input="profileType"
+                          />
+                          <label for="settings-profile-type-individual">
+                            <span>Individual</span>
+                          </label>
+                          <input
+                            type="radio"
+                            name="settingsProfileType"
+                            id="settings-profile-type-business"
+                            value="business"
+                            data-settings-input="profileType"
+                            checked
+                          />
+                          <label for="settings-profile-type-business">
+                            <span>Business</span>
+                          </label>
+                          <span class="switch-indicator"></span>
+                        </div>
+                        <p class="field-hint">Individual and Business keep separate records. Switching refreshes the current view in place.</p>
+                        <span class="field-error" data-settings-field-error="profileType" hidden></span>
+                      </div>
+                      <div class="span-2 settings-section-block" data-settings-individual-field hidden>
+                        <h3 class="section-heading">Personal information</h3>
+                        <p class="field-hint">Personal details that appear on printed receipts.</p>
+                      </div>
+                      <label class="field" data-settings-individual-field hidden>
+                        <span class="field-label">Full name</span>
+                        <input class="input" type="text" maxlength="200" data-settings-input="fullName" />
+                        <span class="field-error" data-settings-field-error="fullName" hidden></span>
+                      </label>
+                      <div class="span-2 settings-section-block" data-settings-business-field>
+                        <h3 class="section-heading">Business information</h3>
+                        <p class="field-hint">Commercial details that appear on printed receipts.</p>
+                      </div>
+                      <label class="field" data-settings-business-field>
+                        <span class="field-label">Business name</span>
+                        <input class="input" type="text" maxlength="200" data-settings-input="businessName" />
+                        <span class="field-error" data-settings-field-error="businessName" hidden></span>
+                      </label>
+                      <label class="field" data-settings-business-field>
+                        <span class="field-label">Legal business name</span>
+                        <input class="input" type="text" maxlength="200" data-settings-input="legalBusinessName" />
+                        <span class="field-error" data-settings-field-error="legalBusinessName" hidden></span>
+                      </label>
+                      <label class="field" data-settings-business-field>
+                        <span class="field-label">Business type</span>
+                        <select class="input" data-settings-input="businessType">
+                          <option value="">Select type</option>
+                          <option value="sole-proprietorship">Sole proprietorship</option>
+                          <option value="partnership">Partnership</option>
+                          <option value="llp">LLP</option>
+                          <option value="private-limited">Private limited</option>
+                          <option value="public-limited">Public limited</option>
+                          <option value="other">Other</option>
+                        </select>
+                        <span class="field-error" data-settings-field-error="businessType" hidden></span>
+                      </label>
+                      <label class="field" data-settings-business-field>
+                        <span class="field-label">Business registration number</span>
+                        <input class="input" type="text" maxlength="100" data-settings-input="businessRegistrationNumber" />
+                        <span class="field-error" data-settings-field-error="businessRegistrationNumber" hidden></span>
+                      </label>
+                      <label class="field" data-settings-business-field>
+                        <span class="field-label">Tax identification number</span>
+                        <input class="input" type="text" maxlength="100" data-settings-input="taxIdentificationNumber" />
+                        <span class="field-error" data-settings-field-error="taxIdentificationNumber" hidden></span>
+                      </label>
+                      <label class="field span-2" data-settings-business-field>
+                        <span class="field-label">Website</span>
+                        <input class="input" type="url" maxlength="500" placeholder="https://…" data-settings-input="website" />
+                        <span class="field-error" data-settings-field-error="website" hidden></span>
+                      </label>
+                      <label class="field span-2" data-settings-business-field>
+                        <span class="field-label">Logo URL</span>
+                        <input class="input" type="url" maxlength="5000" placeholder="https://… or data:image/…" data-settings-input="businessLogo" />
+                        <span class="field-error" data-settings-field-error="businessLogo" hidden></span>
+                      </label>
+                      <div class="span-2 settings-section-block">
+                        <h3 class="section-heading">Contact details</h3>
+                        <p class="field-hint">How customers can reach you.</p>
+                      </div>
+                      <label class="field">
+                        <span class="field-label">Phone number</span>
+                        <input class="input" type="tel" maxlength="40" data-settings-input="businessPhone" />
+                        <span class="field-error" data-settings-field-error="businessPhone" hidden></span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Email address</span>
+                        <input class="input" type="email" maxlength="200" data-settings-input="businessEmail" />
+                        <span class="field-error" data-settings-field-error="businessEmail" hidden></span>
+                      </label>
+                      <label class="field span-2">
+                        <span class="field-label">Address</span>
+                        <input class="input" type="text" maxlength="500" data-settings-input="businessAddress" />
+                        <span class="field-error" data-settings-field-error="businessAddress" hidden></span>
+                      </label>
+                      <div class="span-2">
+                        <section class="profile-media-section">
+                          <div class="form-group" data-settings-individual-field hidden>
+                            <div class="section-heading">
+                              <div>
+                                <h3>Profile Photo</h3>
+                                <p>Upload or provide a profile image.</p>
+                              </div>
+                              <span class="optional-label">Optional</span>
+                            </div>
+
+                            <div class="upload-card profile-photo-card">
+                              <div class="image-preview">
+                                <img
+                                  data-settings-profile-photo-preview
+                                  src=""
+                                  alt="Profile photo preview"
+                                  hidden
+                                />
+                                <span data-settings-profile-photo-placeholder>
+                                  No profile photo uploaded
+                                </span>
+                              </div>
+
+                              <div class="upload-actions">
+                                <label class="upload-button" data-settings-photo-upload>
+                                  Upload Photo
+                                </label>
+                                <button type="button" data-settings-photo-clear>
+                                  Remove
+                                </button>
+                              </div>
+
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                data-settings-photo-file
+                                hidden
+                              />
+
+                              <input
+                                type="url"
+                                maxlength="5000"
+                                data-settings-input="profilePhoto"
+                                hidden
+                              />
+
+                              <small>PNG, JPG or WebP. Maximum size: 5 MB.</small>
+                              <span class="field-error" data-settings-field-error="profilePhoto" hidden></span>
+                            </div>
+                          </div>
+
+                          <div class="form-group">
+                            <div class="section-heading">
+                              <div>
+                                <h3>Digital Signature</h3>
+                                <p>Your signature can appear on printed receipts.</p>
+                              </div>
+                              <span class="optional-label">Optional</span>
+                            </div>
+
+                            <div class="upload-card signature-card">
+                              <div class="signature-preview">
+                                <img
+                                  data-settings-signature-preview
+                                  src=""
+                                  alt="Signature preview"
+                                  hidden
+                                />
+                                <span data-settings-signature-placeholder>
+                                  Signature preview
+                                </span>
+                              </div>
+
+                              <div class="signature-actions">
+                                <button type="button" data-settings-signature-draw>
+                                  Draw Signature
+                                </button>
+
+                                <button type="button" data-settings-signature-clear>
+                                  Remove
+                                </button>
+                              </div>
+
+                              <input
+                                type="url"
+                                maxlength="300000"
+                                data-settings-input="profileSignature"
+                                hidden
+                              />
+
+                              <small>Draw your signature using a mouse, stylus, or touch.</small>
+                              <span class="field-error" data-settings-field-error="profileSignature" hidden></span>
+                            </div>
+                          </div>
+                        </section>
+
+                        <div class="signature-pad-wrapper" data-settings-signature-pad hidden>
+                          <div class="signature-pad-header">
+                            <span class="signature-pad-title">Draw your signature</span>
+                            <span class="signature-pad-hint">Use mouse, stylus, or touch</span>
+                          </div>
+                          <canvas class="signature-pad-canvas" data-settings-signature-canvas width="560" height="180" aria-label="Signature pad"></canvas>
+                          <div class="form-actions" style="justify-content: flex-start; gap: 0.5rem; flex-wrap: wrap;">
+                            <button class="button button-secondary" type="button" data-settings-signature-pad-undo>Undo</button>
+                            <button class="button button-secondary" type="button" data-settings-signature-pad-clear>Clear pad</button>
+                            <button class="button button-primary" type="button" data-settings-signature-pad-save>Use drawing</button>
+                            <button class="button button-ghost" type="button" data-settings-signature-pad-cancel>Cancel</button>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="span-2 settings-section-block">
+                        <h3 class="section-heading">Receipt configuration</h3>
+                        <p class="field-hint">Defaults applied to new receipts.</p>
+                      </div>
+                      <label class="field">
+                        <span class="field-label">Receipt prefix</span>
+                        <input class="input" type="text" maxlength="10" data-settings-input="receiptPrefix" />
+                        <span class="field-error" data-settings-field-error="receiptPrefix" hidden></span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Default currency</span>
+                        <select class="input" data-settings-input="receiptCurrency">
+                          <option value="INR">INR — Indian rupee</option>
+                          <option value="USD">USD — US dollar</option>
+                          <option value="EUR">EUR — Euro</option>
+                          <option value="GBP">GBP — Pound sterling</option>
+                          <option value="AED">AED — UAE dirham</option>
+                          <option value="AUD">AUD — Australian dollar</option>
+                          <option value="CAD">CAD — Canadian dollar</option>
+                          <option value="SGD">SGD — Singapore dollar</option>
+                        </select>
+                        <span class="field-error" data-settings-field-error="receiptCurrency" hidden></span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Default tax rate (%)</span>
+                        <input class="input" type="number" min="0" max="100" step="0.01" placeholder="Optional" data-settings-input="receiptTaxRate" />
+                        <span class="field-error" data-settings-field-error="receiptTaxRate" hidden></span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Receipt numbering format</span>
+                        <input class="input" type="text" maxlength="100" placeholder="{PREFIX}-{YYYY}-{0000}" data-settings-input="receiptNumberFormat" />
+                        <span class="field-hint">Use {PREFIX}, {YYYY}, {YY}, and zero-padded {0000}.</span>
+                        <span class="field-error" data-settings-field-error="receiptNumberFormat" hidden></span>
+                      </label>
+                      <label class="field span-2">
+                        <span class="field-label">Receipt footer message</span>
+                        <textarea class="input input-textarea" maxlength="500" rows="3" placeholder="Thank you for your payment." data-settings-input="receiptFooterMessage"></textarea>
+                        <span class="field-error" data-settings-field-error="receiptFooterMessage" hidden></span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Default payment method</span>
+                        <select class="input" data-settings-input="defaultPaymentMethod">
+                          <option value="cash">Cash</option>
+                          <option value="upi">UPI</option>
+                          <option value="bank-transfer">Bank transfer</option>
+                          <option value="cheque">Cheque</option>
+                          <option value="card">Card</option>
+                          <option value="other">Other</option>
+                        </select>
+                        <span class="field-error" data-settings-field-error="defaultPaymentMethod" hidden></span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Receipt timezone</span>
+                        <input class="input" type="text" maxlength="100" data-settings-input="receiptTimezone" />
+                        <span class="field-error" data-settings-field-error="receiptTimezone" hidden></span>
+                      </label>
+                      <label class="field span-2" data-settings-business-field>
+                        <span class="field-label">Tax registration details</span>
+                        <textarea class="input input-textarea" maxlength="500" rows="2" placeholder="Optional tax registration information" data-settings-input="taxRegistrationDetails"></textarea>
+                        <span class="field-error" data-settings-field-error="taxRegistrationDetails" hidden></span>
+                      </label>
+                      <div class="span-2 settings-section-block">
+                        <h3 class="section-heading">Appearance</h3>
+                        <p class="field-hint">How dates, numbers, and the interface are displayed.</p>
+                      </div>
+                      <label class="field">
+                        <span class="field-label">Theme</span>
+                        <select class="input" data-settings-theme>
+                          <option value="system">Follow system</option>
+                          <option value="light">Light</option>
+                          <option value="dark">Dark</option>
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Date format</span>
+                        <select class="input" data-settings-input="dateFormat">
+                          <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+                          <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                          <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                          <option value="D MMM YYYY">D MMM YYYY</option>
+                        </select>
+                        <span class="field-error" data-settings-field-error="dateFormat" hidden></span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Number format</span>
+                        <select class="input" data-settings-input="numberFormat">
+                          <option value="en-IN">Indian (1,23,456.78)</option>
+                          <option value="en-US">US (123,456.78)</option>
+                          <option value="en-GB">UK (123,456.78)</option>
+                          <option value="de-DE">German (123.456,78)</option>
+                          <option value="fr-FR">French (123 456,78)</option>
+                        </select>
+                        <span class="field-error" data-settings-field-error="numberFormat" hidden></span>
+                      </label>
+                    </div>
+
+                    <p class="form-error" data-settings-error role="alert" hidden></p>
+                    <p class="notice" data-settings-notice role="status" aria-live="polite" hidden></p>
+                    <div class="form-actions">
+                      <button class="button button-primary" type="submit" data-settings-save>
+                        Save settings
+                      </button>
+                      <button class="button button-secondary" type="button" data-settings-reset>
+                        Load defaults
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </section>
+
+              <section class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Receipt preview</h2>
+                    <p class="card-description">A quick preview of your receipt header.</p>
+                  </div>
+                  <svg class="card-icon" aria-hidden="true"><use href="#icon-receipt"></use></svg>
+                </div>
+                <div class="card-content">
+                  <div class="business-preview">
+                    <div class="business-preview-logo" data-settings-logo-preview>
+                      <img alt="" data-settings-logo-image hidden />
+                      <svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg>
+                    </div>
+                    <strong data-settings-preview-name>Your business name</strong>
+                    <span data-settings-preview-address>Business address</span>
+                    <span data-settings-preview-phone>Phone number</span>
+                    <img class="business-preview-signature" alt="Signature preview" data-settings-signature-image hidden />
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section class="page" id="page-not-found" data-route="*" hidden>
+            <div class="empty-state">
+              <span class="empty-icon">
+                <svg class="icon" aria-hidden="true"><use href="#icon-file-question"></use></svg>
+              </span>
+              <h1 class="page-title">Page not found</h1>
+              <p>The page you are looking for does not exist in this workspace.</p>
+              <a class="button button-primary" href="#/">Back to dashboard</a>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div class="app admin-app" data-admin-shell hidden>
+      <aside class="sidebar admin-sidebar">
+        <a class="brand" href="#/admin" aria-label="PayNote admin dashboard"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-shield"></use></svg></span><span class="brand-copy"><strong>PayNote Admin</strong><small>Access &amp; control</small></span></a>
+        <nav class="nav" aria-label="Admin">
+          <a class="nav-link" href="#/admin" data-nav data-nav-role="admin" data-nav-group="admin"><svg class="icon" aria-hidden="true"><use href="#icon-dashboard"></use></svg><span>Admin Dashboard</span></a>
+          <a class="nav-link" href="#/admin/users" data-nav data-nav-role="admin"><svg class="icon" aria-hidden="true"><use href="#icon-users"></use></svg><span>User Management</span></a>
+          <a class="nav-link" href="#/admin/create-user" data-nav data-nav-role="admin"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>Create User</span></a>
+          <a class="nav-link" href="#/admin/access" data-nav data-nav-role="admin"><svg class="icon" aria-hidden="true"><use href="#icon-lock"></use></svg><span>Access Control</span></a>
+          <a class="nav-link" href="#/admin/signup" data-nav data-nav-role="admin"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span>Registration Settings</span></a>
+          <a class="nav-link" href="#/admin/audit" data-nav data-nav-role="admin"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg><span>Audit Logs</span></a>
+          <a class="nav-link" href="#/admin/system" data-nav data-nav-role="admin"><svg class="icon" aria-hidden="true"><use href="#icon-monitor"></use></svg><span>System Settings</span></a>
+        </nav>
+        <div class="sidebar-footer"><svg class="icon" aria-hidden="true"><use href="#icon-shield"></use></svg><p>Admin controls only. Financial workspace data is isolated per user.</p></div>
+      </aside>
+      <div class="app-body"><header class="topbar"><div class="topbar-context"><p class="topbar-eyebrow">Administration</p><p class="topbar-section" data-admin-section-title>Admin Dashboard</p></div><div class="topbar-meta"><span class="badge badge-neutral" data-admin-user-badge>Admin</span><button class="button button-secondary button-small" type="button" data-admin-logout><svg class="icon" aria-hidden="true"><use href="#icon-logout"></use></svg><span>Sign out</span></button></div></header><main class="content" id="admin-main-content"><p class="form-hint" data-admin-msg hidden></p><section class="page" data-route="/admin" aria-labelledby="admin-dashboard-title" hidden>
+        <div class="page-header"><div><h1 class="page-title" id="admin-dashboard-title">Admin Dashboard</h1><p class="page-description">Overview of account access and registration controls.</p><p class="field-hint" data-admin-last-activity>No activity yet</p></div><button class="button button-secondary" type="button" data-admin-refresh>Refresh</button></div>
+        <div class="stat-grid stat-grid-wide">
+          <div class="stat"><span class="stat-value" data-admin-stat-users>0</span><span class="stat-label">Total users</span><span class="stat-detail" data-admin-stat-users-detail>all accounts</span></div>
+          <div class="stat"><span class="stat-value" data-admin-stat-active>0</span><span class="stat-label">Active</span><span class="stat-detail" data-admin-stat-active-detail>able to sign in</span></div>
+          <div class="stat"><span class="stat-value" data-admin-stat-disabled>0</span><span class="stat-label">Disabled/Suspended</span><span class="stat-detail" data-admin-stat-disabled-detail>access blocked</span></div>
+          <div class="stat"><span class="stat-value" data-admin-stat-admins>0</span><span class="stat-label">Admins</span><span class="stat-detail" data-admin-stat-admins-detail>full access</span></div>
+        </div>
+        <div class="admin-dashboard-grid">
+          <div class="card">
+            <div class="card-header"><div><h2 class="card-title">Signup trend</h2><p class="card-description">New accounts over the last 6 months.</p></div></div>
+            <div class="card-content">
+              <div class="admin-chart" data-admin-signup-chart></div>
+              <p class="list-status" data-admin-signup-summary>—</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div><h2 class="card-title">Account health</h2><p class="card-description">Accounts needing attention.</p></div></div>
+            <div class="card-content">
+              <div class="admin-health-list">
+                <div class="admin-health-row"><span>Pending password reset</span><strong data-admin-health-reset>0</strong></div>
+                <div class="admin-health-row"><span>Never signed in</span><strong data-admin-health-never>0</strong></div>
+                <div class="admin-health-row"><span>Dormant &gt; 90 days</span><strong data-admin-health-dormant>0</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><h2 class="card-title">Account status</h2><p class="card-description">Active, disabled, and suspended accounts.</p></div></div>
+          <div class="card-content">
+            <div class="admin-status-bar" data-admin-status-bar>
+              <span class="admin-status-segment admin-status-active" data-admin-status-active-bar></span>
+              <span class="admin-status-segment admin-status-disabled" data-admin-status-disabled-bar></span>
+              <span class="admin-status-segment admin-status-suspended" data-admin-status-suspended-bar></span>
+            </div>
+            <div class="admin-status-legend">
+              <span><i class="admin-status-dot admin-status-active"></i>Active <strong data-admin-status-active>0</strong></span>
+              <span><i class="admin-status-dot admin-status-disabled"></i>Disabled <strong data-admin-status-disabled>0</strong></span>
+              <span><i class="admin-status-dot admin-status-suspended"></i>Suspended <strong data-admin-status-suspended>0</strong></span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><h2 class="card-title">Quick actions</h2><p class="card-description">Jump to the most common admin tasks.</p></div></div>
+          <div class="card-content">
+            <div class="admin-quick-actions">
+              <a class="admin-quick-action" href="#/admin/users"><svg class="icon" aria-hidden="true"><use href="#icon-users"></use></svg><span>Manage users</span></a>
+              <a class="admin-quick-action" href="#/admin/create-user"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>Create user</span></a>
+              <a class="admin-quick-action" href="#/admin/access"><svg class="icon" aria-hidden="true"><use href="#icon-lock"></use></svg><span>Access control</span></a>
+              <a class="admin-quick-action" href="#/admin/audit"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg><span>Audit logs</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><h2 class="card-title">Backup</h2><p class="card-description">Create a server-side snapshot now.</p></div><span class="badge badge-neutral" data-admin-backup-last>No snapshot yet</span></div>
+          <div class="card-content">
+            <div class="admin-backup">
+              <button class="button button-secondary" type="button" data-admin-backup>Create backup snapshot</button>
+              <p class="field-hint" data-admin-backup-status>Requires PAYNOTE_BACKUP_DIR on the server.</p>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><h2 class="card-title">Recent activity</h2><p class="card-description">Latest admin audit events.</p></div><a class="button button-secondary button-small" href="#/admin/audit">View all</a></div>
+          <div class="card-content">
+            <div class="admin-recent" data-admin-recent></div>
+            <p class="list-status" data-admin-recent-empty hidden>No admin activity yet.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><h2 class="card-title">Registration</h2><p class="card-description">Public account creation status.</p></div><span class="badge badge-neutral" data-admin-signup-badge>Loading…</span></div>
+          <div class="card-content"><p class="list-status" data-admin-signup-status>Loading…</p></div>
+        </div>
+      </section><section class="page" data-route="/admin/users" aria-labelledby="admin-users-title" hidden>
+  <div class="page-header"><div><h1 class="page-title" id="admin-users-title">User Management</h1><p class="page-description">View accounts, status, and registration dates.</p></div><p class="field-hint" data-admin-status></p></div>
+  <div class="card">
+    <div class="card-content">
+      <div class="list-toolbar list-toolbar-wrap" role="search">
+        <label class="field field-grow"><span class="field-label">Search users</span><input class="input" type="search" placeholder="Name or email" autocomplete="off" spellcheck="false" data-admin-user-search /></label>
+        <label class="field"><span class="field-label">Role</span><select class="input" data-admin-user-role><option value="">All roles</option><option value="admin">Admin</option><option value="user">User</option></select></label>
+        <label class="field"><span class="field-label">Status</span><select class="input" data-admin-user-status><option value="">All statuses</option><option value="active">Active</option><option value="disabled">Disabled</option><option value="suspended">Suspended</option></select></label>
+        <label class="field"><span class="field-label">Password reset</span><select class="input" data-admin-user-reset><option value="">All</option><option value="required">Required</option><option value="ok">Not required</option></select></label>
+        <label class="field"><span class="field-label">Sort</span><select class="input" data-admin-user-sort><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name</option><option value="login">Last login</option></select></label>
+      </div>
+      <p class="field-hint" data-admin-user-count>—</p>
+      <div class="admin-users" data-admin-users></div>
+    </div>
+  </div>
+</section><section class="page" data-route="/admin/create-user" aria-labelledby="admin-create-title" hidden><div class="page-header"><div><h1 class="page-title" id="admin-create-title">Create User</h1><p class="page-description">Create an account manually and share a temporary password securely.</p></div></div><div class="card"><div class="card-content"><form class="form" data-admin-create-form><div class="form-grid"><label class="field"><span class="field-label">Name</span><input class="input" name="name" type="text" maxlength="120" /></label><label class="field"><span class="field-label">Email</span><input class="input" name="email" type="email" required /></label><label class="field"><span class="field-label">Temporary password</span><input class="input" name="password" type="password" required minlength="8" /></label><label class="field"><span class="field-label">Role</span><select class="input" name="role"><option value="user">User</option><option value="admin">Admin</option></select></label></div><p class="field-hint">User will be required to change password after first sign-in.</p><div class="form-actions"><button class="button button-primary" type="submit">Create user</button></div></form></div></div></section><section class="page" data-route="/admin/access" aria-labelledby="admin-access-title" hidden><div class="page-header"><div><h1 class="page-title" id="admin-access-title">Access Control</h1><p class="page-description">Enable, disable, suspend, reactivate, or reset user access.</p></div></div><div class="card"><div class="card-content"><div class="admin-users" data-admin-access-users></div></div></div></section><section class="page" data-route="/admin/signup" aria-labelledby="admin-signup-title" hidden>
+  <div class="page-header"><div><h1 class="page-title" id="admin-signup-title">Registration Settings</h1><p class="page-description">Control public self-registration and the policy applied to new accounts.</p></div><span class="badge badge-neutral" data-admin-signup-state>Loading…</span></div>
+  <div class="stat-grid admin-signup-stats">
+    <div class="stat">
+      <span class="stat-value" data-admin-signup-stat-status>—</span>
+      <span class="stat-label">Registration</span>
+      <span class="stat-detail">Public signup</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" data-admin-signup-stat-capacity>—</span>
+      <span class="stat-label">Capacity</span>
+      <span class="stat-detail">Current availability</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" data-admin-signup-stat-max>—</span>
+      <span class="stat-label">Max accounts</span>
+      <span class="stat-detail">Account cap</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" data-admin-signup-stat-rate>—</span>
+      <span class="stat-label">Rate limit</span>
+      <span class="stat-detail">Per IP / hour</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" data-admin-signup-stat-domains>—</span>
+      <span class="stat-label">Domains</span>
+      <span class="stat-detail">Allowed email domains</span>
+    </div>
+  </div>
+  <div class="admin-signup-grid">
+    <div class="card">
+      <div class="card-header"><div><h2 class="card-title">Public registration</h2><p class="card-description">Allow visitors to create their own accounts.</p></div><svg class="card-icon" aria-hidden="true"><use href="#icon-users"></use></svg></div>
+      <div class="card-content">
+        <label class="toggle-row"><input type="checkbox" data-admin-signup /><span>Allow public account creation</span></label>
+        <p class="field-hint" data-admin-signup-open>Loading…</p>
+        <p class="field-hint">When disabled, only admins can create accounts. Existing users can still sign in.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><h2 class="card-title">Signup link</h2><p class="card-description">Share this URL with people who should register.</p></div><svg class="card-icon" aria-hidden="true"><use href="#icon-layers"></use></svg></div>
+      <div class="card-content">
+        <div class="admin-copy-row">
+          <input class="input" type="text" readonly aria-label="Signup link" data-admin-signup-link />
+          <button class="button button-secondary" type="button" data-admin-signup-copy>Copy</button>
+        </div>
+        <p class="field-hint" data-admin-signup-copy-status></p>
+      </div>
+    </div>
+  </div>
+  <div class="admin-signup-policy-grid">
+    <div class="card">
+      <div class="card-header"><div><h2 class="card-title">Signup policy</h2><p class="card-description">Limits and guidance applied to self-registration.</p></div><svg class="card-icon" aria-hidden="true"><use href="#icon-settings"></use></svg></div>
+      <div class="card-content">
+        <form class="form" data-admin-signup-form>
+          <h3 class="admin-system-group-title">Message</h3>
+          <label class="field">
+            <span class="field-label">Signup notice</span>
+            <textarea class="input input-textarea" maxlength="500" data-admin-signup-notice placeholder="Optional message shown to people creating an account"></textarea>
+            <span class="field-hint">Shown at the top of the signup form.</span>
+          </label>
+          <h3 class="admin-system-group-title">Limits</h3>
+          <div class="form-grid">
+            <label class="field">
+              <span class="field-label">Allowed email domains</span>
+              <input class="input" type="text" data-admin-signup-domains placeholder="example.com, company.org" />
+              <span class="field-hint">Leave blank to allow any email domain.</span>
+            </label>
+            <label class="field">
+              <span class="field-label">Max accounts</span>
+              <input class="input" type="number" min="0" max="100000" step="1" data-admin-signup-max-users />
+              <span class="field-hint">0 means unlimited.</span>
+            </label>
+            <label class="field">
+              <span class="field-label">Rate limit per hour</span>
+              <input class="input" type="number" min="1" max="1000" step="1" data-admin-signup-rate-limit />
+              <span class="field-hint">Registration attempts per IP address.</span>
+            </label>
+          </div>
+          <p class="form-error" data-admin-signup-error role="alert" hidden></p>
+          <div class="form-actions"><button class="button button-primary" type="submit">Save policy</button></div>
+        </form>
+      </div>
+    </div>
+    <div class="card admin-signup-preview-card">
+      <div class="card-header"><div><h2 class="card-title">Preview</h2><p class="card-description">What people will see on the signup screen.</p></div><svg class="card-icon" aria-hidden="true"><use href="#icon-eye"></use></svg></div>
+      <div class="card-content"><div class="admin-signup-preview" data-admin-signup-preview>Loading…</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header"><div><h2 class="card-title">Recent self-registrations</h2><p class="card-description">Accounts created through the public signup form.</p></div><div class="card-actions"><button class="button button-secondary button-small" type="button" data-admin-signup-recent-refresh>Refresh</button></div></div>
+    <div class="card-content">
+      <p class="field-hint" data-admin-signup-recent-count>Loading…</p>
+      <div class="admin-recent" data-admin-signup-recent></div>
+      <p class="list-status" data-admin-signup-recent-empty hidden>No self-registrations yet.</p>
+    </div>
+  </div>
+</section><section class="page" data-route="/admin/audit" aria-labelledby="admin-audit-title" hidden>
+  <div class="page-header"><div><h1 class="page-title" id="admin-audit-title">Audit Logs</h1><p class="page-description">Recent admin actions.</p></div><div class="page-actions"><button class="button button-secondary" type="button" data-admin-audit-export>Export CSV</button><button class="button button-secondary" type="button" data-admin-audit-refresh>Refresh</button></div></div>
+  <div class="card">
+    <div class="card-content">
+      <div class="list-toolbar list-toolbar-wrap" role="search">
+        <label class="field field-grow"><span class="field-label">Search</span><input class="input" type="search" placeholder="Action, actor, target, details" autocomplete="off" spellcheck="false" data-admin-audit-search /></label>
+        <label class="field"><span class="field-label">Action</span><select class="input" data-admin-audit-action><option value="">All actions</option></select></label>
+        <label class="field"><span class="field-label">Actor</span><input class="input" type="text" placeholder="Actor user ID" autocomplete="off" spellcheck="false" data-admin-audit-actor /></label>
+      </div>
+      <p class="field-hint" data-admin-audit-count>—</p>
+      <div class="table-scroll"><table class="table"><thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Target</th><th>Details</th></tr></thead><tbody data-admin-audit-body></tbody></table></div>
+      <p class="list-status" data-admin-audit-empty hidden>No audit events yet.</p>
+      <div class="admin-audit-more"><button class="button button-secondary" type="button" data-admin-audit-loadmore hidden>Load more</button></div>
+    </div>
+  </div>
+</section><section class="page" data-route="/admin/system" aria-labelledby="admin-system-title" hidden>
+          <div class="page-header">
+            <div>
+              <h1 class="page-title" id="admin-system-title">System Settings</h1>
+              <p class="page-description">Server diagnostics, database health, and security posture.</p>
+            </div>
+            <div class="admin-system-actions">
+              <span class="badge badge-neutral" data-admin-system-health>Checking…</span>
+              <button class="button button-secondary button-small" type="button" data-admin-system-refresh>Refresh</button>
+            </div>
+          </div>
+          <div class="stat-grid admin-system-stats">
+            <div class="stat">
+              <span class="stat-value" data-admin-system-uptime>—</span>
+              <span class="stat-label">Uptime</span>
+              <span class="stat-detail">Since last restart</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" data-admin-system-memory>—</span>
+              <span class="stat-label">Memory</span>
+              <span class="stat-detail">Resident set</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" data-admin-system-size>—</span>
+              <span class="stat-label">Database</span>
+              <span class="stat-detail">On-disk size</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" data-admin-system-count-users>—</span>
+              <span class="stat-label">Users</span>
+              <span class="stat-detail">Registered accounts</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" data-admin-system-count-receipts>—</span>
+              <span class="stat-label">Receipts</span>
+              <span class="stat-detail">Issued records</span>
+            </div>
+          </div>
+          <div class="admin-system-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">System Information</h2>
+                  <p class="card-description">Build, runtime, and clock.</p>
+                </div>
+                <svg class="card-icon" aria-hidden="true"><use href="#icon-monitor"></use></svg>
+              </div>
+              <div class="card-content">
+                <dl class="info-list">
+                  <div class="info-row"><dt>App version</dt><dd data-admin-system-app-version>—</dd></div>
+                  <div class="info-row"><dt>Build mode</dt><dd data-admin-system-mode>—</dd></div>
+                  <div class="info-row"><dt>Built at</dt><dd data-admin-system-built>—</dd></div>
+                  <div class="info-row"><dt>Node runtime</dt><dd data-admin-system-node>—</dd></div>
+                  <div class="info-row"><dt>Platform</dt><dd data-admin-system-platform>—</dd></div>
+                  <div class="info-row"><dt>Server time</dt><dd data-admin-system-server-time>—</dd></div>
+                </dl>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Database</h2>
+                  <p class="card-description">Storage engine and record counts.</p>
+                </div>
+                <svg class="card-icon" aria-hidden="true"><use href="#icon-database"></use></svg>
+              </div>
+              <div class="card-content">
+                <dl class="info-list">
+                  <div class="info-row"><dt>Path</dt><dd class="mono" data-admin-system-db-path>—</dd></div>
+                  <div class="info-row"><dt>Schema version</dt><dd data-admin-system-schema>—</dd></div>
+                  <div class="info-row"><dt>Journal mode</dt><dd data-admin-system-journal>—</dd></div>
+                  <div class="info-row"><dt>Customers</dt><dd data-admin-system-count-customers>—</dd></div>
+                  <div class="info-row"><dt>Properties</dt><dd data-admin-system-count-properties>—</dd></div>
+                  <div class="info-row"><dt>Sessions</dt><dd data-admin-system-count-sessions>—</dd></div>
+                  <div class="info-row"><dt>Audit events</dt><dd data-admin-system-count-audit>—</dd></div>
+                </dl>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Security posture</h2>
+                  <p class="card-description">Transport, session, and backup safeguards.</p>
+                </div>
+                <svg class="card-icon" aria-hidden="true"><use href="#icon-shield"></use></svg>
+              </div>
+              <div class="card-content">
+                <h3 class="admin-system-group-title">Session &amp; transport</h3>
+                <div class="admin-system-checks">
+                  <div class="admin-system-check"><span class="admin-system-check-label">Session cookie</span><span class="badge" data-admin-sec-cookies>—</span></div>
+                  <div class="admin-system-check"><span class="admin-system-check-label">Secure cookies</span><span class="badge" data-admin-sec-secure>—</span></div>
+                  <div class="admin-system-check"><span class="admin-system-check-label">Trust proxy</span><span class="badge" data-admin-sec-proxy>—</span></div>
+                  <div class="admin-system-check"><span class="admin-system-check-label">CORS</span><span class="badge" data-admin-sec-cors>—</span></div>
+                  <div class="admin-system-check"><span class="admin-system-check-label">Session TTL</span><span class="admin-system-check-value" data-admin-sec-session>—</span></div>
+                </div>
+
+                <h3 class="admin-system-group-title">Backups</h3>
+                <div class="admin-system-checks">
+                  <div class="admin-system-check"><span class="admin-system-check-label">Encryption key</span><span class="badge" data-admin-sec-backup-key>—</span></div>
+                  <div class="admin-system-check"><span class="admin-system-check-label">Backup directory</span><span class="badge" data-admin-sec-backup-dir>—</span></div>
+                </div>
+
+                <h3 class="admin-system-group-title">Access &amp; auth</h3>
+                <div class="admin-system-checks">
+                  <div class="admin-system-check"><span class="admin-system-check-label">Admin allowlist</span><span class="admin-system-check-value" data-admin-sec-admin-emails>—</span></div>
+                  <div class="admin-system-check"><span class="admin-system-check-label">Password hashing</span><span class="admin-system-check-value" data-admin-sec-password>—</span></div>
+                  <div class="admin-system-check"><span class="admin-system-check-label">Login rate limit</span><span class="admin-system-check-value" data-admin-sec-rate-login>—</span></div>
+                  <div class="admin-system-check"><span class="admin-system-check-label">Registration rate limit</span><span class="admin-system-check-value" data-admin-sec-rate-register>—</span></div>
+                  <div class="admin-system-check"><span class="admin-system-check-label">Public signup</span><span class="admin-system-check-value" data-admin-system-signup>—</span></div>
+                </div>
+
+                <p class="form-error" data-admin-system-error hidden></p>
+              </div>
+            </div>
+          </div>
+        </section></main><div class="modal" data-admin-reset-modal hidden>
+      <div class="modal-backdrop" data-admin-reset-cancel></div>
+        <form class="modal-card admin-reset-card" data-admin-reset-form role="dialog" aria-modal="true" aria-labelledby="admin-reset-title">
+          <div class="admin-reset-header">
+            <span class="admin-reset-icon" aria-hidden="true"><svg class="icon"><use href="#icon-lock"></use></svg></span>
+            <div>
+              <h2 class="card-title" id="admin-reset-title">Reset password</h2>
+              <p class="card-description" data-admin-reset-description>Set a temporary password for this account.</p>
+            </div>
+          </div>
+          <div class="admin-reset-target">
+            <svg class="icon" aria-hidden="true"><use href="#icon-users"></use></svg>
+            <span class="admin-reset-target-label">Account</span>
+            <span class="admin-reset-target-email" data-admin-reset-email>—</span>
+          </div>
+          <div class="field">
+            <div class="admin-reset-field-head">
+              <span class="field-label">Temporary password</span>
+              <button class="button button-secondary button-small" type="button" data-admin-reset-generate>Generate</button>
+            </div>
+            <input class="input admin-reset-input" type="text" autocomplete="new-password" minlength="8" required aria-label="Temporary password" data-admin-reset-input />
+          </div>
+          <p class="admin-reset-hint"><svg class="icon" aria-hidden="true"><use href="#icon-shield"></use></svg><span>The user must change this after signing in. Use at least 8 characters, including a letter and a number.</span></p>
+          <p class="form-error" data-admin-reset-error role="alert" hidden></p>
+          <div class="form-actions">
+            <button class="button button-secondary" type="button" data-admin-reset-cancel>Cancel</button>
+            <button class="button button-primary" type="submit" data-admin-reset-submit>Reset password</button>
+          </div>
+        </form>
+    </div>
+    <div class="modal" data-admin-name-modal hidden>
+      <div class="modal-backdrop" data-admin-name-cancel></div>
+      <form class="modal-card" data-admin-name-form role="dialog" aria-modal="true" aria-labelledby="admin-name-title">
+        <div>
+          <h2 class="card-title" id="admin-name-title">Edit name</h2>
+          <p class="card-description" data-admin-name-description>Update the display name for this account.</p>
+        </div>
+        <label class="field">
+          <span class="field-label">Display name</span>
+          <input class="input" type="text" maxlength="120" autocomplete="off" data-admin-name-input />
+        </label>
+        <p class="form-error" data-admin-name-error role="alert" hidden></p>
+        <div class="form-actions">
+          <button class="button button-secondary" type="button" data-admin-name-cancel>Cancel</button>
+          <button class="button button-primary" type="submit" data-admin-name-submit>Save name</button>
+        </div>
+      </form>
+    </div></div></div>
+
+    <dialog
+      class="app-dialog"
+      data-settings-profile-dialog
+      aria-labelledby="settings-profile-dialog-title"
+    >
+      <div class="app-dialog-panel">
+        <h2 class="card-title" id="settings-profile-dialog-title">Switch workspace</h2>
+        <p class="card-description" data-settings-profile-dialog-message></p>
+        <div class="form-actions">
+          <button
+            class="button button-primary"
+            type="button"
+            data-settings-profile-dialog-confirm
+          >
+            Switch workspace
+          </button>
+          <button
+            class="button button-secondary"
+            type="button"
+            data-settings-profile-dialog-cancel
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

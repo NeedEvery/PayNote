@@ -68,6 +68,22 @@
           <path d="M3 3v18h18"></path>
           <path d="m7 15 4-4 3 3 5-6"></path>
         </symbol>
+        <symbol id="icon-note" viewBox="0 0 24 24">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"></path>
+        </symbol>
+        <symbol id="icon-bank" viewBox="0 0 24 24">
+          <path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M2 9l10-5 10 5"></path>
+          <path d="M4 9h16v2H4z"></path>
+        </symbol>
+        <symbol id="icon-income" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="m8 12 4-4 4 4M12 16V8"></path>
+        </symbol>
+        <symbol id="icon-expense" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="m16 12-4 4-4-4M12 8v8"></path>
+        </symbol>
         <symbol id="icon-database" viewBox="0 0 24 24">
           <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
           <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path>
@@ -186,9 +202,9 @@
 
         <nav class="nav" aria-label="Primary">
           <a class="nav-link" href="#/" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-dashboard"></use></svg><span>Dashboard</span></a>
-          <a class="nav-link" href="#/receipts" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg><span>Receipts</span></a>
-          <a class="nav-link" href="#/income" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>Income</span></a>
-          <a class="nav-link" href="#/expenses" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-note"></use></svg><span>Expenses</span></a>
+          <a class="nav-link" href="#/receipts" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-receipt"></use></svg><span>Receipts</span></a>
+          <a class="nav-link" href="#/income" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-income"></use></svg><span>Income</span></a>
+          <a class="nav-link" href="#/expenses" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-expense"></use></svg><span>Expenses</span></a>
           <a class="nav-link" href="#/loans" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-bank"></use></svg><span>Loans</span></a>
           <a class="nav-link" href="#/contacts" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-users"></use></svg><span>Contacts</span></a>
           <a class="nav-link" href="#/properties" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg><span>Properties</span></a>
@@ -1022,17 +1038,174 @@
             <div class="print-only" data-print-receipt aria-hidden="true"></div>
           </section>
 
-                    <section class="page" id="page-income" data-route="/income" aria-labelledby="income-title" hidden>
-            <div class="page-header page-header-row"><div><p class="page-overline">Money In</p><h1 class="page-title" id="income-title">Income</h1><p class="page-description">Record income beyond receipts. Receipt payments are counted automatically.</p></div><div class="page-actions"><button class="button button-primary" type="button" data-income-new><span>Add income</span></button></div></div>
-            <div class="card"><div class="card-content"><p class="form-hint" data-income-msg hidden></p><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Category</th><th>Contact</th><th>Amount</th><th>Method</th><th>Source</th><th></th></tr></thead><tbody data-income-rows><tr class="table-empty-row"><td colspan="7">No income records yet.</td></tr></tbody></table></div></div></div>
-            <dialog class="modal" data-income-dialog><form class="form" data-income-form method="dialog"><h2 class="card-title">Income</h2><div class="form-grid"><label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-income-date></label><label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required></label><label class="field"><span class="field-label">Amount</span><input class="input" name="amount" type="number" min="0" step="0.01" required></label><label class="field"><span class="field-label">Payment method</span><select class="input" name="paymentMethod"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option><option value="cheque">Cheque</option><option value="card">Card</option><option value="other">Other</option></select></label><label class="field"><span class="field-label">Contact</span><select class="input" name="contactId" data-income-contact><option value="">None</option></select></label><label class="field"><span class="field-label">Description</span><input class="input" name="description" type="text"></label></div><label class="field"><span class="field-label">Notes</span><textarea class="input" name="notes" rows="2"></textarea></label><div class="form-actions"><button class="button button-primary" type="submit">Save</button><button class="button button-secondary" type="button" data-income-cancel>Cancel</button></div></form></dialog>
+                              <section class="page" id="page-income" data-route="/income" aria-labelledby="income-title" hidden>
+            <div class="page-header page-header-row">
+              <div>
+                <p class="page-overline">Money In</p>
+                <h1 class="page-title" id="income-title">Income</h1>
+                <p class="page-description">Record money received, track categories and accounts, and review searchable income history.</p>
+              </div>
+              <div class="page-actions">
+                <button class="button button-primary" type="button" data-income-new><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>Add income</span></button>
+              </div>
+            </div>
+
+            <div class="finance-summary-grid">
+              <article class="card finance-summary-card"><div class="card-content"><p class="metric-label">Total income</p><p class="metric-value" data-income-total>₹0.00</p><p class="metric-meta">Visible records</p></div></article>
+              <article class="card finance-summary-card"><div class="card-content"><p class="metric-label">Records</p><p class="metric-value" data-income-count>0</p><p class="metric-meta">Manual + receipt-synced</p></div></article>
+              <article class="card finance-summary-card"><div class="card-content"><p class="metric-label">This month</p><p class="metric-value" data-income-month>₹0.00</p><p class="metric-meta">Current month total</p></div></article>
+            </div>
+
+            <div class="card">
+              <div class="card-header finance-card-header">
+                <div>
+                  <p class="card-eyebrow">History</p>
+                  <h2 class="card-title">Income records</h2>
+                  <p class="card-description">Search by contact, category, source, or notes and filter by account.</p>
+                </div>
+              </div>
+              <div class="card-content">
+                <div class="finance-toolbar">
+                  <label class="field finance-filter"><span class="field-label">Search</span><input class="input" type="search" placeholder="Search description, contact, receipt..." data-income-search></label>
+                  <label class="field finance-filter"><span class="field-label">Category</span><input class="input" type="text" placeholder="Any category" data-income-category-filter list="income-category-options"></label>
+                  <label class="field finance-filter"><span class="field-label">Account</span><input class="input" type="text" placeholder="Any account" data-income-account-filter list="account-options"></label>
+                </div>
+                <p class="form-error" data-income-msg hidden></p>
+                <div class="table-wrap">
+                  <table class="data-table finance-table">
+                    <thead><tr><th>Date</th><th>Category</th><th>Contact</th><th>Account</th><th class="align-right">Amount</th><th>Method</th><th>Source</th><th class="align-right">Actions</th></tr></thead>
+                    <tbody data-income-rows><tr class="table-empty-row"><td colspan="8">No income records yet.</td></tr></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <dialog class="modal finance-dialog" data-income-dialog>
+              <form class="form finance-form" data-income-form method="dialog">
+                <div class="finance-dialog-header">
+                  <div>
+                    <p class="card-eyebrow">Money In</p>
+                    <h2 class="card-title" data-income-dialog-title>Add income</h2>
+                    <p class="card-description">Record money received with category, account, and contact details.</p>
+                  </div>
+                  <button class="button button-secondary button-small" type="button" data-income-cancel>Close</button>
+                </div>
+                <div class="finance-form-section">
+                  <p class="finance-form-section-title">Transaction details</p>
+                  <div class="form-grid">
+                    <label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-income-date></label>
+                    <label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required placeholder="e.g. Rent, Sale, Service" list="income-category-options"></label>
+                    <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>
+                    <label class="field"><span class="field-label">Account</span><input class="input" name="account" type="text" placeholder="Cash / Bank / UPI wallet" data-income-account list="account-options"></label>
+                  </div>
+                </div>
+                <div class="finance-form-section">
+                  <p class="finance-form-section-title">Payment & contact</p>
+                  <div class="form-grid">
+                    <label class="field"><span class="field-label">Payment method</span><select class="input" name="paymentMethod"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank transfer</option><option value="cheque">Cheque</option><option value="card">Card</option><option value="other">Other</option></select></label>
+                    <label class="field"><span class="field-label">Contact</span><select class="input" name="contactId" data-income-contact><option value="">None</option></select></label>
+                    <label class="field field-span-2"><span class="field-label">Description</span><input class="input" name="description" type="text" placeholder="Optional short description"></label>
+                  </div>
+                </div>
+                <div class="finance-form-section">
+                  <p class="finance-form-section-title">Notes</p>
+                  <label class="field"><span class="field-label">Internal notes</span><textarea class="input" name="notes" rows="3" placeholder="Optional notes for this income record"></textarea></label>
+                </div>
+                <p class="form-error" data-income-form-msg hidden></p>
+                <div class="form-actions finance-form-actions">
+                  <button class="button button-secondary" type="button" data-income-cancel>Cancel</button>
+                  <button class="button button-primary" type="submit" data-income-submit>Save income</button>
+                </div>
+                <datalist id="income-category-options"><option value="Rent"></option><option value="Sale"></option><option value="Service"></option><option value="Salary"></option><option value="Commission"></option><option value="Deposit"></option><option value="Other"></option></datalist>
+                <datalist id="account-options"><option value="Cash"></option><option value="Bank"></option><option value="UPI"></option><option value="Wallet"></option></datalist>
+              </form>
+            </dialog>
           </section>
-          <section class="page" id="page-expenses" data-route="/expenses" aria-labelledby="expenses-title" hidden>
-            <div class="page-header page-header-row"><div><p class="page-overline">Money Out</p><h1 class="page-title" id="expenses-title">Expenses</h1><p class="page-description">Record and categorize spending.</p></div><div class="page-actions"><button class="button button-primary" type="button" data-expense-new><span>Add expense</span></button></div></div>
-            <div class="card"><div class="card-content"><p class="form-hint" data-expense-msg hidden></p><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Category</th><th>Contact</th><th>Amount</th><th>Method</th><th>Description</th><th></th></tr></thead><tbody data-expense-rows><tr class="table-empty-row"><td colspan="7">No expense records yet.</td></tr></tbody></table></div></div></div>
-            <dialog class="modal" data-expense-dialog><form class="form" data-expense-form method="dialog"><h2 class="card-title">Expense</h2><div class="form-grid"><label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-expense-date></label><label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required></label><label class="field"><span class="field-label">Amount</span><input class="input" name="amount" type="number" min="0" step="0.01" required></label><label class="field"><span class="field-label">Payment method</span><select class="input" name="paymentMethod"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option><option value="cheque">Cheque</option><option value="card">Card</option><option value="other">Other</option></select></label><label class="field"><span class="field-label">Contact</span><select class="input" name="contactId" data-expense-contact><option value="">None</option></select></label><label class="field"><span class="field-label">Description</span><input class="input" name="description" type="text"></label></div><label class="field"><span class="field-label">Notes</span><textarea class="input" name="notes" rows="2"></textarea></label><div class="form-actions"><button class="button button-primary" type="submit">Save</button><button class="button button-secondary" type="button" data-expense-cancel>Cancel</button></div></form></dialog>
+
+<section class="page" id="page-expenses" data-route="/expenses" aria-labelledby="expenses-title" hidden>
+            <div class="page-header page-header-row">
+              <div>
+                <p class="page-overline">Money Out</p>
+                <h1 class="page-title" id="expenses-title">Expenses</h1>
+                <p class="page-description">Record spending, categorize it, and keep a searchable expense history.</p>
+              </div>
+              <div class="page-actions">
+                <button class="button button-primary" type="button" data-expense-new><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>Add expense</span></button>
+              </div>
+            </div>
+
+            <div class="finance-summary-grid">
+              <article class="card finance-summary-card"><div class="card-content"><p class="metric-label">Total expenses</p><p class="metric-value" data-expense-total>₹0.00</p><p class="metric-meta">Visible records</p></div></article>
+              <article class="card finance-summary-card"><div class="card-content"><p class="metric-label">Records</p><p class="metric-value" data-expense-count>0</p><p class="metric-meta">Manual expense entries</p></div></article>
+              <article class="card finance-summary-card"><div class="card-content"><p class="metric-label">This month</p><p class="metric-value" data-expense-month>₹0.00</p><p class="metric-meta">Current month total</p></div></article>
+            </div>
+
+            <div class="card">
+              <div class="card-header finance-card-header">
+                <div>
+                  <p class="card-eyebrow">History</p>
+                  <h2 class="card-title">Expense records</h2>
+                  <p class="card-description">Search by contact, category, description, or notes and filter by account.</p>
+                </div>
+              </div>
+              <div class="card-content">
+                <div class="finance-toolbar">
+                  <label class="field finance-filter"><span class="field-label">Search</span><input class="input" type="search" placeholder="Search description, contact, notes..." data-expense-search></label>
+                  <label class="field finance-filter"><span class="field-label">Category</span><input class="input" type="text" placeholder="Any category" data-expense-category-filter list="expense-category-options"></label>
+                  <label class="field finance-filter"><span class="field-label">Account</span><input class="input" type="text" placeholder="Any account" data-expense-account-filter list="account-options"></label>
+                </div>
+                <p class="form-error" data-expense-msg hidden></p>
+                <div class="table-wrap">
+                  <table class="data-table finance-table">
+                    <thead><tr><th>Date</th><th>Category</th><th>Contact</th><th>Account</th><th class="align-right">Amount</th><th>Method</th><th>Source</th><th class="align-right">Actions</th></tr></thead>
+                    <tbody data-expense-rows><tr class="table-empty-row"><td colspan="8">No expense records yet.</td></tr></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <dialog class="modal finance-dialog" data-expense-dialog>
+              <form class="form finance-form" data-expense-form method="dialog">
+                <div class="finance-dialog-header">
+                  <div>
+                    <p class="card-eyebrow">Money Out</p>
+                    <h2 class="card-title" data-expense-dialog-title>Add expense</h2>
+                    <p class="card-description">Record spending with category, account, and payment details.</p>
+                  </div>
+                  <button class="button button-secondary button-small" type="button" data-expense-cancel>Close</button>
+                </div>
+                <div class="finance-form-section">
+                  <p class="finance-form-section-title">Transaction details</p>
+                  <div class="form-grid">
+                    <label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-expense-date></label>
+                    <label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required placeholder="e.g. Utilities, Supplies" list="expense-category-options"></label>
+                    <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>
+                    <label class="field"><span class="field-label">Account</span><input class="input" name="account" type="text" placeholder="Cash / Bank / UPI wallet" data-expense-account list="account-options"></label>
+                  </div>
+                </div>
+                <div class="finance-form-section">
+                  <p class="finance-form-section-title">Payment & contact</p>
+                  <div class="form-grid">
+                    <label class="field"><span class="field-label">Payment method</span><select class="input" name="paymentMethod"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank transfer</option><option value="cheque">Cheque</option><option value="card">Card</option><option value="other">Other</option></select></label>
+                    <label class="field"><span class="field-label">Contact</span><select class="input" name="contactId" data-expense-contact><option value="">None</option></select></label>
+                    <label class="field field-span-2"><span class="field-label">Description</span><input class="input" name="description" type="text" placeholder="Optional short description"></label>
+                  </div>
+                </div>
+                <div class="finance-form-section">
+                  <p class="finance-form-section-title">Notes</p>
+                  <label class="field"><span class="field-label">Internal notes</span><textarea class="input" name="notes" rows="3" placeholder="Optional notes for this expense record"></textarea></label>
+                </div>
+                <p class="form-error" data-expense-form-msg hidden></p>
+                <div class="form-actions finance-form-actions">
+                  <button class="button button-secondary" type="button" data-expense-cancel>Cancel</button>
+                  <button class="button button-primary" type="submit" data-expense-submit>Save expense</button>
+                </div>
+                <datalist id="expense-category-options"><option value="Rent"></option><option value="Utilities"></option><option value="Supplies"></option><option value="Maintenance"></option><option value="Salary"></option><option value="Transport"></option><option value="Food"></option><option value="Other"></option></datalist>
+              </form>
+            </dialog>
           </section>
-          <section class="page" id="page-loans" data-route="/loans" aria-labelledby="loans-title" hidden>
+
+<section class="page" id="page-loans" data-route="/loans" aria-labelledby="loans-title" hidden>
             <div class="page-header page-header-row"><div><p class="page-overline">Receivables &amp; Payables</p><h1 class="page-title" id="loans-title">Loans</h1><p class="page-description">Track money lent, borrowed, and repayments.</p></div><div class="page-actions"><button class="button button-primary" type="button" data-loan-new><span>Add loan</span></button></div></div>
             <div class="card"><div class="card-content"><p class="form-hint" data-loan-msg hidden></p><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Type</th><th>Contact</th><th>Principal</th><th>Outstanding</th><th>Status</th><th></th></tr></thead><tbody data-loan-rows><tr class="table-empty-row"><td colspan="7">No loan records yet.</td></tr></tbody></table></div></div></div>
             <dialog class="modal" data-loan-dialog><form class="form" data-loan-form method="dialog"><h2 class="card-title">Loan</h2><div class="form-grid"><label class="field"><span class="field-label">Direction</span><select class="input" name="direction"><option value="lent">Lent (receivable)</option><option value="borrowed">Borrowed (payable)</option></select></label><label class="field"><span class="field-label">Contact</span><select class="input" name="contactId" data-loan-contact><option value="">None</option></select></label><label class="field"><span class="field-label">Principal amount</span><input class="input" name="amount" type="number" min="0" step="0.01" required></label><label class="field"><span class="field-label">Start date</span><input class="input" name="startDate" type="date" required data-loan-date></label><label class="field"><span class="field-label">Due date</span><input class="input" name="dueDate" type="date"></label><label class="field"><span class="field-label">Status</span><select class="input" name="status"><option value="active">Active</option><option value="repaid">Repaid</option><option value="defaulted">Defaulted</option></select></label></div><label class="field"><span class="field-label">Notes</span><textarea class="input" name="notes" rows="2"></textarea></label><div class="form-actions"><button class="button button-primary" type="submit">Save</button><button class="button button-secondary" type="button" data-loan-cancel>Cancel</button></div></form></dialog>

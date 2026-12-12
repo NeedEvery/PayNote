@@ -89,6 +89,14 @@
           <circle cx="12" cy="12" r="9"></circle>
           <path d="m16 12-4 4-4-4M12 8v8"></path>
         </symbol>
+        <symbol id="icon-arrow-down-left" viewBox="0 0 24 24">
+          <path d="M17 7 7 17"></path>
+          <path d="M17 17H7V7"></path>
+        </symbol>
+        <symbol id="icon-arrow-up-right" viewBox="0 0 24 24">
+          <path d="m7 17 10-10"></path>
+          <path d="M7 7h10v10"></path>
+        </symbol>
         <symbol id="icon-database" viewBox="0 0 24 24">
           <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
           <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path>
@@ -555,14 +563,6 @@
                     <span class="field-error" data-receipt-field-error="receiptType" hidden></span>
                   </label>
                   <label class="field">
-                    <span class="field-label">Direction <span class="required">*</span></span>
-                    <select class="input" name="direction" data-receipt-input="direction">
-                      <option value="received" selected>Payment received</option>
-                      <option value="paid">Payment made</option>
-                    </select>
-                    <span class="field-error" data-receipt-field-error="direction" hidden></span>
-                  </label>
-                  <label class="field">
                     <span class="field-label">Status</span>
                     <select class="input" name="status" data-receipt-input="status">
                       <option value="draft">Draft</option>
@@ -573,6 +573,69 @@
                     </select>
                     <span class="field-error" data-receipt-field-error="status" hidden></span>
                   </label>
+                  <fieldset class="field transaction-type-field span-2">
+                    <legend class="field-label">
+                      Transaction Type <span class="required">*</span>
+                    </legend>
+                    <div class="transaction-type-options">
+                      <label class="transaction-type-card transaction-type-card-received">
+                        <input
+                          class="sr-only"
+                          type="radio"
+                          name="direction"
+                          value="received"
+                          data-receipt-input="direction"
+                          checked
+                        />
+                        <span class="transaction-type-card-inner">
+                          <span class="transaction-type-card-icon" aria-hidden="true">
+                            <svg class="icon">
+                              <use href="#icon-arrow-down-left"></use>
+                            </svg>
+                          </span>
+                          <span class="transaction-type-card-copy">
+                            <span class="transaction-type-card-title">Money Received</span>
+                            <span class="transaction-type-card-hint">
+                              Money coming in, such as rent, sales, or deposits.
+                            </span>
+                          </span>
+                          <span class="transaction-type-card-check" aria-hidden="true">
+                            <svg class="icon">
+                              <use href="#icon-check"></use>
+                            </svg>
+                          </span>
+                        </span>
+                      </label>
+                      <label class="transaction-type-card transaction-type-card-paid">
+                        <input
+                          class="sr-only"
+                          type="radio"
+                          name="direction"
+                          value="paid"
+                          data-receipt-input="direction"
+                        />
+                        <span class="transaction-type-card-inner">
+                          <span class="transaction-type-card-icon" aria-hidden="true">
+                            <svg class="icon">
+                              <use href="#icon-arrow-up-right"></use>
+                            </svg>
+                          </span>
+                          <span class="transaction-type-card-copy">
+                            <span class="transaction-type-card-title">Money Paid</span>
+                            <span class="transaction-type-card-hint">
+                              Money going out, such as purchases, bills, or refunds.
+                            </span>
+                          </span>
+                          <span class="transaction-type-card-check" aria-hidden="true">
+                            <svg class="icon">
+                              <use href="#icon-check"></use>
+                            </svg>
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+                    <span class="field-error" data-receipt-field-error="direction" hidden></span>
+                  </fieldset>
 
                   <div class="field">
                     <span class="field-label">Contact</span>
@@ -1398,32 +1461,83 @@
               </div>
             </div>
 
-            <dialog class="modal finance-dialog" data-account-dialog>
+            <dialog class="modal finance-dialog accounts-dialog" data-account-dialog>
               <form class="form finance-form" data-account-form method="dialog">
-                <div class="finance-dialog-header">
-                  <div>
-                    <p class="page-overline">Account</p>
-                    <h2 class="card-title" data-account-dialog-title>Add account</h2>
-                    <p class="card-description">Create an account with an opening balance.</p>
+                <div class="account-dialog-header">
+                  <div class="account-dialog-heading">
+                    <span class="account-dialog-icon" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span>
+                    <div>
+                      <p class="account-dialog-eyebrow">Account setup</p>
+                      <h2 class="card-title" data-account-dialog-title>Add account</h2>
+                      <p class="card-description" data-account-dialog-description>Create an account with an opening balance.</p>
+                    </div>
                   </div>
                   <button class="button button-secondary button-small" type="button" data-account-cancel>Close</button>
                 </div>
+
+                <fieldset class="account-type-picker">
+                  <legend>Account type</legend>
+                  <div class="account-type-options">
+                    <label class="account-type-option">
+                      <input type="radio" name="accountType" value="cash" checked data-account-type-option>
+                      <span class="account-type-option-body">
+                        <span class="account-type-option-icon account-type-cash" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span>
+                        <span class="account-type-option-copy"><strong>Cash</strong><small>Physical cash on hand</small></span>
+                      </span>
+                    </label>
+                    <label class="account-type-option">
+                      <input type="radio" name="accountType" value="bank" data-account-type-option>
+                      <span class="account-type-option-body">
+                        <span class="account-type-option-icon account-type-bank" aria-hidden="true"><svg class="icon"><use href="#icon-bank"></use></svg></span>
+                        <span class="account-type-option-copy"><strong>Bank</strong><small>Current or business bank</small></span>
+                      </span>
+                    </label>
+                    <label class="account-type-option">
+                      <input type="radio" name="accountType" value="savings" data-account-type-option>
+                      <span class="account-type-option-body">
+                        <span class="account-type-option-icon account-type-savings" aria-hidden="true"><svg class="icon"><use href="#icon-layers"></use></svg></span>
+                        <span class="account-type-option-copy"><strong>Savings</strong><small>Reserved savings balance</small></span>
+                      </span>
+                    </label>
+                    <label class="account-type-option">
+                      <input type="radio" name="accountType" value="wallet" data-account-type-option>
+                      <span class="account-type-option-body">
+                        <span class="account-type-option-icon account-type-wallet" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span>
+                        <span class="account-type-option-copy"><strong>Wallet</strong><small>UPI or digital wallet</small></span>
+                      </span>
+                    </label>
+                    <label class="account-type-option">
+                      <input type="radio" name="accountType" value="other" data-account-type-option>
+                      <span class="account-type-option-body">
+                        <span class="account-type-option-icon account-type-other" aria-hidden="true"><svg class="icon"><use href="#icon-note"></use></svg></span>
+                        <span class="account-type-option-copy"><strong>Other</strong><small>Any other account</small></span>
+                      </span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <div class="account-dialog-preview" data-account-current hidden>
+                  <div><span>Current balance</span><strong data-account-current-balance>₹0.00</strong></div>
+                  <p>Includes all recorded income, expenses, and transfers.</p>
+                </div>
+
                 <div class="finance-form-section">
                   <p class="finance-form-section-title">Account details</p>
                   <div class="form-grid">
-                    <label class="field"><span class="field-label">Account name</span><input class="input" name="name" type="text" required placeholder="e.g. Cash, HDFC Bank, Wallet"></label>
-                    <label class="field"><span class="field-label">Type</span><select class="input" name="accountType"><option value="cash">Cash</option><option value="bank">Bank</option><option value="savings">Savings</option><option value="wallet">Wallet</option><option value="other">Other</option></select></label>
+                    <label class="field field-span-2"><span class="field-label">Account name</span><input class="input" name="name" type="text" required placeholder="e.g. Cash, HDFC Bank, Wallet"></label>
                   </div>
                 </div>
+
                 <div class="finance-form-section">
-                  <p class="finance-form-section-title">Balance &amp; notes</p>
+                  <p class="finance-form-section-title">Opening balance &amp; notes</p>
                   <div class="form-grid">
-                    <label class="field"><span class="field-label">Opening balance (₹)</span><input class="input" name="openingBalance" type="number" step="0.01" value="0"><span class="field-hint">Starting balance before any transactions.</span></label>
-                    <label class="field field-span-2"><span class="field-label">Notes</span><input class="input" name="notes" type="text" placeholder="Optional notes"></label>
+                    <label class="field field-span-2"><span class="field-label">Opening balance</span><span class="account-input-affix"><span class="account-input-prefix" aria-hidden="true">₹</span><input class="input" name="openingBalance" type="number" step="0.01" value="0" inputmode="decimal" aria-describedby="account-opening-hint"></span><span class="field-hint" id="account-opening-hint">Starting balance before any transactions.</span></label>
+                    <label class="field field-span-2"><span class="field-label">Notes</span><textarea class="input input-textarea" name="notes" rows="3" placeholder="Optional notes about this account"></textarea></label>
                   </div>
                 </div>
+
                 <p class="form-error" data-account-form-msg hidden></p>
-                <div class="form-actions finance-form-actions">
+                <div class="form-actions finance-form-actions account-dialog-actions">
                   <button class="button button-secondary" type="button" data-account-cancel>Cancel</button>
                   <button class="button button-primary" type="submit" data-account-submit>Save account</button>
                 </div>

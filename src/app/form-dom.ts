@@ -10,8 +10,9 @@ export function readFormValues(
     `[data-${prefix}-input]`,
   )) {
     const field = element.dataset[`${prefix}Input`]
+    const type = (element as HTMLInputElement).type
 
-    if (field) {
+    if (field && (type !== 'radio' || (element as HTMLInputElement).checked)) {
       values[field] = element.value
     }
   }
@@ -30,7 +31,10 @@ export function setFormValues(
     const field = element.dataset[`${prefix}Input`]
     const type = (element as HTMLInputElement).type
 
-    if (field && type !== 'radio' && type !== 'checkbox') {
+    if (field && type === 'radio') {
+      const radio = element as HTMLInputElement
+      radio.checked = radio.value === values[field]
+    } else if (field && type !== 'checkbox') {
       element.value = values[field] ?? ''
     }
   }

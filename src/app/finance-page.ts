@@ -231,6 +231,10 @@ export function createAccountsPage(document: Document) {
   const cancelBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-account-cancel]'))
   const searchInput = document.querySelector<HTMLInputElement>('[data-account-search]')
   const titleEl = document.querySelector<HTMLElement>('[data-account-dialog-title]')
+  const descriptionEl = document.querySelector<HTMLElement>('[data-account-dialog-description]')
+  const typeOptionEls = Array.from(document.querySelectorAll<HTMLInputElement>('[data-account-type-option]'))
+  const currentPreviewEl = document.querySelector<HTMLElement>('[data-account-current]')
+  const currentBalanceEl = document.querySelector<HTMLElement>('[data-account-current-balance]')
   const totalEl = document.querySelector<HTMLElement>('[data-account-total-balance]')
   const totalMetaEl = document.querySelector<HTMLElement>('[data-account-total-meta]')
   const countEl = document.querySelector<HTMLElement>('[data-account-count]')
@@ -254,6 +258,7 @@ export function createAccountsPage(document: Document) {
   const grid = gridEl
   const dlg = dialog
   const formEl = form
+  const nameInput = formEl.elements.namedItem('name') as HTMLInputElement | null
   let editingId: string | null = null
   let accounts: any[] = []
   let activeType = 'all'
@@ -268,8 +273,12 @@ export function createAccountsPage(document: Document) {
 
   function openDialog(d: HTMLDialogElement) { const anyD:any=d; if (typeof anyD.showModal==='function'){ if(!anyD.open){ try{ anyD.showModal(); return } catch { d.setAttribute('open',''); return } } return } d.setAttribute('open','') }
   function closeDialog(d: HTMLDialogElement) { const anyD:any=d; if (typeof anyD.close==='function'){ try{ anyD.close(); return } catch { d.removeAttribute('open'); return } } d.removeAttribute('open') }
-  function setMode(edit:boolean){ if(titleEl) titleEl.textContent = edit ? 'Edit account' : 'Add account' }
-  function openCreateDialog(){ editingId=null; setMode(false); formEl.reset(); hideMessage(formMsg); hideMessage(msg); openDialog(dlg) }
+  function setMode(edit:boolean){
+    if(titleEl) titleEl.textContent = edit ? 'Edit account' : 'Add account'
+    if(descriptionEl) descriptionEl.textContent = edit ? 'Update account details, type, and opening balance.' : 'Create an account with an opening balance.'
+  }
+  function syncTypeOptions(){ typeOptionEls.forEach((input)=>{ const option = input.closest('.account-type-option'); if(option) option.classList.toggle('is-selected', input.checked) }) }
+  function openCreateDialog(){ editingId=null; setMode(false); formEl.reset(); if(typeOptionEls[0]) typeOptionEls[0].checked = true; syncTypeOptions(); if(currentPreviewEl) currentPreviewEl.hidden = true; hideMessage(formMsg); hideMessage(msg); openDialog(dlg); nameInput?.focus() }
 
   function accountTypeMeta(value: unknown) {
     const raw = String(value || 'other')
@@ -377,10 +386,13 @@ export function createAccountsPage(document: Document) {
       try {
         const a = await db.getAccount(editId)
         editingId = editId; setMode(true); hideMessage(formMsg); hideMessage(msg)
-        ;(form.elements.namedItem('name') as HTMLInputElement).value = a.name || ''
-        ;(form.elements.namedItem('accountType') as HTMLSelectElement).value = a.accountType || 'cash'
+        if (nameInput) nameInput.value = a.name || ''
+        typeOptionEls.forEach((input)=>{ input.checked = input.value === (a.accountType || 'cash') })
+        syncTypeOptions()
         ;(form.elements.namedItem('openingBalance') as HTMLInputElement).value = ((a.openingBalancePaise||0)/100).toFixed(2)
-        ;(form.elements.namedItem('notes') as HTMLInputElement).value = a.notes || ''
+        ;(form.elements.namedItem('notes') as HTMLTextAreaElement).value = a.notes || ''
+        if (currentPreviewEl) currentPreviewEl.hidden = false
+        if (currentBalanceEl) currentBalanceEl.textContent = formatCurrency(a.currentBalancePaise || 0)
         openDialog(dlg)
       } catch(e:any){ showMessage(msg, e?.message||'Could not load account.', true) }
     }
@@ -403,6 +415,8 @@ export function createAccountsPage(document: Document) {
       } catch(e:any){ showMessage(msg, e?.message||'Could not load account history.', true) }
     }
   })
+
+  typeOptionEls.forEach((input)=>input.addEventListener('change', syncTypeOptions))
 
   filterBtns.forEach(btn=>btn.addEventListener('click', ()=>{
     activeType = btn.getAttribute('data-account-type-filter') || 'all'

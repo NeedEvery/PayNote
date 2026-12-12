@@ -170,6 +170,24 @@ describe('index.html shell', () => {
     }
   })
 
+  it('declares the receipt transaction type cards', () => {
+    for (const marker of [
+      'Transaction Type',
+      'Money Received',
+      'Money Paid',
+      'name="direction"',
+      'value="received"',
+      'value="paid"',
+      'icon-arrow-down-left',
+      'icon-arrow-up-right',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+
+    const directionInputs = indexHtml.match(/data-receipt-input="direction"/g) ?? []
+    expect(directionInputs).toHaveLength(2)
+  })
+
   it('declares the dashboard mount points', () => {
     for (const mountPoint of mountPoints) {
       expect(indexHtml).toContain(mountPoint)

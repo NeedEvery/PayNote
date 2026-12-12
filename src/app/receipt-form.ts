@@ -92,7 +92,6 @@ interface FormElements {
   save: HTMLButtonElement
   cancel: HTMLButtonElement
   category: HTMLSelectElement
-  direction: HTMLSelectElement | null
   customer: HTMLSelectElement
   property: HTMLSelectElement
   date: HTMLInputElement
@@ -151,7 +150,6 @@ function queryElements(doc: Document): FormElements {
     save: doc.querySelector<HTMLButtonElement>('[data-receipt-save]')!,
     cancel: doc.querySelector<HTMLButtonElement>('[data-receipt-cancel]')!,
     category: doc.querySelector<HTMLSelectElement>('[data-receipt-input="receiptType"]')!,
-    direction: doc.querySelector<HTMLSelectElement>('[data-receipt-input="direction"]'),
     customer: doc.querySelector<HTMLSelectElement>('[data-receipt-input="customerId"]')!,
     property: doc.querySelector<HTMLSelectElement>('[data-receipt-input="propertyId"]')!,
     date: doc.querySelector<HTMLInputElement>('[data-receipt-input="receiptDate"]')!,

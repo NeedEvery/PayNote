@@ -190,7 +190,7 @@ export function validateReceiptForm(
   }
 
   if (!isReceiptDirection(values.direction)) {
-    errors.direction = 'Choose payment received or payment made.'
+    errors.direction = 'Choose money received or money paid.'
   }
 
   const paidNow = parsePositiveAmount(values.paidNow)

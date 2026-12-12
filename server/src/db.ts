@@ -252,6 +252,44 @@ function migrate(db: DatabaseSync): void {
         'CREATE INDEX IF NOT EXISTS idx_loan_payments_loan ON loan_payments(loan_id)',
       ],
     },
+    {
+      version: 5,
+      name: 'transaction_accounts',
+      sql: [
+        "ALTER TABLE transactions ADD COLUMN account TEXT NOT NULL DEFAULT 'cash'",
+        'CREATE INDEX IF NOT EXISTS idx_transactions_workspace_profile_account ON transactions(workspace_id, profile, account)',
+      ],
+    },
+    {
+      version: 6,
+      name: 'accounts',
+      sql: [
+        `CREATE TABLE IF NOT EXISTS accounts (
+          id TEXT PRIMARY KEY,
+          workspace_id TEXT NOT NULL DEFAULT 'default',
+          profile TEXT NOT NULL DEFAULT 'business',
+          name TEXT NOT NULL,
+          account_type TEXT NOT NULL DEFAULT 'cash' CHECK (account_type IN ('cash','bank','savings','wallet','other')),
+          opening_balance_paise INTEGER NOT NULL DEFAULT 0,
+          reconciled_balance_paise INTEGER,
+          reconciled_at TEXT,
+          notes TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`,
+        'CREATE INDEX IF NOT EXISTS idx_accounts_workspace_profile ON accounts(workspace_id, profile)',
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_workspace_profile_name ON accounts(workspace_id, profile, lower(name))",
+        "ALTER TABLE transactions ADD COLUMN counterparty_account TEXT",
+        `INSERT INTO accounts (id, workspace_id, profile, name, account_type, opening_balance_paise, notes, created_at, updated_at)
+         SELECT lower(hex(randomblob(16))), t.workspace_id, t.profile, trim(t.account), 'cash', 0, NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now')
+         FROM (SELECT DISTINCT workspace_id, profile, account FROM transactions WHERE trim(coalesce(account,'')) <> '') t
+         WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.workspace_id=t.workspace_id AND a.profile=t.profile AND lower(a.name)=lower(trim(t.account)))`,
+        `INSERT INTO accounts (id, workspace_id, profile, name, account_type, opening_balance_paise, notes, created_at, updated_at)
+         SELECT lower(hex(randomblob(16))), p.workspace_id, p.profile, 'Cash', 'cash', 0, NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now')
+         FROM (SELECT DISTINCT workspace_id, profile FROM settings) p
+         WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.workspace_id=p.workspace_id AND a.profile=p.profile)`,
+      ],
+    },
   ]
 
   for (const migration of migrations) {

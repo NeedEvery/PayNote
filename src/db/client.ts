@@ -261,6 +261,18 @@ export class SqliteClient implements DataStore {
     await this.request('receipts.delete', { id })
   }
 
+  listTransactions(options?: any): Promise<ListResult<any>> { return this.request('transactions.list', options) }
+  getTransaction(id: string): Promise<any> { return this.request('transactions.get', { id }) }
+  createTransaction(input: any): Promise<any> { return this.request('transactions.create', input) }
+  updateTransaction(id: string, input: any): Promise<any> { return this.request('transactions.update', { id, input }) }
+  async deleteTransaction(id: string): Promise<void> { await this.request('transactions.delete', { id }) }
+  listLoans(options?: any): Promise<ListResult<any>> { return this.request('loans.list', options) }
+  getLoan(id: string): Promise<any> { return this.request('loans.get', { id }) }
+  createLoan(input: any): Promise<any> { return this.request('loans.create', input) }
+  updateLoan(id: string, input: any): Promise<any> { return this.request('loans.update', { id, input }) }
+  async deleteLoan(id: string): Promise<void> { await this.request('loans.delete', { id }) }
+  addLoanPayment(loanId: string, input: any): Promise<any> { return this.request('loans.addPayment', { loanId, input }) }
+
   listSettings(): Promise<SettingRecord[]> {
     return this.request('settings.list')
   }

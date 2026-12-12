@@ -16,9 +16,11 @@ describe('navigation', () => {
   it('contains the user destinations', () => {
     expect(userNavigation.map((item) => item.label)).toEqual([
       'Dashboard',
-      'New Receipt',
-      'Receipt History',
-      'Customers',
+      'Receipts',
+      'Income',
+      'Expenses',
+      'Loans',
+      'Contacts',
       'Properties',
       'Reports',
       'Backup & Restore',

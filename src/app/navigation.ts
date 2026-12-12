@@ -5,9 +5,11 @@ export interface NavItem {
 
 export const userNavigation: readonly NavItem[] = [
   { label: 'Dashboard', path: '/' },
-  { label: 'New Receipt', path: '/receipts/new' },
-  { label: 'Receipt History', path: '/receipts' },
-  { label: 'Customers', path: '/customers' },
+  { label: 'Receipts', path: '/receipts' },
+  { label: 'Income', path: '/income' },
+  { label: 'Expenses', path: '/expenses' },
+  { label: 'Loans', path: '/loans' },
+  { label: 'Contacts', path: '/contacts' },
   { label: 'Properties', path: '/properties' },
   { label: 'Reports', path: '/reports' },
   { label: 'Backup & Restore', path: '/backup' },

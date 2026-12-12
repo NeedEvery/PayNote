@@ -1,4 +1,5 @@
 import type { ReceiptStatus } from './receipt-status.ts'
+import type { TransactionKind } from './transactions.ts'
 
 export type ReportPreset = 'today' | 'week' | 'month' | 'year' | 'all' | 'custom'
 
@@ -30,6 +31,14 @@ export interface ReportSummary {
   byPaymentMethod: ReportBreakdownRow[]
   byCustomer: ReportBreakdownRow[]
   byProperty: ReportBreakdownRow[]
+  // unified financial fields
+  incomePaise: number
+  expensePaise: number
+  netPaise: number
+  receivablePaise: number
+  payablePaise: number
+  byIncomeCategory: ReportBreakdownRow[]
+  byExpenseCategory: ReportBreakdownRow[]
 }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
@@ -47,6 +56,13 @@ export function emptyReportSummary(): ReportSummary {
     byPaymentMethod: [],
     byCustomer: [],
     byProperty: [],
+    incomePaise: 0,
+    expensePaise: 0,
+    netPaise: 0,
+    receivablePaise: 0,
+    payablePaise: 0,
+    byIncomeCategory: [],
+    byExpenseCategory: [],
   }
 }
 
@@ -231,11 +247,15 @@ export function summarizeReceipts(
   summary.byPaymentMethod = sortByTotal(payment)
   summary.byCustomer = sortByTotal(customer)
   summary.byProperty = sortByTotal(property)
+  // legacy receipt totals map to income for backward compat in UI until unified DB used
+  summary.incomePaise = summary.totalPaise
+  summary.netPaise = summary.incomePaise - summary.expensePaise
+  summary.byIncomeCategory = summary.byCategory
 
   return summary
 }
 
-function addRow(
+export function addRow(
   map: Map<string, ReportBreakdownRow>,
   key: string,
   label: string,
@@ -252,12 +272,44 @@ function addRow(
   map.set(key, { key, label, count: 1, totalPaise: amountPaise })
 }
 
-function sortByKey(map: Map<string, ReportBreakdownRow>): ReportBreakdownRow[] {
+export function sortByKey(map: Map<string, ReportBreakdownRow>): ReportBreakdownRow[] {
   return [...map.values()].sort((left, right) => left.key.localeCompare(right.key))
 }
 
-function sortByTotal(map: Map<string, ReportBreakdownRow>): ReportBreakdownRow[] {
+export function sortByTotal(map: Map<string, ReportBreakdownRow>): ReportBreakdownRow[] {
   return [...map.values()].sort(
     (left, right) => right.totalPaise - left.totalPaise,
   )
+}
+
+export interface LedgerRow {
+  kind: TransactionKind
+  category: string
+  amountPaise: number
+  transactionDate: string
+  status: 'active' | 'void'
+}
+
+export function summarizeLedger(rows: LedgerRow[]): Pick<ReportSummary, 'incomePaise' | 'expensePaise' | 'netPaise' | 'byIncomeCategory' | 'byExpenseCategory'> {
+  let incomePaise = 0
+  let expensePaise = 0
+  const inc = new Map<string, ReportBreakdownRow>()
+  const exp = new Map<string, ReportBreakdownRow>()
+  for (const r of rows) {
+    if (r.status !== 'active') continue
+    if (r.kind === 'income') {
+      incomePaise += r.amountPaise
+      addRow(inc, r.category, r.category, r.amountPaise)
+    } else if (r.kind === 'expense') {
+      expensePaise += r.amountPaise
+      addRow(exp, r.category, r.category, r.amountPaise)
+    }
+  }
+  return {
+    incomePaise,
+    expensePaise,
+    netPaise: incomePaise - expensePaise,
+    byIncomeCategory: sortByTotal(inc),
+    byExpenseCategory: sortByTotal(exp),
+  }
 }

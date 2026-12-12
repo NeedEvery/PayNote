@@ -27,7 +27,7 @@ import {
   requireText,
 } from './validation.ts'
 
-const CUSTOMER_COLUMNS = `id, full_name, phone, email, address, notes, created_at, updated_at`
+const CUSTOMER_COLUMNS = `id, contact_type, full_name, phone, email, address, notes, created_at, updated_at`
 
 const CUSTOMER_SORT_COLUMNS: Record<CustomerSortField, string> = {
   name: 'full_name COLLATE NOCASE',
@@ -46,6 +46,12 @@ export function listCustomers(
   const sortColumn = CUSTOMER_SORT_COLUMNS[sortBy]
   const conditions: string[] = ['profile = ?']
   const bind: SqlValue[] = [getDatabaseProfile()]
+  const contactType = (options as any).contactType as string | undefined
+
+  if (contactType) {
+    conditions.push('contact_type = ?')
+    bind.push(contactType)
+  }
 
   if (search) {
     const pattern = `%${escapeLike(search)}%`
@@ -127,11 +133,13 @@ export function createCustomer(db: Database, input: CustomerInput): Customer {
 
     const id = newId()
     const now = nowIso()
+    const contactType = (input as any).contactType || 'customer'
 
     db.exec({
       sql: `INSERT INTO customers (
         id,
         profile,
+        contact_type,
         full_name,
         phone,
         email,
@@ -139,10 +147,11 @@ export function createCustomer(db: Database, input: CustomerInput): Customer {
         notes,
         created_at,
         updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       bind: [
         id,
         getDatabaseProfile(),
+        contactType,
         customer.fullName,
         customer.phone,
         customer.email,
@@ -178,9 +187,11 @@ export function updateCustomer(
       )
     }
 
+    const contactType = (input as any).contactType || (getCustomer(db, customerId) as any).contactType || 'customer'
     db.exec({
       sql: `UPDATE customers
         SET full_name = ?,
+            contact_type = ?,
             phone = ?,
             email = ?,
             address = ?,
@@ -189,6 +200,7 @@ export function updateCustomer(
         WHERE id = ? AND profile = ?`,
       bind: [
         customer.fullName,
+        contactType,
         customer.phone,
         customer.email,
         customer.address,
@@ -265,6 +277,7 @@ function normalizeCustomer(input: CustomerInput): {
 function mapCustomer(row: Record<string, SqlValue>): Customer {
   return {
     id: rowText(row, 'id'),
+    contactType: (rowText(row, 'contact_type') as any) || 'customer',
     fullName: rowText(row, 'full_name'),
     phone: rowText(row, 'phone'),
     email: rowNullableText(row, 'email'),

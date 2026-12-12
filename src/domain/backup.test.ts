@@ -28,6 +28,7 @@ function makeBackup(): BackupFile {
     customers: [
       {
         id: 'customer-1',
+        contactType: 'customer',
         fullName: 'Asha Rao',
         phone: '9876543210',
         email: null,

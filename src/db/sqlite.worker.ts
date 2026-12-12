@@ -22,6 +22,7 @@ import {
 } from '../services/encrypted-store.ts'
 
 import { deleteAllData, exportBackup, restoreBackup } from './backup.ts'
+import { createAccount, deleteAccount, getAccount, listAccounts, listAccountTransactions, reconcileAccount, transferBetweenAccounts, updateAccount } from './accounts.ts'
 import {
   getDatabaseProfile,
   setDatabaseProfile,
@@ -70,6 +71,9 @@ import {
   listReceipts,
   updateReceipt,
 } from './receipts.ts'
+
+import { listTransactions, getTransaction, createTransaction, updateTransaction, deleteTransaction } from './transactions.ts'
+import { listLoans, getLoan, createLoan, updateLoan, deleteLoan, addLoanPayment } from './loans.ts'
 import {
   isDbRequest,
   type DatabaseInfo,
@@ -114,6 +118,13 @@ const PERSISTED_METHODS = new Set<DbRequest['method']>([
   'receipts.create',
   'receipts.update',
   'receipts.delete',
+  'transactions.create',
+  'transactions.update',
+  'transactions.delete',
+  'loans.create',
+  'loans.update',
+  'loans.delete',
+  'loans.addPayment',
   'settings.set',
   'backup.restore',
   'backup.deleteAll',
@@ -526,6 +537,14 @@ async function dispatch(request: DbRequest): Promise<unknown> {
       return listReceipts(db, request.params)
     case 'receipts.get':
       return getReceipt(db, requireParams(request.params).id)
+    case 'transactions.list':
+      return listTransactions(db, request.params ?? undefined)
+    case 'transactions.get':
+      return getTransaction(db, requireParams(request.params).id)
+    case 'loans.list':
+      return listLoans(db, request.params ?? undefined)
+    case 'loans.get':
+      return getLoan(db, requireParams(request.params).id)
     case 'settings.list':
       return listSettings(db)
     case 'settings.set':
@@ -587,6 +606,26 @@ async function handleMutation(
     }
     case 'receipts.delete':
       return deleteReceipt(db, requireParams(request.params).id)
+    case 'transactions.create':
+      return createTransaction(db, requireObject(request.params) as any)
+    case 'transactions.update': {
+      const params = requireParams(request.params) as any
+      return updateTransaction(db, params.id, params.input)
+    }
+    case 'transactions.delete':
+      return deleteTransaction(db, requireParams(request.params).id)
+    case 'loans.create':
+      return createLoan(db, requireObject(request.params) as any)
+    case 'loans.update': {
+      const params = requireParams(request.params) as any
+      return updateLoan(db, params.id, params.input)
+    }
+    case 'loans.delete':
+      return deleteLoan(db, requireParams(request.params).id)
+    case 'loans.addPayment': {
+      const params = requireParams(request.params) as any
+      return addLoanPayment(db, params.loanId, params.input)
+    }
     default:
       throw new DbValidationError('The database request is not available.')
   }

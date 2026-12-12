@@ -60,6 +60,28 @@ export interface DataStore {
   updateReceipt(id: string, input: ReceiptInput): Promise<Receipt>
   deleteReceipt(id: string): Promise<void>
 
+  listTransactions(options?: any): Promise<ListResult<any>>
+  getTransaction(id: string): Promise<any>
+  createTransaction(input: any): Promise<any>
+  updateTransaction(id: string, input: any): Promise<any>
+  deleteTransaction(id: string): Promise<void>
+
+  listLoans(options?: any): Promise<ListResult<any>>
+  getLoan(id: string): Promise<any>
+  createLoan(input: any): Promise<any>
+  updateLoan(id: string, input: any): Promise<any>
+  deleteLoan(id: string): Promise<void>
+  addLoanPayment(loanId: string, input: any): Promise<any>
+
+  listAccounts(options?: any): Promise<ListResult<any>>
+  getAccount(id: string): Promise<any>
+  createAccount(input: any): Promise<any>
+  updateAccount(id: string, input: any): Promise<any>
+  deleteAccount(id: string): Promise<void>
+  transferBetweenAccounts(input: any): Promise<{ ok: true }>
+  reconcileAccount(id: string, input: any): Promise<any>
+  listAccountTransactions(id: string, options?: any): Promise<any>
+
   listSettings(): Promise<SettingRecord[]>
   setSettings(values: Record<string, string>): Promise<SettingRecord[]>
   getReportSummary(options?: ReportOptions): Promise<ReportSummary>

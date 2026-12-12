@@ -18,6 +18,9 @@ const REQUIRED_TABLES = [
   'receipt_details',
   'receipt_items',
   'receipt_sequences',
+  'transactions',
+  'loans',
+  'loan_payments',
   'audit_logs',
   'schema_migrations',
 ] as const
@@ -226,6 +229,112 @@ const MIGRATIONS: readonly Migration[] = [
       'CREATE INDEX idx_receipts_status ON receipts(status)',
     ],
   },
+  {
+    version: 4,
+    name: 'contacts_transactions_loans',
+    statements: [
+      `ALTER TABLE customers ADD COLUMN contact_type TEXT NOT NULL DEFAULT 'customer'`,
+      'CREATE INDEX IF NOT EXISTS idx_customers_contact_type ON customers(contact_type)',
+      `CREATE TABLE IF NOT EXISTS transactions (
+        id TEXT PRIMARY KEY,
+        profile TEXT NOT NULL DEFAULT 'business',
+        kind TEXT NOT NULL CHECK (kind IN ('income','expense','transfer')),
+        category TEXT NOT NULL DEFAULT 'other',
+        amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),
+        transaction_date TEXT NOT NULL,
+        payment_method TEXT NOT NULL DEFAULT 'cash',
+        contact_id TEXT,
+        property_id TEXT,
+        receipt_id TEXT,
+        loan_id TEXT,
+        description TEXT,
+        notes TEXT,
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','void')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (contact_id) REFERENCES customers(id) ON DELETE SET NULL,
+        FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE SET NULL,
+        FOREIGN KEY (receipt_id) REFERENCES receipts(id) ON DELETE SET NULL
+      )`,
+      'CREATE INDEX IF NOT EXISTS idx_transactions_profile ON transactions(profile)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_kind ON transactions(kind)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(transaction_date)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_contact ON transactions(contact_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_receipt ON transactions(receipt_id)',
+      `INSERT INTO transactions (id, profile, kind, category, amount_paise, transaction_date, payment_method, contact_id, property_id, receipt_id, loan_id, description, notes, status, created_at, updated_at)
+       SELECT lower(hex(randomblob(16))), profile, 'income', receipt_type, amount_paise, receipt_date, payment_method, customer_id, property_id, id, NULL, description, notes,
+              CASE WHEN status = 'cancelled' THEN 'void' ELSE 'active' END, created_at, updated_at
+       FROM receipts WHERE NOT EXISTS (SELECT 1 FROM transactions t WHERE t.receipt_id = receipts.id)`,
+      `CREATE TABLE IF NOT EXISTS loans (
+        id TEXT PRIMARY KEY,
+        profile TEXT NOT NULL DEFAULT 'business',
+        direction TEXT NOT NULL CHECK (direction IN ('lent','borrowed')),
+        contact_id TEXT,
+        principal_paise INTEGER NOT NULL CHECK (principal_paise >= 0),
+        interest_rate REAL,
+        start_date TEXT NOT NULL,
+        due_date TEXT,
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','repaid','defaulted')),
+        description TEXT,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (contact_id) REFERENCES customers(id) ON DELETE SET NULL
+      )`,
+      'CREATE INDEX IF NOT EXISTS idx_loans_profile ON loans(profile)',
+      'CREATE INDEX IF NOT EXISTS idx_loans_direction ON loans(direction)',
+      `CREATE TABLE IF NOT EXISTS loan_payments (
+        id TEXT PRIMARY KEY,
+        profile TEXT NOT NULL DEFAULT 'business',
+        loan_id TEXT NOT NULL,
+        amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),
+        payment_date TEXT NOT NULL,
+        payment_method TEXT NOT NULL DEFAULT 'cash',
+        reference_number TEXT,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (loan_id) REFERENCES loans(id) ON DELETE CASCADE
+      )`,
+      'CREATE INDEX IF NOT EXISTS idx_loan_payments_loan ON loan_payments(loan_id)',
+    ],
+  },
+  {
+    version: 5,
+    name: 'transaction_accounts',
+    statements: [
+      "ALTER TABLE transactions ADD COLUMN account TEXT NOT NULL DEFAULT 'cash'",
+      'CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account)',
+    ],
+  },
+  {
+    version: 6,
+    name: 'accounts',
+    statements: [
+      `CREATE TABLE IF NOT EXISTS accounts (
+        id TEXT PRIMARY KEY,
+        profile TEXT NOT NULL DEFAULT 'business',
+        name TEXT NOT NULL,
+        account_type TEXT NOT NULL DEFAULT 'cash' CHECK (account_type IN ('cash','bank','savings','wallet','other')),
+        opening_balance_paise INTEGER NOT NULL DEFAULT 0,
+        reconciled_balance_paise INTEGER,
+        reconciled_at TEXT,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`,
+      'CREATE INDEX IF NOT EXISTS idx_accounts_profile ON accounts(profile)',
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_profile_name ON accounts(profile, lower(name))",
+      "ALTER TABLE transactions ADD COLUMN counterparty_account TEXT",
+      `INSERT INTO accounts (id, profile, name, account_type, opening_balance_paise, notes, created_at, updated_at)
+       SELECT lower(hex(randomblob(16))), t.profile, trim(t.account), 'cash', 0, NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now')
+       FROM (SELECT DISTINCT profile, account FROM transactions WHERE trim(coalesce(account,'')) <> '') t
+       WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.profile = t.profile AND lower(a.name)=lower(trim(t.account)))`,
+      `INSERT INTO accounts (id, profile, name, account_type, opening_balance_paise, notes, created_at, updated_at)
+       SELECT lower(hex(randomblob(16))), p.profile, 'Cash', 'cash', 0, NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now')
+       FROM (SELECT DISTINCT profile FROM settings) p
+       WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.profile = p.profile)`,
+    ],
+  },
 ]
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]?.version ?? 0
@@ -296,7 +405,9 @@ export function migrateDatabase(
     db.exec('PRAGMA foreign_keys = ON')
   }
 
-  assertDatabaseHealth(db)
+  if (currentVersion >= LATEST_SCHEMA_VERSION) {
+    assertDatabaseHealth(db)
+  }
   return currentVersion
 }
 

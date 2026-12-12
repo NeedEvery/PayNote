@@ -12,6 +12,7 @@ import {
 
 import { writeAuditLog } from './audit.ts'
 import { getDatabaseProfile } from './context.ts'
+import { syncReceiptIncomeTransaction } from './transactions.ts'
 import { DbNotFoundError, DbValidationError } from './errors.ts'
 import {
   rowNullableText,
@@ -260,7 +261,9 @@ export function createReceipt(db: Database, input: ReceiptInput): Receipt {
       amountPaise: receipt.amountPaise,
     })
 
-    return getReceipt(db, id)
+    const saved = getReceipt(db, id)
+    syncReceiptIncomeTransaction(db, saved as any)
+    return saved
   })
 }
 
@@ -329,7 +332,9 @@ export function updateReceipt(
       status: receipt.status,
     })
 
-    return getReceipt(db, receiptId)
+    const saved = getReceipt(db, receiptId)
+    syncReceiptIncomeTransaction(db, saved as any)
+    return saved
   })
 }
 

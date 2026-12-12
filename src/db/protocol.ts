@@ -61,6 +61,17 @@ const DB_METHODS = [
   'receipts.create',
   'receipts.update',
   'receipts.delete',
+  'transactions.list',
+  'transactions.get',
+  'transactions.create',
+  'transactions.update',
+  'transactions.delete',
+  'loans.list',
+  'loans.get',
+  'loans.create',
+  'loans.update',
+  'loans.delete',
+  'loans.addPayment',
   'settings.list',
   'settings.set',
   'reports.summary',
@@ -117,6 +128,17 @@ export interface DbMethodMap {
     result: Receipt
   }
   'receipts.delete': { params: { id: string }; result: null }
+  'transactions.list': { params: any; result: ListResult<any> }
+  'transactions.get': { params: { id: string }; result: any }
+  'transactions.create': { params: any; result: any }
+  'transactions.update': { params: { id: string; input: any }; result: any }
+  'transactions.delete': { params: { id: string }; result: null }
+  'loans.list': { params: any; result: ListResult<any> }
+  'loans.get': { params: { id: string }; result: any }
+  'loans.create': { params: any; result: any }
+  'loans.update': { params: { id: string; input: any }; result: any }
+  'loans.delete': { params: { id: string }; result: null }
+  'loans.addPayment': { params: { loanId: string; input: any }; result: any }
   'settings.list': { params: undefined; result: SettingRecord[] }
   'settings.set': {
     params: { values: Record<string, string> }

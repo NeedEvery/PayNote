@@ -1,4 +1,7 @@
 import type { ReceiptStatus } from '../domain/receipt-status.ts'
+import type { ContactType } from '../domain/contacts.ts'
+import type { TransactionKind } from '../domain/transactions.ts'
+import type { LoanDirection, LoanStatus } from '../domain/loans.ts'
 
 export const PROPERTY_TYPES = ['house', 'godown', 'shop', 'other'] as const
 
@@ -6,6 +9,7 @@ export type PropertyType = (typeof PROPERTY_TYPES)[number]
 
 export type SortDirection = 'asc' | 'desc'
 export type CustomerSortField = 'name' | 'createdAt' | 'updatedAt'
+export type ContactSortField = CustomerSortField
 export type PropertySortField = 'name' | 'createdAt' | 'updatedAt'
 
 export interface PageOptions {
@@ -20,8 +24,9 @@ export interface ListResult<T> {
   offset: number
 }
 
-export interface Customer {
+export interface Contact {
   id: string
+  contactType: ContactType
   fullName: string
   phone: string
   email: string | null
@@ -31,7 +36,8 @@ export interface Customer {
   updatedAt: string
 }
 
-export interface CustomerInput {
+export interface ContactInput {
+  contactType?: ContactType
   fullName: string
   phone?: string | null
   email?: string | null
@@ -39,11 +45,16 @@ export interface CustomerInput {
   notes?: string | null
 }
 
-export interface CustomerListOptions extends PageOptions {
+export interface ContactListOptions extends PageOptions {
   search?: string | null
-  sortBy?: CustomerSortField | null
+  contactType?: ContactType | null
+  sortBy?: ContactSortField | null
   sortDirection?: SortDirection | null
 }
+
+export type Customer = Contact
+export type CustomerInput = ContactInput
+export type CustomerListOptions = ContactListOptions
 
 export interface Property {
   id: string
@@ -159,6 +170,10 @@ export interface CustomerDetail {
   recentReceipts: ReceiptSummary[]
 }
 
+export interface ContactDetail extends CustomerDetail {
+  contact: Contact
+}
+
 export interface PropertyCustomerSummary {
   id: string
   fullName: string
@@ -178,4 +193,112 @@ export interface SettingRecord {
   key: string
   value: string
   updatedAt: string
+}
+
+export interface Transaction {
+  id: string
+  kind: TransactionKind
+  category: string
+  amountPaise: number
+  transactionDate: string
+  paymentMethod: string
+  contactId: string | null
+  contactName: string | null
+  propertyId: string | null
+  propertyName: string | null
+  receiptId: string | null
+  receiptNumber: string | null
+  loanId: string | null
+  description: string | null
+  notes: string | null
+  status: 'active' | 'void'
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TransactionInput {
+  kind: TransactionKind
+  category: string
+  amountPaise: number
+  transactionDate?: string | null
+  paymentMethod: string
+  contactId?: string | null
+  propertyId?: string | null
+  receiptId?: string | null
+  loanId?: string | null
+  description?: string | null
+  notes?: string | null
+  status?: 'active' | 'void'
+}
+
+export interface TransactionListOptions extends PageOptions {
+  search?: string | null
+  kind?: TransactionKind | null
+  category?: string | null
+  contactId?: string | null
+  propertyId?: string | null
+  fromDate?: string | null
+  toDate?: string | null
+  status?: 'active' | 'void' | null
+}
+
+export interface Loan {
+  id: string
+  direction: LoanDirection
+  contactId: string | null
+  contactName: string | null
+  principalPaise: number
+  outstandingPaise: number
+  interestRate: number | null
+  startDate: string
+  dueDate: string | null
+  status: LoanStatus
+  description: string | null
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface LoanInput {
+  direction: LoanDirection
+  contactId?: string | null
+  principalPaise: number
+  interestRate?: number | null
+  startDate?: string | null
+  dueDate?: string | null
+  status?: LoanStatus
+  description?: string | null
+  notes?: string | null
+}
+
+export interface LoanListOptions extends PageOptions {
+  search?: string | null
+  direction?: LoanDirection | null
+  status?: LoanStatus | null
+  contactId?: string | null
+}
+
+export interface LoanPayment {
+  id: string
+  loanId: string
+  amountPaise: number
+  paymentDate: string
+  paymentMethod: string
+  referenceNumber: string | null
+  notes: string | null
+  createdAt: string
+}
+
+export interface LoanPaymentInput {
+  amountPaise: number
+  paymentDate?: string | null
+  paymentMethod: string
+  referenceNumber?: string | null
+  notes?: string | null
+}
+
+export interface LoanDetail {
+  loan: Loan
+  payments: LoanPayment[]
+  totalPaidPaise: number
 }

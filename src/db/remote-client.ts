@@ -152,6 +152,15 @@ export class RemoteDataStore implements DataStore {
   async deleteLoan(id: string): Promise<void> { await this.request('loans.delete', { id }) }
   addLoanPayment(loanId: string, input: any): Promise<any> { return this.request('loans.addPayment', { loanId, input }) }
 
+  listAccounts(options?: any): Promise<ListResult<any>> { return this.request('accounts.list', options) }
+  getAccount(id: string): Promise<any> { return this.request('accounts.get', { id }) }
+  createAccount(input: any): Promise<any> { return this.request('accounts.create', input) }
+  updateAccount(id: string, input: any): Promise<any> { return this.request('accounts.update', { id, input }) }
+  async deleteAccount(id: string): Promise<void> { await this.request('accounts.delete', { id }) }
+  transferBetweenAccounts(input: any): Promise<{ ok: true }> { return this.request('accounts.transfer', input) }
+  reconcileAccount(id: string, input: any): Promise<any> { return this.request('accounts.reconcile', { id, input }) }
+  listAccountTransactions(id: string, options?: any): Promise<any> { return this.request('accounts.transactions', { id, options }) }
+
   listSettings(): Promise<SettingRecord[]> {
     return this.request('settings.list', undefined)
   }

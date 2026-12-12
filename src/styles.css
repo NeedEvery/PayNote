@@ -580,6 +580,7 @@ button {
 
 .transaction-type-field legend {
   padding: 0;
+  margin-bottom: 10px;
 }
 
 .transaction-type-options {

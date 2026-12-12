@@ -106,6 +106,11 @@ export async function createAdminPage(root: Document): Promise<void> {
   const nameDescription = root.querySelector<HTMLElement>('[data-admin-name-description]')
   const nameSubmit = root.querySelector<HTMLButtonElement>('[data-admin-name-submit]')
   const nameCancelButtons = Array.from(root.querySelectorAll<HTMLElement>('[data-admin-name-cancel]'))
+  const deleteModal = root.querySelector<HTMLElement>('[data-admin-delete-modal]')
+  const deleteError = root.querySelector<HTMLElement>('[data-admin-delete-error]')
+  const deleteDescription = root.querySelector<HTMLElement>('[data-admin-delete-description]')
+  const deleteConfirm = root.querySelector<HTMLButtonElement>('[data-admin-delete-confirm]')
+  const deleteCancelButtons = Array.from(root.querySelectorAll<HTMLElement>('[data-admin-delete-cancel]'))
   const userSearch = root.querySelector<HTMLInputElement>('[data-admin-user-search]')
   const userRole = root.querySelector<HTMLSelectElement>('[data-admin-user-role]')
   const userStatus = root.querySelector<HTMLSelectElement>('[data-admin-user-status]')
@@ -239,6 +244,25 @@ export async function createAdminPage(root: Document): Promise<void> {
     resetInput?.focus()
   }
 
+  let deleteTarget: AdminUser | null = null
+
+  const closeDeleteModal = () => {
+    if (deleteModal) deleteModal.hidden = true
+    deleteTarget = null
+    if (deleteError) { deleteError.hidden = true; deleteError.textContent = '' }
+    if (deleteConfirm) deleteConfirm.disabled = false
+  }
+
+  const openDeleteModal = (account: AdminUser) => {
+    if (!deleteModal) return
+    deleteTarget = account
+    if (deleteError) { deleteError.hidden = true; deleteError.textContent = '' }
+    if (deleteDescription) deleteDescription.textContent = `Delete ${account.email}? This removes the account and its workspace data.`
+    if (deleteConfirm) deleteConfirm.disabled = false
+    deleteModal.hidden = false
+    deleteConfirm?.focus()
+  }
+
   const resetPasswordAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
   const resetPasswordDigits = '23456789'
   const randomChar = (chars: string) => {
@@ -258,6 +282,7 @@ export async function createAdminPage(root: Document): Promise<void> {
   })
 
   for (const btn of resetCancelButtons) btn.addEventListener('click', closeResetModal)
+  for (const btn of deleteCancelButtons) btn.addEventListener('click', closeDeleteModal)
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return
     if (resetModal && !resetModal.hidden) {
@@ -266,6 +291,9 @@ export async function createAdminPage(root: Document): Promise<void> {
     } else if (nameModal && !nameModal.hidden) {
       e.preventDefault()
       closeNameModal()
+    } else if (deleteModal && !deleteModal.hidden) {
+      e.preventDefault()
+      closeDeleteModal()
     }
   })
 
@@ -292,6 +320,24 @@ export async function createAdminPage(root: Document): Promise<void> {
       if (resetError) {
         resetError.hidden = false
         resetError.textContent = e2 instanceof Error ? e2.message : 'Failed to reset password.'
+      }
+    }
+  })
+
+  deleteConfirm?.addEventListener('click', async () => {
+    if (!deleteTarget) return
+    const target = deleteTarget
+    if (deleteConfirm) deleteConfirm.disabled = true
+    try {
+      await api(`/api/admin/users/${encodeURIComponent(target.id)}`, { method: 'DELETE' })
+      closeDeleteModal()
+      await load()
+      say('User deleted.')
+    } catch (e2) {
+      if (deleteConfirm) deleteConfirm.disabled = false
+      if (deleteError) {
+        deleteError.hidden = false
+        deleteError.textContent = e2 instanceof Error ? e2.message : 'Failed to delete user.'
       }
     }
   })
@@ -417,14 +463,7 @@ export async function createAdminPage(root: Document): Promise<void> {
         del.className = 'button button-danger button-small'
         del.type = 'button'
         del.textContent = 'Delete'
-        del.addEventListener('click', async () => {
-          if (!window.confirm(`Delete ${u.email}? This removes the account and its workspace data.`)) return
-          try {
-            await api(`/api/admin/users/${encodeURIComponent(u.id)}`, { method: 'DELETE' })
-            await load()
-            say('User deleted.')
-          } catch (e) { say(e instanceof Error ? e.message : 'Failed.', false) }
-        })
+        del.addEventListener('click', () => { openDeleteModal(u) })
         actions.append(role, editName, del)
       }
       row.append(meta, actions)

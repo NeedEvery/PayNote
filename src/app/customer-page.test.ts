@@ -94,6 +94,7 @@ function createFixture(): {
 function makeCustomer(overrides: Partial<Customer> = {}): Customer {
   return {
     id: 'customer-1',
+    contactType: 'customer',
     fullName: 'Asha Rao',
     phone: '9876543210',
     email: 'asha@example.com',

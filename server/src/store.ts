@@ -171,6 +171,7 @@ export class ServerStore {
     const search = typeof options.search === 'string' ? options.search.trim() : ''
     const where = ['workspace_id=?', 'profile=?', 'deleted_at IS NULL']
     const bind: unknown[] = [ctx.userId, ctx.profile]
+    if (options.contactType) { where.push("COALESCE(contact_type,'customer')=?"); bind.push(options.contactType) }
     if (search) {
       const p = `%${search}%`
       where.push('(full_name LIKE ? OR phone LIKE ? OR email LIKE ?)')
@@ -179,7 +180,7 @@ export class ServerStore {
     const whereSql = `WHERE ${where.join(' AND ')}`
     const total = Number(this.db.selectValue(`SELECT COUNT(*) FROM customers ${whereSql}`, bind) ?? 0)
     const items = this.db.selectObjects(
-      `SELECT id, full_name as fullName, phone, email, address, notes, created_at as createdAt, updated_at as updatedAt
+      `SELECT id, COALESCE(contact_type,'customer') as contactType, full_name as fullName, phone, email, address, notes, created_at as createdAt, updated_at as updatedAt
        FROM customers ${whereSql} ORDER BY full_name COLLATE NOCASE ASC LIMIT ? OFFSET ?`,
       [...bind, limit, offset],
     )
@@ -191,14 +192,15 @@ export class ServerStore {
     const id = randomUUID()
     const fullName = String(input.fullName ?? '').trim()
     if (!fullName) throw new Error('Customer name is required.')
+    const contactType = String(input.contactType ?? 'customer')
     return this.db.transaction('IMMEDIATE', () => {
       if (this.isCustomerNameTaken(ctx, fullName)) {
         throw new Error('A customer with this name already exists.')
       }
       this.db.exec(
-        `INSERT INTO customers (id, workspace_id, profile, full_name, phone, email, address, notes, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        { bind: [id, ctx.userId, ctx.profile, fullName, String(input.phone ?? ''), input.email ?? null, input.address ?? null, input.notes ?? null, now, now] },
+        `INSERT INTO customers (id, workspace_id, profile, contact_type, full_name, phone, email, address, notes, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        { bind: [id, ctx.userId, ctx.profile, contactType, fullName, String(input.phone ?? ''), input.email ?? null, input.address ?? null, input.notes ?? null, now, now] },
       )
       return this.getCustomer(ctx, id)
     })
@@ -206,7 +208,7 @@ export class ServerStore {
 
   getCustomer(ctx: StoreContext, id: string) {
     const row = this.db.selectObject(
-      `SELECT id, full_name as fullName, phone, email, address, notes, created_at as createdAt, updated_at as updatedAt
+      `SELECT id, COALESCE(contact_type,'customer') as contactType, full_name as fullName, phone, email, address, notes, created_at as createdAt, updated_at as updatedAt
        FROM customers WHERE workspace_id=? AND profile=? AND id=? AND deleted_at IS NULL`,
       [ctx.userId, ctx.profile, id],
     )
@@ -219,14 +221,15 @@ export class ServerStore {
     const fullName = String(input.fullName ?? '').trim()
     if (!fullName) throw new Error('Customer name is required.')
     return this.db.transaction('IMMEDIATE', () => {
-      this.getCustomer(ctx, id)
+      const existing = this.getCustomer(ctx, id) as any
       if (this.isCustomerNameTaken(ctx, fullName, id)) {
         throw new Error('A customer with this name already exists.')
       }
+      const contactType = String(input.contactType ?? existing.contactType ?? 'customer')
       this.db.exec(
-        `UPDATE customers SET full_name=?, phone=?, email=?, address=?, notes=?, updated_at=?
+        `UPDATE customers SET contact_type=?, full_name=?, phone=?, email=?, address=?, notes=?, updated_at=?
          WHERE workspace_id=? AND profile=? AND id=?`,
-        { bind: [fullName, String(input.phone ?? ''), input.email ?? null, input.address ?? null, input.notes ?? null, now, ctx.userId, ctx.profile, id] },
+        { bind: [contactType, fullName, String(input.phone ?? ''), input.email ?? null, input.address ?? null, input.notes ?? null, now, ctx.userId, ctx.profile, id] },
       )
       return this.getCustomer(ctx, id)
     })
@@ -459,6 +462,21 @@ export class ServerStore {
     })
   }
 
+  private syncReceiptTransaction(ctx: StoreContext, receipt: any) {
+    const now = nowIso()
+    const existing = this.db.selectObject(`SELECT id FROM transactions WHERE workspace_id=? AND profile=? AND receipt_id=? AND deleted_at IS NULL`, [ctx.userId, ctx.profile, receipt.id]) as any
+    const status = receipt.status === 'cancelled' ? 'void' : 'active'
+    if (existing?.id) {
+      this.db.exec(`UPDATE transactions SET kind='income',category=?,amount_paise=?,transaction_date=?,payment_method=?,contact_id=?,property_id=?,description=?,notes=?,status=?,updated_at=? WHERE workspace_id=? AND profile=? AND id=?`,
+        { bind:[receipt.receiptType, Number(receipt.amountPaise||0), receipt.receiptDate, receipt.paymentMethod || 'cash', receipt.customerId ?? null, receipt.propertyId ?? null, receipt.description ?? null, receipt.notes ?? null, status, now, ctx.userId, ctx.profile, existing.id] })
+      return
+    }
+    const id = randomUUID()
+    this.db.exec(`INSERT INTO transactions (id,workspace_id,profile,kind,category,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      { bind:[id, ctx.userId, ctx.profile, 'income', receipt.receiptType, Number(receipt.amountPaise||0), receipt.receiptDate, receipt.paymentMethod || 'cash', receipt.customerId ?? null, receipt.propertyId ?? null, receipt.id, null, receipt.description ?? null, receipt.notes ?? null, status, now, now] })
+  }
+
   createReceipt(ctx: StoreContext, input: any) {
     const now = nowIso()
     const id = randomUUID()
@@ -478,6 +496,8 @@ export class ServerStore {
         { bind: [id, ctx.userId, ctx.profile, receiptNumber, receiptType, input.customerId ?? null, input.propertyId ?? null, receiptDate, input.paymentPeriod ?? null, amountPaise, paymentMethod, input.referenceNumber ?? null, input.description ?? null, input.notes ?? null, String(input.status ?? 'issued'), now, now] },
       )
       this.replaceReceiptChildren(id, input)
+      const receipt = this.getReceipt(ctx, id) as any
+      this.syncReceiptTransaction(ctx, receipt)
       return this.getReceipt(ctx, id)
     })
   }
@@ -500,27 +520,72 @@ export class ServerStore {
         { bind: [receiptType, input.customerId ?? null, input.propertyId ?? null, receiptDate, input.paymentPeriod ?? null, amountPaise, paymentMethod, input.referenceNumber ?? null, input.description ?? null, input.notes ?? null, String(input.status ?? existing.status ?? 'issued'), now, ctx.userId, ctx.profile, id] },
       )
       this.replaceReceiptChildren(id, input)
+      const receipt = this.getReceipt(ctx, id) as any
+      this.syncReceiptTransaction(ctx, receipt)
       return this.getReceipt(ctx, id)
     })
   }
 
   deleteReceipt(ctx: StoreContext, id: string) {
     this.getReceipt(ctx, id)
+    this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=? AND receipt_id=?`, { bind: [ctx.userId, ctx.profile, id] })
     this.db.exec(`DELETE FROM receipts WHERE workspace_id=? AND profile=? AND id=?`, { bind: [ctx.userId, ctx.profile, id] })
     return null
   }
 
-  getReportSummary(ctx: StoreContext, _options: any = {}) {
+  private breakdown(ctx: StoreContext, sql: string, bind: unknown[]) {
+    return this.db.selectObjects(sql, bind) as any[]
+  }
+
+  getReportSummary(ctx: StoreContext, options: any = {}) {
+    const where = ['workspace_id=?','profile=?','deleted_at IS NULL']
+    const bind: unknown[] = [ctx.userId, ctx.profile]
+    if (options?.fromDate) { where.push('receipt_date>=?'); bind.push(options.fromDate) }
+    if (options?.toDate) { where.push('receipt_date<=?'); bind.push(options.toDate) }
+    if (options?.receiptType) { where.push('receipt_type=?'); bind.push(options.receiptType) }
+    if (options?.customerId) { where.push('customer_id=?'); bind.push(options.customerId) }
+    if (options?.propertyId) { where.push('property_id=?'); bind.push(options.propertyId) }
+    if (options?.status) { where.push('status=?'); bind.push(options.status) }
+    const whereSql = `WHERE ${where.join(' AND ')}`
     const totals = this.db.selectObject(
       `SELECT COUNT(*) as receiptCount,
               COALESCE(SUM(CASE WHEN status!='cancelled' THEN amount_paise ELSE 0 END),0) as totalPaise,
               COALESCE(SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END),0) as cancelledCount
-       FROM receipts WHERE workspace_id=? AND profile=? AND deleted_at IS NULL`,
-      [ctx.userId, ctx.profile],
-    ) as any
+       FROM receipts ${whereSql}`, bind) as any
     const cancelled = Number(totals?.cancelledCount ?? 0)
     const count = Math.max(0, Number(totals?.receiptCount ?? 0) - cancelled)
     const totalPaise = Number(totals?.totalPaise ?? 0)
+
+    const txWhere = ['workspace_id=?','profile=?',"status='active'",'deleted_at IS NULL']
+    const txBind: unknown[] = [ctx.userId, ctx.profile]
+    if (options?.fromDate) { txWhere.push('transaction_date>=?'); txBind.push(options.fromDate) }
+    if (options?.toDate) { txWhere.push('transaction_date<=?'); txBind.push(options.toDate) }
+    if (options?.customerId) { txWhere.push('contact_id=?'); txBind.push(options.customerId) }
+    if (options?.propertyId) { txWhere.push('property_id=?'); txBind.push(options.propertyId) }
+    const txWhereSql = `WHERE ${txWhere.join(' AND ')}`
+    const tx = this.db.selectObject(
+      `SELECT COALESCE(SUM(CASE WHEN kind='income' THEN amount_paise ELSE 0 END),0) as incomePaise,
+              COALESCE(SUM(CASE WHEN kind='expense' THEN amount_paise ELSE 0 END),0) as expensePaise
+       FROM transactions ${txWhereSql}`, txBind) as any
+    const incomePaise = Number(tx?.incomePaise ?? 0)
+    const expensePaise = Number(tx?.expensePaise ?? 0)
+
+    const loan = this.db.selectObject(
+      `SELECT COALESCE(SUM(CASE WHEN direction='lent' THEN principal_paise ELSE 0 END),0) as lent,
+              COALESCE(SUM(CASE WHEN direction='borrowed' THEN principal_paise ELSE 0 END),0) as borrowed
+       FROM loans WHERE workspace_id=? AND profile=? AND status='active' AND deleted_at IS NULL`, [ctx.userId, ctx.profile]) as any
+    const paid = this.db.selectObject(
+      `SELECT COALESCE(SUM(lp.amount_paise),0) as paid
+       FROM loan_payments lp JOIN loans l ON l.id=lp.loan_id WHERE l.workspace_id=? AND l.profile=? AND l.status='active' AND l.deleted_at IS NULL`, [ctx.userId, ctx.profile]) as any
+    // simple outstanding approximation: principal - total payments (global) is imperfect but safe; compute per direction below
+    const lentRows = this.db.selectObjects(`SELECT l.id,l.principal_paise as p, COALESCE((SELECT SUM(amount_paise) FROM loan_payments WHERE loan_id=l.id),0) as paid FROM loans l WHERE l.workspace_id=? AND l.profile=? AND l.direction='lent' AND l.status='active' AND l.deleted_at IS NULL`, [ctx.userId, ctx.profile]) as any[]
+    const borRows = this.db.selectObjects(`SELECT l.id,l.principal_paise as p, COALESCE((SELECT SUM(amount_paise) FROM loan_payments WHERE loan_id=l.id),0) as paid FROM loans l WHERE l.workspace_id=? AND l.profile=? AND l.direction='borrowed' AND l.status='active' AND l.deleted_at IS NULL`, [ctx.userId, ctx.profile]) as any[]
+    const receivablePaise = lentRows.reduce((s,r)=>s+Math.max(0,Number(r.p)-Number(r.paid)),0)
+    const payablePaise = borRows.reduce((s,r)=>s+Math.max(0,Number(r.p)-Number(r.paid)),0)
+
+    const byIncomeCategory = this.db.selectObjects(`SELECT category as key, category as label, COUNT(*) as count, COALESCE(SUM(amount_paise),0) as totalPaise FROM transactions ${txWhereSql} AND kind='income' GROUP BY category ORDER BY totalPaise DESC`, txBind) as any[]
+    const byExpenseCategory = this.db.selectObjects(`SELECT category as key, category as label, COUNT(*) as count, COALESCE(SUM(amount_paise),0) as totalPaise FROM transactions ${txWhereSql} AND kind='expense' GROUP BY category ORDER BY totalPaise DESC`, txBind) as any[]
+
     return {
       receiptCount: count,
       cancelledCount: cancelled,
@@ -533,11 +598,21 @@ export class ServerStore {
       byPaymentMethod: [],
       byCustomer: [],
       byProperty: [],
+      incomePaise,
+      expensePaise,
+      netPaise: incomePaise - expensePaise,
+      receivablePaise,
+      payablePaise,
+      byIncomeCategory,
+      byExpenseCategory,
     }
   }
 
   deleteWorkspaceData(userId: string) {
     return this.db.transaction('IMMEDIATE', () => {
+      this.db.exec(`DELETE FROM loan_payments WHERE workspace_id=?`, [userId])
+      this.db.exec(`DELETE FROM loans WHERE workspace_id=?`, [userId])
+      this.db.exec(`DELETE FROM transactions WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM receipt_items WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=?)`, [userId])
       this.db.exec(`DELETE FROM receipt_details WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=?)`, [userId])
       this.db.exec(`DELETE FROM receipts WHERE workspace_id=?`, [userId])
@@ -551,15 +626,17 @@ export class ServerStore {
 
   deleteAllData(ctx: StoreContext) {
     return this.db.transaction('IMMEDIATE', () => {
-      this.db.exec(`DELETE FROM receipt_items WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=?)`, [ctx.userId])
-      this.db.exec(`DELETE FROM receipt_details WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=?)`, [ctx.userId])
-      this.db.exec(`DELETE FROM receipts WHERE workspace_id=?`, [ctx.userId])
-      this.db.exec(`DELETE FROM receipt_sequences WHERE workspace_id=?`, [ctx.userId])
-      this.db.exec(`DELETE FROM customers WHERE workspace_id=?`, [ctx.userId])
-      this.db.exec(`DELETE FROM properties WHERE workspace_id=?`, [ctx.userId])
-      this.db.exec(`DELETE FROM settings WHERE workspace_id=?`, [ctx.userId])
-      this.ensureSettings({ userId: ctx.userId, profile: 'business' })
-      this.ensureSettings({ userId: ctx.userId, profile: 'individual' })
+      this.db.exec(`DELETE FROM loan_payments WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM loans WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM receipt_items WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM receipt_details WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM receipts WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM receipt_sequences WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM customers WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM properties WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM settings WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.ensureSettings(ctx)
       return null
     })
   }

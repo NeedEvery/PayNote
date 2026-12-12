@@ -177,10 +177,10 @@ describe('Receipt list', () => {
     expect(fixture.empty.hidden).toBe(true)
     expect(fixture.rows.children).toHaveLength(2)
     expect(fixture.rows.children[0]?.children[0]?.textContent).toBe('PN-2026-0001')
-    expect(fixture.rows.children[0]?.children[5]?.textContent).toContain('1,250.00')
-    expect(fixture.rows.children[1]?.children[4]?.textContent).toBe('Rent')
+    expect(fixture.rows.children[0]?.children[6]?.textContent).toContain('1,250.00')
+    expect(fixture.rows.children[1]?.children[5]?.textContent).toBe('Rent')
 
-    const actions = fixture.rows.children[0]?.children[7]
+    const actions = fixture.rows.children[0]?.children[9]
     const viewButton = actions?.children[0]
     viewButton?.click()
 

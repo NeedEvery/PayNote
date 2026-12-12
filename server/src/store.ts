@@ -747,7 +747,9 @@ export class ServerStore {
       )
       this.replaceReceiptChildren(id, input)
       if (status !== 'cancelled' && status !== 'draft' && amountPaise > 0) {
-        const initial = input.initialPayment === undefined ? { amountPaise } : input.initialPayment
+        const initial = input.initialPayment === undefined
+          ? status === 'paid' ? { amountPaise } : null
+          : input.initialPayment
         if (initial && Number(initial.amountPaise ?? 0) > 0) {
           const paymentAmount = Math.trunc(Number(initial.amountPaise))
           if (paymentAmount > amountPaise) throw new Error('Payment cannot be more than the receipt amount.')

@@ -19,6 +19,7 @@ describe('navigation', () => {
       'Receipts',
       'Income',
       'Expenses',
+      'Accounts',
       'Loans',
       'Contacts',
       'Properties',

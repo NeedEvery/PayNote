@@ -340,9 +340,51 @@ const MIGRATIONS: readonly Migration[] = [
     version: 7,
     name: 'receipt_direction_and_payments',
     statements: [
-      `ALTER TABLE receipts ADD COLUMN direction TEXT NOT NULL DEFAULT 'received'
-        CHECK (direction IN ('received', 'paid'))`,
-      'CREATE INDEX IF NOT EXISTS idx_receipts_direction ON receipts(direction)',
+      `CREATE TABLE receipts_new (
+        id TEXT PRIMARY KEY,
+        profile TEXT NOT NULL DEFAULT 'business',
+        receipt_number TEXT NOT NULL,
+        receipt_type TEXT NOT NULL,
+        customer_id TEXT,
+        property_id TEXT,
+        receipt_date TEXT NOT NULL,
+        payment_period TEXT,
+        amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),
+        payment_method TEXT NOT NULL,
+        reference_number TEXT,
+        description TEXT,
+        notes TEXT,
+        status TEXT NOT NULL DEFAULT 'issued'
+          CHECK (status IN ('draft', 'issued', 'partial', 'paid', 'cancelled')),
+        direction TEXT NOT NULL DEFAULT 'received'
+          CHECK (direction IN ('received', 'paid')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (profile, receipt_number),
+        FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT,
+        FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE RESTRICT
+      )`,
+      `INSERT INTO receipts_new (
+        id, profile, receipt_number, receipt_type, customer_id, property_id,
+        receipt_date, payment_period, amount_paise, payment_method,
+        reference_number, description, notes, status, direction,
+        created_at, updated_at
+      )
+      SELECT
+        id, profile, receipt_number, receipt_type, customer_id, property_id,
+        receipt_date, payment_period, amount_paise, payment_method,
+        reference_number, description, notes, status, 'received',
+        created_at, updated_at
+      FROM receipts`,
+      'DROP TABLE receipts',
+      'ALTER TABLE receipts_new RENAME TO receipts',
+      'CREATE INDEX idx_receipts_profile ON receipts(profile)',
+      'CREATE INDEX idx_receipts_receipt_date ON receipts(receipt_date)',
+      'CREATE INDEX idx_receipts_receipt_type ON receipts(receipt_type)',
+      'CREATE INDEX idx_receipts_customer_id ON receipts(customer_id)',
+      'CREATE INDEX idx_receipts_property_id ON receipts(property_id)',
+      'CREATE INDEX idx_receipts_status ON receipts(status)',
+      'CREATE INDEX idx_receipts_direction ON receipts(direction)',
       `CREATE TABLE IF NOT EXISTS receipt_payments (
         id TEXT PRIMARY KEY,
         profile TEXT NOT NULL DEFAULT 'business',

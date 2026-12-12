@@ -17,8 +17,10 @@ import {
 import { migrateDatabase } from './migrations.ts'
 import { createProperty, deleteProperty } from './properties.ts'
 import {
+  addReceiptPayment,
   createReceipt,
   deleteReceipt,
+  deleteReceiptPayment,
   getReceipt,
   listReceipts,
   updateReceipt,
@@ -229,6 +231,80 @@ describe('receipt items and statuses', () => {
     })
 
     expect(receipt.receiptNumber).toBe('AT/26/001')
+  })
+})
+
+describe('receipt payments', () => {
+  it('derives partial and paid statuses from recorded payments', () => {
+    openDatabase()
+
+    const receipt = createReceipt(db, {
+      receiptType: 'rent',
+      receiptDate: '2026-11-03',
+      amountPaise: 100000,
+      paymentMethod: 'cash',
+      status: 'issued',
+      initialPayment: { amountPaise: 40000 },
+    })
+
+    expect(receipt.status).toBe('partial')
+    expect(receipt.paidPaise).toBe(40000)
+    expect(receipt.outstandingPaise).toBe(60000)
+    expect(receipt.payments).toHaveLength(1)
+    expect(getReportSummary(db).incomePaise).toBe(40000)
+    expect(getReportSummary(db).receivablePaise).toBe(60000)
+
+    const paid = addReceiptPayment(db, receipt.id, {
+      amountPaise: 60000,
+      paymentDate: '2026-11-04',
+      paymentMethod: 'upi',
+    })
+
+    expect(paid.status).toBe('paid')
+    expect(paid.paidPaise).toBe(100000)
+    expect(paid.outstandingPaise).toBe(0)
+    expect(getReportSummary(db).incomePaise).toBe(100000)
+    expect(getReportSummary(db).receivablePaise).toBe(0)
+
+    const partial = deleteReceiptPayment(
+      db,
+      receipt.id,
+      paid.payments[1]!.id,
+    )
+
+    expect(partial.status).toBe('partial')
+    expect(partial.paidPaise).toBe(40000)
+    expect(getReportSummary(db).incomePaise).toBe(40000)
+    expect(getReportSummary(db).receivablePaise).toBe(60000)
+  })
+
+  it('records payment made receipts as expenses and rejects overpayment', () => {
+    openDatabase()
+
+    const receipt = createReceipt(db, {
+      receiptType: 'supplies',
+      receiptDate: '2026-11-03',
+      amountPaise: 30000,
+      paymentMethod: 'cash',
+      direction: 'paid',
+      status: 'issued',
+      initialPayment: { amountPaise: 10000 },
+    })
+
+    expect(receipt.direction).toBe('paid')
+    expect(receipt.status).toBe('partial')
+    expect(getReportSummary(db).expensePaise).toBe(10000)
+    expect(getReportSummary(db).payablePaise).toBe(20000)
+
+    expect(
+      captureError(() =>
+        addReceiptPayment(db, receipt.id, {
+          amountPaise: 25000,
+          paymentDate: '2026-11-04',
+          paymentMethod: 'cash',
+        }),
+      ),
+    ).toBeInstanceOf(Error)
   })
 })
 

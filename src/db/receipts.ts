@@ -593,7 +593,9 @@ function resolveInitialPayment(
 
   const initial =
     receipt.initialPayment === undefined
-      ? { amountPaise: receipt.amountPaise }
+      ? receipt.status === 'paid'
+        ? { amountPaise: receipt.amountPaise }
+        : null
       : receipt.initialPayment
 
   if (!initial) {

@@ -42,7 +42,12 @@ describe('receipt status', () => {
   })
 
   it('returns the same status first and terminal statuses have no moves', () => {
-    expect(nextStatuses('issued')).toEqual(['issued', 'paid', 'cancelled'])
+    expect(nextStatuses('issued')).toEqual([
+      'issued',
+      'partial',
+      'paid',
+      'cancelled',
+    ])
     expect(nextStatuses('cancelled')).toEqual(['cancelled'])
     expect(isTerminalStatus('cancelled')).toBe(true)
     expect(isTerminalStatus('paid')).toBe(false)

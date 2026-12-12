@@ -4093,6 +4093,429 @@ dialog.modal::backdrop {
   padding: 1rem 1.25rem;
 }
 
+/* Accounts page */
+.accounts-page .page-overline,
+.accounts-eyebrow {
+  margin: 0 0 0.35rem;
+  color: var(--brand-700);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.accounts-summary-grid .accounts-kpi .card-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 1.1rem 1.15rem;
+}
+
+.accounts-kpi-icon {
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+}
+
+.accounts-kpi-icon .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.accounts-kpi-icon-balance {
+  background: var(--brand-50);
+  color: var(--brand-700);
+}
+
+.accounts-kpi-icon-count {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+}
+
+.accounts-kpi-icon-month {
+  background: var(--warning-muted);
+  color: var(--warning);
+}
+
+.accounts-kpi-copy {
+  min-width: 0;
+}
+
+.accounts-kpi-copy .metric-value {
+  font-size: 1.4rem;
+}
+
+.accounts-kpi-copy .metric-value.account-value-positive {
+  color: var(--success);
+}
+
+.accounts-kpi-copy .metric-value.account-value-negative {
+  color: var(--danger);
+}
+
+.accounts-directory-header {
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.accounts-count-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  padding: 0.35rem 0.7rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.accounts-directory-content {
+  padding-top: 0;
+}
+
+.accounts-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.accounts-search {
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+
+.accounts-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.accounts-filter-chip {
+  display: inline-flex;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 0 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.accounts-filter-chip:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.accounts-filter-chip.is-active {
+  border-color: var(--brand-700);
+  background: var(--brand-700);
+  color: #fff;
+}
+
+.accounts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1rem;
+}
+
+.account-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-muted) 100%);
+  padding: 1.1rem;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
+}
+
+.account-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 8%);
+  transform: translateY(-1px);
+}
+
+.account-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.account-type-icon {
+  display: inline-flex;
+  width: 2.35rem;
+  height: 2.35rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+}
+
+.account-type-icon .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.account-type-cash {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.account-type-bank {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.account-type-savings {
+  background: var(--brand-50);
+  color: var(--brand-700);
+}
+
+.account-type-wallet {
+  background: var(--warning-muted);
+  color: var(--warning);
+}
+
+.account-type-other {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+}
+
+.account-card-title-wrap {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.account-card-name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.account-type-pill {
+  align-self: flex-start;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  padding: 0.1rem 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.account-card-balance {
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
+  padding: 0.75rem 0.85rem;
+}
+
+.account-balance-label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.account-balance-value {
+  margin: 0.15rem 0 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-balance-value.account-balance-negative {
+  color: var(--danger);
+}
+
+.account-balance-meta {
+  margin: 0.2rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.account-movement-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.75rem;
+}
+
+.account-movement-grid div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.account-movement-grid span {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.account-movement-grid strong {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.account-amount-positive {
+  color: var(--success);
+}
+
+.account-amount-negative {
+  color: var(--danger);
+}
+
+.account-amount-neutral {
+  color: var(--text);
+}
+
+.account-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.account-reconcile {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  padding: 0.22rem 0.55rem;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.account-reconcile-success {
+  background: var(--success-muted);
+  color: var(--success);
+}
+
+.account-reconcile-warning {
+  background: var(--warning-muted);
+  color: var(--warning);
+}
+
+.account-status-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.account-notes {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.account-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  padding-top: 0.85rem;
+}
+
+.account-card-actions .button {
+  flex: 1 1 auto;
+}
+
+.account-card-actions .account-action-danger {
+  color: var(--danger);
+}
+
+.accounts-empty {
+  padding: 2.25rem 1rem;
+}
+
+.accounts-empty-inner {
+  display: flex;
+  max-width: 26rem;
+  margin: 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  text-align: center;
+}
+
+.accounts-empty-icon {
+  display: inline-flex;
+  width: 3.25rem;
+  height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.35rem;
+  border-radius: 1rem;
+  background: var(--brand-50);
+  color: var(--brand-700);
+}
+
+.accounts-empty-icon .icon {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.accounts-empty-icon-muted {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+}
+
+.accounts-empty-inner h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.accounts-empty-inner p {
+  margin: 0 0 0.6rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
 .metric-label {
   margin: 0 0 0.35rem;
   color: var(--text-muted);
@@ -4340,5 +4763,33 @@ dialog.modal::backdrop {
   }
   .finance-dialog-header {
     flex-direction: column;
+  }
+  .accounts-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .accounts-search {
+    max-width: none;
+  }
+  .accounts-directory-header {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 600px) {
+  .accounts-filter-chip {
+    flex: 1 1 auto;
+  }
+  .account-card-actions .button {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-card {
+    transition: none;
+  }
+  .account-card:hover {
+    transform: none;
   }
 }

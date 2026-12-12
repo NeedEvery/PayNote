@@ -62,6 +62,11 @@ interface ReportElements {
   count: HTMLElement
   average: HTMLElement
   cancelled: HTMLElement
+  income: HTMLElement
+  expense: HTMLElement
+  net: HTMLElement
+  receivable: HTMLElement
+  payable: HTMLElement
   chart: HTMLElement
   chartEmpty: HTMLElement
   printArea: HTMLElement
@@ -123,6 +128,11 @@ function queryElements(doc: Document): ReportElements {
     count: doc.querySelector<HTMLElement>('[data-report-count]')!,
     average: doc.querySelector<HTMLElement>('[data-report-average]')!,
     cancelled: doc.querySelector<HTMLElement>('[data-report-cancelled]')!,
+    income: doc.querySelector<HTMLElement>('[data-report-income]')!,
+    expense: doc.querySelector<HTMLElement>('[data-report-expense]')!,
+    net: doc.querySelector<HTMLElement>('[data-report-net]')!,
+    receivable: doc.querySelector<HTMLElement>('[data-report-receivable]')!,
+    payable: doc.querySelector<HTMLElement>('[data-report-payable]')!,
     chart: doc.querySelector<HTMLElement>('[data-report-chart]')!,
     chartEmpty: doc.querySelector<HTMLElement>('[data-report-chart-empty]')!,
     printArea: doc.querySelector<HTMLElement>('[data-print-report]')!,
@@ -399,6 +409,11 @@ export function createReports(
     elements.count.textContent = String(value.receiptCount)
     elements.average.textContent = formatCurrency(value.averagePaise)
     elements.cancelled.textContent = String(value.cancelledCount)
+    elements.income.textContent = formatCurrency(value.incomePaise)
+    elements.expense.textContent = formatCurrency(value.expensePaise)
+    elements.net.textContent = formatCurrency(value.netPaise)
+    elements.receivable.textContent = formatCurrency(value.receivablePaise)
+    elements.payable.textContent = formatCurrency(value.payablePaise)
     renderBreakdowns(value)
 
     const range = describeRange(currentFilters)
@@ -472,6 +487,11 @@ export function createReports(
         ['Summary', currentSummary.receiptCount, (currentSummary.totalPaise / 100).toFixed(2), describeRange(currentFilters)],
         ['Average', '', (currentSummary.averagePaise / 100).toFixed(2), ''],
         ['Cancelled receipts', currentSummary.cancelledCount, '', ''],
+        ['Income received', '', (currentSummary.incomePaise / 100).toFixed(2), ''],
+        ['Expenses paid', '', (currentSummary.expensePaise / 100).toFixed(2), ''],
+        ['Net', '', (currentSummary.netPaise / 100).toFixed(2), ''],
+        ['Receivable', '', (currentSummary.receivablePaise / 100).toFixed(2), ''],
+        ['Payable', '', (currentSummary.payablePaise / 100).toFixed(2), ''],
         ...rows,
       ],
     )
@@ -512,6 +532,11 @@ export function createReports(
     appendRow(totals, 'Receipts', String(currentSummary.receiptCount))
     appendRow(totals, 'Average', formatCurrency(currentSummary.averagePaise))
     appendRow(totals, 'Cancelled', String(currentSummary.cancelledCount))
+    appendRow(totals, 'Income received', formatCurrency(currentSummary.incomePaise))
+    appendRow(totals, 'Expenses paid', formatCurrency(currentSummary.expensePaise))
+    appendRow(totals, 'Net', formatCurrency(currentSummary.netPaise))
+    appendRow(totals, 'Receivable', formatCurrency(currentSummary.receivablePaise))
+    appendRow(totals, 'Payable', formatCurrency(currentSummary.payablePaise))
 
     article.append(title, meta, totals)
 

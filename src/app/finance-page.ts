@@ -221,7 +221,8 @@ export function createLoansPage(document: Document) {
 
 
 export function createAccountsPage(document: Document) {
-  const rowsEl = document.querySelector<HTMLElement>('[data-account-rows]')
+  const gridEl = document.querySelector<HTMLElement>('[data-account-grid]')
+  const emptyEl = document.querySelector<HTMLElement>('[data-account-empty]')
   const msg = document.querySelector<HTMLElement>('[data-account-msg]')
   const formMsg = document.querySelector<HTMLElement>('[data-account-form-msg]')
   const dialog = document.querySelector<HTMLDialogElement>('[data-account-dialog]')
@@ -231,8 +232,11 @@ export function createAccountsPage(document: Document) {
   const searchInput = document.querySelector<HTMLInputElement>('[data-account-search]')
   const titleEl = document.querySelector<HTMLElement>('[data-account-dialog-title]')
   const totalEl = document.querySelector<HTMLElement>('[data-account-total-balance]')
+  const totalMetaEl = document.querySelector<HTMLElement>('[data-account-total-meta]')
   const countEl = document.querySelector<HTMLElement>('[data-account-count]')
+  const directoryCountEl = document.querySelector<HTMLElement>('[data-account-directory-count]')
   const monthNetEl = document.querySelector<HTMLElement>('[data-account-month-net]')
+  const filterBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-account-type-filter]'))
   const transferDialog = document.querySelector<HTMLDialogElement>('[data-account-transfer-dialog]')
   const transferForm = document.querySelector<HTMLFormElement>('[data-account-transfer-form]')
   const transferNewBtn = document.querySelector<HTMLButtonElement>('[data-account-transfer-new]')
@@ -246,52 +250,124 @@ export function createAccountsPage(document: Document) {
   const historyMeta = document.querySelector<HTMLElement>('[data-account-history-meta]')
   const historyRows = document.querySelector<HTMLElement>('[data-account-history-rows]')
   const historyClose = document.querySelector<HTMLButtonElement>('[data-account-history-close]')
-  if (!rowsEl || !dialog || !form) return
-  const rows = rowsEl
+  if (!gridEl || !dialog || !form) return
+  const grid = gridEl
   const dlg = dialog
+  const formEl = form
   let editingId: string | null = null
+  let accounts: any[] = []
+  let activeType = 'all'
+
+  const ACCOUNT_TYPES: Record<string, { label: string; icon: string }> = {
+    cash: { label: 'Cash', icon: 'wallet' },
+    bank: { label: 'Bank', icon: 'bank' },
+    savings: { label: 'Savings', icon: 'layers' },
+    wallet: { label: 'Wallet', icon: 'wallet' },
+    other: { label: 'Other', icon: 'note' },
+  }
 
   function openDialog(d: HTMLDialogElement) { const anyD:any=d; if (typeof anyD.showModal==='function'){ if(!anyD.open){ try{ anyD.showModal(); return } catch { d.setAttribute('open',''); return } } return } d.setAttribute('open','') }
   function closeDialog(d: HTMLDialogElement) { const anyD:any=d; if (typeof anyD.close==='function'){ try{ anyD.close(); return } catch { d.removeAttribute('open'); return } } d.removeAttribute('open') }
   function setMode(edit:boolean){ if(titleEl) titleEl.textContent = edit ? 'Edit account' : 'Add account' }
+  function openCreateDialog(){ editingId=null; setMode(false); formEl.reset(); hideMessage(formMsg); hideMessage(msg); openDialog(dlg) }
+
+  function accountTypeMeta(value: unknown) {
+    const raw = String(value || 'other')
+    const key = ACCOUNT_TYPES[raw] ? raw : 'other'
+    return { key, label: ACCOUNT_TYPES[key]?.label ?? 'Other', icon: ACCOUNT_TYPES[key]?.icon ?? 'note' }
+  }
+
+  function matchesSearch(account: any, query: string) {
+    if (!query) return true
+    return [account.name, account.accountType, account.notes].some((value)=>String(value??'').toLowerCase().includes(query))
+  }
+
+  function renderAccountCard(account: any) {
+    const type = accountTypeMeta(account.accountType)
+    const current = Number(account.currentBalancePaise||0)
+    const opening = Number(account.openingBalancePaise||0)
+    const income = Number(account.incomePaise||0)
+    const expense = Number(account.expensePaise||0)
+    const transferIn = Number(account.transferInPaise||0)
+    const transferOut = Number(account.transferOutPaise||0)
+    const reconciledValue = account.reconciledBalancePaise
+    const reconciled = reconciledValue === null || reconciledValue === undefined ? null : Number(reconciledValue)
+    const difference = reconciled === null ? null : current - reconciled
+    const reconcileClass = reconciled === null ? 'account-reconcile-neutral' : difference === 0 ? 'account-reconcile-success' : 'account-reconcile-warning'
+    const reconcileLabel = reconciled === null ? 'Not reconciled' : difference === 0 ? 'Reconciled' : 'Off by ' + formatCurrency(Math.abs(difference || 0))
+    return `<article class="account-card" data-account-card="${esc(account.id)}">
+      <div class="account-card-head">
+        <span class="account-type-icon account-type-${type.key}" aria-hidden="true"><svg class="icon"><use href="#icon-${type.icon}"></use></svg></span>
+        <div class="account-card-title-wrap">
+          <h3 class="account-card-name">${esc(account.name)}</h3>
+          <span class="account-type-pill">${esc(type.label)}</span>
+        </div>
+      </div>
+      <div class="account-card-balance">
+        <p class="account-balance-label">Current balance</p>
+        <p class="account-balance-value${current < 0 ? ' account-balance-negative' : ''}">${esc(formatCurrency(current))}</p>
+        <p class="account-balance-meta">Opening balance ${esc(formatCurrency(opening))}</p>
+      </div>
+      <div class="account-movement-grid">
+        <div><span>Income</span><strong class="${income > 0 ? 'account-amount-positive' : 'account-amount-neutral'}">${esc(formatCurrency(income))}</strong></div>
+        <div><span>Expense</span><strong class="${expense > 0 ? 'account-amount-negative' : 'account-amount-neutral'}">${esc(formatCurrency(expense))}</strong></div>
+        <div><span>Transfer in</span><strong class="${transferIn > 0 ? 'account-amount-positive' : 'account-amount-neutral'}">${esc(formatCurrency(transferIn))}</strong></div>
+        <div><span>Transfer out</span><strong class="${transferOut > 0 ? 'account-amount-negative' : 'account-amount-neutral'}">${esc(formatCurrency(transferOut))}</strong></div>
+      </div>
+      <div class="account-card-meta">
+        <span class="account-reconcile ${reconcileClass}"><span class="account-status-dot"></span>${esc(reconcileLabel)}</span>
+        <p class="account-notes">${esc(account.notes || 'No notes added.')}</p>
+      </div>
+      <div class="account-card-actions">
+        <button class="button button-secondary button-small" type="button" data-account-history="${esc(account.id)}">History</button>
+        <button class="button button-secondary button-small" type="button" data-account-edit="${esc(account.id)}">Edit</button>
+        <button class="button button-ghost button-small account-action-danger" type="button" data-account-del="${esc(account.id)}">Delete</button>
+      </div>
+    </article>`
+  }
+
+  function applyFilters() {
+    const query = (searchInput?.value || '').trim().toLowerCase()
+    const visible = accounts.filter((account)=> (activeType === 'all' || String(account.accountType||'cash') === activeType) && matchesSearch(account, query))
+    filterBtns.forEach((btn)=>{ const active = btn.getAttribute('data-account-type-filter') === activeType; btn.classList.toggle('is-active', active); btn.setAttribute('aria-pressed', active ? 'true' : 'false') })
+    if (directoryCountEl) directoryCountEl.textContent = visible.length === accounts.length ? `${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'}` : `${visible.length} of ${accounts.length} accounts`
+    if (!accounts.length) {
+      grid.innerHTML = ''
+      if (emptyEl) { emptyEl.hidden = false; emptyEl.innerHTML = `<div class="accounts-empty-inner"><span class="accounts-empty-icon" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span><h3>No accounts yet</h3><p>Add your first cash, bank, or wallet account to start tracking balances.</p><button class="button button-primary button-small" type="button" data-account-empty-add><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>Add account</span></button></div>` }
+      return
+    }
+    if (!visible.length) {
+      grid.innerHTML = ''
+      if (emptyEl) { emptyEl.hidden = false; emptyEl.innerHTML = `<div class="accounts-empty-inner"><span class="accounts-empty-icon accounts-empty-icon-muted" aria-hidden="true"><svg class="icon"><use href="#icon-history"></use></svg></span><h3>No matching accounts</h3><p>Try a different search or account type filter.</p><button class="button button-secondary button-small" type="button" data-account-empty-reset>Clear filters</button></div>` }
+      return
+    }
+    if (emptyEl) emptyEl.hidden = true
+    grid.innerHTML = visible.map(renderAccountCard).join('')
+  }
 
   async function refresh() {
     try {
       const db:any = getDatabaseClient()
-      const res = await db.listAccounts({ limit: 200, offset: 0, search: searchInput?.value?.trim() || undefined })
-      const items = (res.items ?? []) as any[]
-      const total = items.reduce((s:number,a:any)=>s + Number(a.currentBalancePaise||0), 0)
-      if (totalEl) totalEl.textContent = formatCurrency(total)
-      if (countEl) countEl.textContent = String(items.length)
+      const res = await db.listAccounts({ limit: 200, offset: 0 })
+      accounts = (res.items ?? []) as any[]
+      const total = accounts.reduce((s:number,a:any)=>s + Number(a.currentBalancePaise||0), 0)
+      if (totalEl) { totalEl.textContent = formatCurrency(total); totalEl.classList.toggle('account-value-negative', total < 0) }
+      if (totalMetaEl) totalMetaEl.textContent = `Across ${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'}`
+      if (countEl) countEl.textContent = String(accounts.length)
       try {
         const tx = await db.listTransactions({ limit: 500, offset: 0 })
         const month = today().slice(0,7)
         const monthNet = (tx.items||[]).filter((t:any)=>t.status==='active' && String(t.transactionDate||'').startsWith(month)).reduce((s:number,t:any)=> s + (t.kind==='income'?Number(t.amountPaise||0):t.kind==='expense'?-Number(t.amountPaise||0):0), 0)
-        if (monthNetEl) monthNetEl.textContent = formatCurrency(monthNet)
-      } catch {}
-      if (!items.length) { rows.innerHTML = '<tr class="table-empty-row"><td colspan="7">No accounts yet. Add Cash/Bank accounts to start tracking balances.</td></tr>' }
-      else {
-        rows.innerHTML = items.map((a:any)=>{
-          const rec = a.reconciledBalancePaise == null ? '—' : formatCurrency(a.reconciledBalancePaise)
-          const type = String(a.accountType||'cash')
-          return `<tr>
-            <td><div class="finance-primary">${esc(a.name)}</div></td>
-            <td><span class="finance-pill">${esc(type)}</span></td>
-            <td class="align-right">${esc(formatCurrency(a.openingBalancePaise||0))}</td>
-            <td class="align-right"><span class="finance-amount">${esc(formatCurrency(a.currentBalancePaise||0))}</span></td>
-            <td class="align-right">${esc(rec)}</td>
-            <td>${esc(a.notes||'—')}</td>
-            <td class="align-right"><div class="finance-row-actions"><button class="button button-secondary button-small" data-account-history="${esc(a.id)}">History</button><button class="button button-secondary button-small" data-account-edit="${esc(a.id)}">Edit</button><button class="button button-ghost button-small" data-account-del="${esc(a.id)}">Delete</button></div></td>
-          </tr>`
-        }).join('')
-      }
-      const opts = '<option value="">Select account</option>' + items.map((a:any)=>`<option value="${esc(a.name)}">${esc(a.name)} (${esc(a.accountType)})</option>`).join('')
+        if (monthNetEl) { monthNetEl.textContent = formatCurrency(monthNet); monthNetEl.classList.toggle('account-value-positive', monthNet > 0); monthNetEl.classList.toggle('account-value-negative', monthNet < 0) }
+      } catch (error) { void error }
+      const opts = '<option value="">Select account</option>' + accounts.map((a:any)=>`<option value="${esc(a.name)}">${esc(a.name)} (${esc(a.accountType)})</option>`).join('')
       if (transferFrom) transferFrom.innerHTML = opts
       if (transferTo) transferTo.innerHTML = opts
+      applyFilters()
     } catch (e:any) { showMessage(msg, e?.message || 'Could not load accounts.', true) }
   }
 
-  rows.addEventListener('click', async (ev) => {
+  grid.addEventListener('click', async (ev) => {
     const target = ev.target as HTMLElement
     const editId = target.closest<HTMLElement>('[data-account-edit]')?.getAttribute('data-account-edit')
     const delId = target.closest<HTMLElement>('[data-account-del]')?.getAttribute('data-account-del')
@@ -328,7 +404,18 @@ export function createAccountsPage(document: Document) {
     }
   })
 
-  newBtn?.addEventListener('click', ()=>{ editingId=null; setMode(false); form.reset(); hideMessage(formMsg); hideMessage(msg); openDialog(dlg) })
+  filterBtns.forEach(btn=>btn.addEventListener('click', ()=>{
+    activeType = btn.getAttribute('data-account-type-filter') || 'all'
+    applyFilters()
+  }))
+
+  emptyEl?.addEventListener('click', (ev)=>{
+    const target = ev.target as HTMLElement
+    if (target.closest('[data-account-empty-add]')) { openCreateDialog(); return }
+    if (target.closest('[data-account-empty-reset]')) { if (searchInput) searchInput.value=''; activeType='all'; applyFilters() }
+  })
+
+  newBtn?.addEventListener('click', openCreateDialog)
   cancelBtns.forEach(btn=>btn.addEventListener('click', ()=> closeDialog(dlg)))
   dlg.addEventListener('cancel', (e)=>{ e.preventDefault(); closeDialog(dlg) })
 
@@ -349,7 +436,7 @@ export function createAccountsPage(document: Document) {
     } catch(e:any){ showMessage(formMsg, e?.message||'Could not save account.', true) }
   })
 
-  searchInput?.addEventListener('input', ()=>{ void refresh() })
+  searchInput?.addEventListener('input', ()=>{ applyFilters() })
 
   transferNewBtn?.addEventListener('click', ()=>{ hideMessage(transferMsg); transferForm?.reset(); if(transferDate) transferDate.value=today(); if(transferDialog) openDialog(transferDialog) })
   transferCancelBtns.forEach(btn=>btn.addEventListener('click', ()=> transferDialog && closeDialog(transferDialog)))

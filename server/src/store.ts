@@ -387,7 +387,7 @@ export class ServerStore {
     const whereSql = `WHERE ${where.join(' AND ')}`
     const total = Number(this.db.selectValue(`SELECT COUNT(*) FROM transactions t LEFT JOIN customers c ON c.id=t.contact_id LEFT JOIN receipts r ON r.id=t.receipt_id ${whereSql}`, bind) ?? 0)
     const items = this.db.selectObjects(
-      `SELECT t.id,t.kind,t.category,COALESCE(t.account,'cash') as account,t.amount_paise as amountPaise,t.transaction_date as transactionDate,t.payment_method as paymentMethod,
+      `SELECT t.id,t.kind,t.category,COALESCE(t.account,'cash') as account,t.counterparty_account as counterpartyAccount,t.amount_paise as amountPaise,t.transaction_date as transactionDate,t.payment_method as paymentMethod,
               t.contact_id as contactId,c.full_name as contactName,t.property_id as propertyId,p.name as propertyName,
               t.receipt_id as receiptId,r.receipt_number as receiptNumber,t.loan_id as loanId,t.description,t.notes,t.status,
               t.created_at as createdAt,t.updated_at as updatedAt
@@ -399,7 +399,7 @@ export class ServerStore {
   }
   getTransaction(ctx: StoreContext, id: string) {
     const row = this.db.selectObject(
-      `SELECT t.id,t.kind,t.category,COALESCE(t.account,'cash') as account,t.amount_paise as amountPaise,t.transaction_date as transactionDate,t.payment_method as paymentMethod,
+      `SELECT t.id,t.kind,t.category,COALESCE(t.account,'cash') as account,t.counterparty_account as counterpartyAccount,t.amount_paise as amountPaise,t.transaction_date as transactionDate,t.payment_method as paymentMethod,
               t.contact_id as contactId,c.full_name as contactName,t.property_id as propertyId,p.name as propertyName,
               t.receipt_id as receiptId,r.receipt_number as receiptNumber,t.loan_id as loanId,t.description,t.notes,t.status,
               t.created_at as createdAt,t.updated_at as updatedAt
@@ -423,7 +423,7 @@ export class ServerStore {
     this.db.exec(
       `INSERT INTO transactions (id,workspace_id,profile,kind,category,account,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      { bind:[id,ctx.userId,ctx.profile,kind,category,account,amountPaise,transactionDate,String(input?.paymentMethod ?? 'cash'),input?.contactId ?? null,input?.propertyId ?? null,null,null,input?.description ?? null,input?.notes ?? null,String(input?.status ?? 'active'),now,now] },
+      { bind:[id,ctx.userId,ctx.profile,kind,category,account,input?.counterpartyAccount ?? null,amountPaise,transactionDate,String(input?.paymentMethod ?? 'cash'),input?.contactId ?? null,input?.propertyId ?? null,null,null,input?.description ?? null,input?.notes ?? null,String(input?.status ?? 'active'),now,now] },
     )
     return this.getTransaction(ctx, id)
   }
@@ -440,8 +440,8 @@ export class ServerStore {
     const account = String(input?.account ?? existing.account ?? 'cash').trim() || 'cash'
     const now = nowIso()
     this.db.exec(
-      `UPDATE transactions SET kind=?,category=?,account=?,amount_paise=?,transaction_date=?,payment_method=?,contact_id=?,property_id=?,description=?,notes=?,status=?,updated_at=? WHERE workspace_id=? AND profile=? AND id=?`,
-      { bind:[kind,category,account,amountPaise,transactionDate,String(input?.paymentMethod ?? existing.paymentMethod ?? 'cash'),input?.contactId ?? null,input?.propertyId ?? null,input?.description ?? null,input?.notes ?? null,String(input?.status ?? existing.status ?? 'active'),now,ctx.userId,ctx.profile,id] },
+      `UPDATE transactions SET kind=?,category=?,account=?,counterparty_account=?,amount_paise=?,transaction_date=?,payment_method=?,contact_id=?,property_id=?,description=?,notes=?,status=?,updated_at=? WHERE workspace_id=? AND profile=? AND id=?`,
+      { bind:[kind,category,account,input?.counterpartyAccount ?? existing.counterpartyAccount ?? null,amountPaise,transactionDate,String(input?.paymentMethod ?? existing.paymentMethod ?? 'cash'),input?.contactId ?? null,input?.propertyId ?? null,input?.description ?? null,input?.notes ?? null,String(input?.status ?? existing.status ?? 'active'),now,ctx.userId,ctx.profile,id] },
     )
     return this.getTransaction(ctx, id)
   }

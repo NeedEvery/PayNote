@@ -8,6 +8,7 @@ export const userNavigation: readonly NavItem[] = [
   { label: 'Receipts', path: '/receipts' },
   { label: 'Income', path: '/income' },
   { label: 'Expenses', path: '/expenses' },
+  { label: 'Accounts', path: '/accounts' },
   { label: 'Loans', path: '/loans' },
   { label: 'Contacts', path: '/contacts' },
   { label: 'Properties', path: '/properties' },

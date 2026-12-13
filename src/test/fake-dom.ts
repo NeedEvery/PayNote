@@ -1,15 +1,76 @@
 type Listener = () => void
 
+function matchesSelector(element: FakeElement, selector: string): boolean {
+  const match = /^\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(selector)
+
+  if (!match) {
+    return false
+  }
+
+  const attribute = match[1] ?? ''
+  const value = match[2]
+  const dataKey = attribute.startsWith('data-')
+    ? attribute
+        .slice(5)
+        .replace(/-([a-z])/g, (_found, letter: string) => letter.toUpperCase())
+    : undefined
+
+  if (dataKey && dataKey in element.dataset) {
+    return value === undefined || element.dataset[dataKey] === value
+  }
+
+  return (
+    element.attributes.has(attribute) &&
+    (value === undefined || element.attributes.get(attribute) === value)
+  )
+}
+
+function collectDescendants(
+  roots: readonly FakeElement[],
+  includeRoots: boolean,
+): FakeElement[] {
+  const elements: FakeElement[] = []
+
+  const visit = (element: FakeElement) => {
+    elements.push(element)
+
+    for (const child of element.children) {
+      visit(child)
+    }
+  }
+
+  for (const root of roots) {
+    if (includeRoots) {
+      visit(root)
+    } else {
+      for (const child of root.children) {
+        visit(child)
+      }
+    }
+  }
+
+  return elements
+}
+
 export class FakeElement {
   readonly attributes = new Map<string, string>()
   readonly children: FakeElement[] = []
   readonly dataset: Record<string, string> = {}
   readonly listeners = new Map<string, Set<Listener>>()
+  checked = false
   className = ''
   disabled = false
   focused = false
   hidden = false
+  maxLength = 0
+  min = ''
+  parent: FakeElement | null = null
+  placeholder = ''
+  readOnly = false
+  step = ''
+  tagName = 'DIV'
   textContent = ''
+  type = ''
   value = ''
 
   constructor(dataset: Record<string, string> = {}, attributes: Record<string, string> = {}) {
@@ -18,6 +79,24 @@ export class FakeElement {
     for (const [name, value] of Object.entries(attributes)) {
       this.setAttribute(name, value)
     }
+  }
+
+  get previousElementSibling(): FakeElement | null {
+    if (!this.parent) {
+      return null
+    }
+
+    const index = this.parent.children.indexOf(this)
+    return index > 0 ? (this.parent.children[index - 1] ?? null) : null
+  }
+
+  get nextElementSibling(): FakeElement | null {
+    if (!this.parent) {
+      return null
+    }
+
+    const index = this.parent.children.indexOf(this)
+    return index >= 0 ? (this.parent.children[index + 1] ?? null) : null
   }
 
   setAttribute(name: string, value: string) {
@@ -37,15 +116,44 @@ export class FakeElement {
       if (typeof node === 'string') {
         this.textContent += node
       } else {
+        node.parent = this
         this.children.push(node)
       }
     }
   }
 
   replaceChildren(...nodes: Array<FakeElement | string>) {
+    for (const child of this.children) {
+      child.parent = null
+    }
+
     this.children.length = 0
     this.textContent = ''
     this.append(...nodes)
+  }
+
+  remove() {
+    if (!this.parent) {
+      return
+    }
+
+    const index = this.parent.children.indexOf(this)
+
+    if (index >= 0) {
+      this.parent.children.splice(index, 1)
+    }
+
+    this.parent = null
+  }
+
+  querySelectorAll(selector: string): FakeElement[] {
+    return collectDescendants([this], false).filter((element) =>
+      matchesSelector(element, selector),
+    )
+  }
+
+  querySelector(selector: string): FakeElement | null {
+    return this.querySelectorAll(selector)[0] ?? null
   }
 
   addEventListener(type: string, listener: Listener) {
@@ -116,38 +224,26 @@ export class FakeDocument {
     return element
   }
 
-  querySelectorAll(selector: string) {
-    const match = /^\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(selector)
-
-    if (!match) {
-      return []
-    }
-
-    const attribute = match[1] ?? ''
-    const value = match[2]
-    const dataKey = attribute.startsWith('data-')
-      ? attribute.slice(5).replace(/-([a-z])/g, (_found, letter: string) => letter.toUpperCase())
-      : undefined
-
-    return this.elements.filter((element) => {
-      if (dataKey && dataKey in element.dataset) {
-        return value === undefined || element.dataset[dataKey] === value
-      }
-
-      return element.attributes.has(attribute) && (value === undefined || element.attributes.get(attribute) === value)
-    })
+  querySelectorAll(selector: string): FakeElement[] {
+    return collectDescendants(this.elements, true).filter((element) =>
+      matchesSelector(element, selector),
+    )
   }
 
   querySelector(selector: string) {
     return this.querySelectorAll(selector)[0] ?? null
   }
 
-  createElement(_tag: string) {
-    return new FakeElement()
+  createElement(tag: string) {
+    const element = new FakeElement()
+    element.tagName = tag.toUpperCase()
+    return element
   }
 
-  createElementNS(_namespace: string, _tag: string) {
-    return new FakeElement()
+  createElementNS(_namespace: string, tag: string) {
+    const element = new FakeElement()
+    element.tagName = tag.toUpperCase()
+    return element
   }
 
   addEventListener(type: string, listener: Listener) {

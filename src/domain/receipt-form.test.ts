@@ -161,8 +161,8 @@ describe('receipt form domain', () => {
       status: 'issued',
     })
     expect(input.details).toEqual([
-      { fieldKey: 'tenant', fieldValue: 'Asha Rao' },
       { fieldKey: 'dueDate', fieldValue: '2026-11-05' },
+      { fieldKey: 'tenant', fieldValue: 'Asha Rao' },
       { fieldKey: 'period', fieldValue: 'November 2026' },
     ])
     expect(input.items).toEqual([
@@ -371,5 +371,66 @@ describe('receipt form domain', () => {
       1000000,
     )
     expect(other.details).toEqual([])
+  })
+
+  it('records a utility billing period without multiplying the amount', () => {
+    const totals = computeFormTotals(
+      makeValues({
+        receiptType: 'utilities',
+        amount: '1000',
+        billingPeriod: 'quarterly',
+      }),
+    )
+
+    expect(totals).toMatchObject({
+      monthlyPaise: 100000,
+      billingMode: 'record',
+      billingMonths: 3,
+      grossPaise: 100000,
+      netPaise: 100000,
+    })
+
+    const input = buildReceiptInput(
+      {
+        ...makeValues({
+          receiptType: 'utilities',
+          propertyId: 'property-1',
+          paymentPeriod: 'November 2026',
+          amount: '1000',
+          billingPeriod: 'quarterly',
+          details: { utilityType: ' Electricity ' },
+        }),
+      },
+      100000,
+    )
+
+    expect(input.propertyId).toBeNull()
+    expect(input.paymentPeriod).toBeNull()
+    expect(input.details).toEqual([
+      { fieldKey: 'utilityType', fieldValue: 'Electricity' },
+      { fieldKey: 'billingPeriod', fieldValue: 'quarterly' },
+      { fieldKey: 'billingMonths', fieldValue: '3' },
+    ])
+  })
+
+  it('keeps unrendered details when editing a category', () => {
+    const input = buildReceiptInput(
+      makeValues({
+        receiptType: 'rent',
+        details: {
+          dueDate: '2026-11-05',
+          tdsRate: '',
+          tenant: 'Asha Rao',
+          legacyCustomKey: ' kept ',
+        },
+      }),
+      1000000,
+    )
+
+    expect(input.details).toEqual([
+      { fieldKey: 'dueDate', fieldValue: '2026-11-05' },
+      { fieldKey: 'tenant', fieldValue: 'Asha Rao' },
+      { fieldKey: 'legacyCustomKey', fieldValue: 'kept' },
+    ])
   })
 })

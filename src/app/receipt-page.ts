@@ -9,9 +9,11 @@ import type {
 import { billingPeriodLabel } from '../domain/billing-period.ts'
 import { buildPrintableReceipt, type PrintableReceipt } from '../domain/print.ts'
 import {
+  categoryPartyLabel,
+  detailFieldLabel,
   findCategory,
   paymentMethodLabel,
-  paymentReferenceLabel,
+  receiptReferenceLabel,
 } from '../domain/receipt-categories.ts'
 import {
   RECEIPT_STATUS_LABELS,
@@ -34,7 +36,6 @@ import { readSettings } from '../services/settings.ts'
 import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
 
 import {
-  RECEIPT_CONTACT_LABELS,
   RECEIPT_DIRECTION_LABELS,
   RECEIPT_DOCUMENT_LABELS,
 } from '../domain/receipt-direction.ts'
@@ -49,14 +50,6 @@ import {
   statusVariant,
   type ReceiptListController,
 } from './receipts.ts'
-
-const DETAIL_LABELS: Record<string, string> = {
-  monthlyRent: 'Monthly rent',
-  billingPeriod: 'Billing period',
-  billingMonths: 'Billing months',
-  grossRent: 'Total rent',
-  tdsAmount: 'TDS deducted',
-}
 
 export interface ReceiptPageDeps {
   list?: typeof receiptService.listReceipts
@@ -390,16 +383,23 @@ export function createReceiptPage(
   }
 
   function renderInfo(receipt: Receipt) {
+    const category = findCategory(receipt.receiptType)
     const rows: Array<[string, string]> = [
       ['Document', RECEIPT_DOCUMENT_LABELS[receipt.direction]],
-      ['Category', findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)],
+      ['Category', category?.label ?? formatLabel(receipt.receiptType)],
       ['Direction', RECEIPT_DIRECTION_LABELS[receipt.direction]],
-      [RECEIPT_CONTACT_LABELS[receipt.direction], receipt.customerName ?? '—'],
+      [
+        categoryPartyLabel(category, receipt.direction),
+        receipt.customerName ?? '—',
+      ],
       ['Property', receipt.propertyName ?? '—'],
       ['Payment method', paymentMethodLabel(receipt.paymentMethod)],
       ['Transaction date', formatDate(receipt.receiptDate)],
       ['Payment period', receipt.paymentPeriod || '—'],
-      [paymentReferenceLabel(receipt.paymentMethod), receipt.referenceNumber || '—'],
+      [
+        receiptReferenceLabel(receipt.receiptType, receipt.paymentMethod),
+        receipt.referenceNumber || '—',
+      ],
       ['Created', formatDate(receipt.createdAt)],
       ['Updated', formatDate(receipt.updatedAt)],
     ]
@@ -419,15 +419,10 @@ export function createReceiptPage(
   }
 
   function renderDetails(receipt: Receipt) {
-    const category = findCategory(receipt.receiptType)
     elements.detailFields.replaceChildren()
 
     for (const detail of receipt.details) {
-      const label =
-        category?.fields.find((field) => field.key === detail.fieldKey)?.label ??
-        DETAIL_LABELS[detail.fieldKey] ??
-        formatLabel(detail.fieldKey)
-
+      const label = detailFieldLabel(receipt.receiptType, detail.fieldKey)
       const row = doc.createElement('div')
       row.className = 'info-row'
       const term = doc.createElement('dt')
@@ -621,14 +616,18 @@ export function createReceiptPage(
   }
 
   function renderDetail(receipt: Receipt) {
+    const category = findCategory(receipt.receiptType)
     elements.detailNumber.textContent = receipt.receiptNumber
-    elements.detailMeta.textContent = `${formatDate(receipt.receiptDate)} · ${RECEIPT_DOCUMENT_LABELS[receipt.direction]} · ${findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)}`
+    elements.detailMeta.textContent = `${formatDate(receipt.receiptDate)} · ${RECEIPT_DOCUMENT_LABELS[receipt.direction]} · ${category?.label ?? formatLabel(receipt.receiptType)}`
+
+    const partyLabel = categoryPartyLabel(category, receipt.direction)
 
     for (const label of elements.contactLabels) {
-      label.textContent = RECEIPT_CONTACT_LABELS[receipt.direction]
+      label.textContent = partyLabel
     }
+
     elements.detailCategory.textContent =
-      findCategory(receipt.receiptType)?.label ?? formatLabel(receipt.receiptType)
+      category?.label ?? formatLabel(receipt.receiptType)
     elements.detailCustomer.textContent = receipt.customerName ?? 'Walk-in'
     elements.detailProperty.textContent = receipt.propertyName ?? 'No property'
     elements.detailAmount.textContent = formatCurrency(receipt.amountPaise)

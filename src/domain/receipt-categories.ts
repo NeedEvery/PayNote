@@ -1,6 +1,12 @@
+import {
+  RECEIPT_AMOUNT_LABELS,
+  RECEIPT_CONTACT_LABELS,
+  type ReceiptDirection,
+} from './receipt-direction.ts'
+
 type CategoryFieldType = 'text' | 'date' | 'number' | 'textarea'
 
-interface CategoryField {
+export interface CategoryField {
   key: string
   label: string
   type: CategoryFieldType
@@ -9,11 +15,19 @@ interface CategoryField {
   maxLength?: number
 }
 
+export type CategoryBillingMode = 'multiply' | 'record' | 'none'
+
 export interface ReceiptCategory {
   value: string
   label: string
   description: string
   fields: readonly CategoryField[]
+  partyLabels: Record<ReceiptDirection, string>
+  property: boolean
+  paymentPeriod: boolean
+  billing: CategoryBillingMode
+  referenceLabel?: string
+  amountLabel?: Partial<Record<ReceiptDirection, string>>
 }
 
 const PAYMENT_METHODS = [
@@ -36,12 +50,24 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   other: 'Other',
 }
 
-const commonPeriodField: CategoryField = {
-  key: 'period',
-  label: 'Payment period',
-  type: 'text',
-  placeholder: 'e.g. November 2026',
-  maxLength: 100,
+const DEFAULT_PARTY_LABELS: Record<ReceiptDirection, string> =
+  RECEIPT_CONTACT_LABELS
+
+const DETAIL_FIELD_LABELS: Record<string, string> = {
+  monthlyRent: 'Monthly rent',
+  billingPeriod: 'Billing period',
+  billingMonths: 'Billing months',
+  grossRent: 'Total rent',
+  tdsAmount: 'TDS deducted',
+  tdsRate: 'TDS rate',
+  period: 'Payment period',
+  tenant: 'Tenant name',
+  vendor: 'Vendor or supplier',
+  buyer: 'Buyer name',
+  employee: 'Employee name',
+  servicePeriod: 'Service period',
+  dealReference: 'Deal or agreement reference',
+  reference: 'Reference',
 }
 
 export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
@@ -49,14 +75,14 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
     value: 'rent',
     label: 'Rent',
     description: 'Recurring rent collected against a property.',
+    partyLabels: {
+      received: 'Tenant',
+      paid: 'Landlord',
+    },
+    property: true,
+    paymentPeriod: true,
+    billing: 'multiply',
     fields: [
-      commonPeriodField,
-      {
-        key: 'tenant',
-        label: 'Tenant name',
-        type: 'text',
-        maxLength: 200,
-      },
       {
         key: 'dueDate',
         label: 'Due date',
@@ -75,8 +101,14 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
     value: 'deposit',
     label: 'Deposit',
     description: 'Security or advance deposit received.',
+    partyLabels: {
+      received: 'Tenant',
+      paid: 'Landlord',
+    },
+    property: true,
+    paymentPeriod: true,
+    billing: 'none',
     fields: [
-      commonPeriodField,
       {
         key: 'depositType',
         label: 'Deposit type',
@@ -91,14 +123,26 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
         placeholder: 'Yes or no',
         maxLength: 20,
       },
+      {
+        key: 'dueDate',
+        label: 'Due date',
+        type: 'date',
+      },
     ],
   },
   {
     value: 'maintenance',
     label: 'Maintenance',
     description: 'Maintenance or repair charges.',
+    partyLabels: {
+      received: 'Payer',
+      paid: 'Service provider',
+    },
+    property: true,
+    paymentPeriod: true,
+    billing: 'none',
+    referenceLabel: 'Work order reference',
     fields: [
-      commonPeriodField,
       {
         key: 'workDescription',
         label: 'Work description',
@@ -111,6 +155,13 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
     value: 'utilities',
     label: 'Utilities',
     description: 'Electricity, water, gas, and other utility payments.',
+    partyLabels: {
+      received: 'Customer',
+      paid: 'Utility provider',
+    },
+    property: false,
+    paymentPeriod: false,
+    billing: 'record',
     fields: [
       {
         key: 'utilityType',
@@ -125,20 +176,25 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
         type: 'text',
         maxLength: 100,
       },
-      commonPeriodField,
+      {
+        key: 'dueDate',
+        label: 'Due date',
+        type: 'date',
+      },
     ],
   },
   {
     value: 'purchase',
     label: 'Purchase',
     description: 'Goods or materials purchased.',
+    partyLabels: {
+      received: 'Seller',
+      paid: 'Supplier',
+    },
+    property: false,
+    paymentPeriod: false,
+    billing: 'none',
     fields: [
-      {
-        key: 'vendor',
-        label: 'Vendor or supplier',
-        type: 'text',
-        maxLength: 200,
-      },
       {
         key: 'invoiceNumber',
         label: 'Invoice number',
@@ -151,13 +207,14 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
     value: 'sale',
     label: 'Sale',
     description: 'Goods or materials sold.',
+    partyLabels: {
+      received: 'Customer',
+      paid: 'Buyer',
+    },
+    property: false,
+    paymentPeriod: false,
+    billing: 'none',
     fields: [
-      {
-        key: 'buyer',
-        label: 'Buyer name',
-        type: 'text',
-        maxLength: 200,
-      },
       {
         key: 'invoiceNumber',
         label: 'Invoice number',
@@ -170,6 +227,13 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
     value: 'service',
     label: 'Service',
     description: 'Professional or contract service charges.',
+    partyLabels: {
+      received: 'Client',
+      paid: 'Service provider',
+    },
+    property: false,
+    paymentPeriod: true,
+    billing: 'none',
     fields: [
       {
         key: 'serviceDescription',
@@ -177,26 +241,20 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
         type: 'textarea',
         maxLength: 500,
       },
-      {
-        key: 'servicePeriod',
-        label: 'Service period',
-        type: 'text',
-        maxLength: 100,
-      },
     ],
   },
   {
     value: 'salary',
     label: 'Salary',
     description: 'Salary or wages paid.',
+    partyLabels: {
+      received: 'Employee',
+      paid: 'Employee',
+    },
+    property: false,
+    paymentPeriod: true,
+    billing: 'none',
     fields: [
-      commonPeriodField,
-      {
-        key: 'employee',
-        label: 'Employee name',
-        type: 'text',
-        maxLength: 200,
-      },
       {
         key: 'daysWorked',
         label: 'Days worked',
@@ -208,13 +266,15 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
     value: 'commission',
     label: 'Commission',
     description: 'Brokerage or commission payments.',
+    partyLabels: {
+      received: 'Client',
+      paid: 'Agent',
+    },
+    property: false,
+    paymentPeriod: false,
+    billing: 'none',
+    referenceLabel: 'Deal reference',
     fields: [
-      {
-        key: 'dealReference',
-        label: 'Deal or agreement reference',
-        type: 'text',
-        maxLength: 100,
-      },
       {
         key: 'commissionRate',
         label: 'Commission rate (%)',
@@ -226,6 +286,14 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
     value: 'loan',
     label: 'Loan',
     description: 'Loan repayment or interest.',
+    partyLabels: {
+      received: 'Borrower',
+      paid: 'Lender',
+    },
+    property: false,
+    paymentPeriod: false,
+    billing: 'none',
+    referenceLabel: 'Loan reference',
     fields: [
       {
         key: 'loanAccount',
@@ -243,12 +311,24 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
         label: 'Principal component (₹)',
         type: 'number',
       },
+      {
+        key: 'dueDate',
+        label: 'Due date',
+        type: 'date',
+      },
     ],
   },
   {
     value: 'donation',
     label: 'Donation',
     description: 'Donations and contributions received.',
+    partyLabels: {
+      received: 'Donor',
+      paid: 'Recipient',
+    },
+    property: false,
+    paymentPeriod: false,
+    billing: 'none',
     fields: [
       {
         key: 'purpose',
@@ -269,14 +349,12 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
     value: 'other',
     label: 'Other',
     description: 'Any other transaction type.',
-    fields: [
-      {
-        key: 'reference',
-        label: 'Reference',
-        type: 'text',
-        maxLength: 100,
-      },
-    ],
+    partyLabels: DEFAULT_PARTY_LABELS,
+    property: false,
+    paymentPeriod: false,
+    billing: 'none',
+    referenceLabel: 'Reference number',
+    fields: [],
   },
 ] as const
 
@@ -306,4 +384,61 @@ export function paymentReferenceLabel(value: string): string {
   return isPaymentMethod(value) && ONLINE_PAYMENT_METHODS.includes(value)
     ? 'Transaction number'
     : 'Reference number'
+}
+
+export function categoryPartyLabel(
+  category: ReceiptCategory | undefined,
+  direction: ReceiptDirection,
+): string {
+  return category?.partyLabels[direction] ?? DEFAULT_PARTY_LABELS[direction]
+}
+
+export function categoryAmountLabel(
+  category: ReceiptCategory | undefined,
+  direction: ReceiptDirection,
+): string {
+  return category?.amountLabel?.[direction] ?? RECEIPT_AMOUNT_LABELS[direction]
+}
+
+export function categoryReferenceLabel(
+  category: ReceiptCategory | undefined,
+  paymentMethod: string,
+): string {
+  return category?.referenceLabel ?? paymentReferenceLabel(paymentMethod)
+}
+
+export function receiptReferenceLabel(
+  receiptType: string,
+  paymentMethod: string,
+): string {
+  return categoryReferenceLabel(findCategory(receiptType), paymentMethod)
+}
+
+export function categoryDetailKeys(
+  category: ReceiptCategory | undefined,
+): Set<string> {
+  return new Set((category?.fields ?? []).map((field) => field.key))
+}
+
+export function detailFieldLabel(
+  receiptType: string,
+  key: string,
+): string {
+  const category = findCategory(receiptType)
+  return (
+    category?.fields.find((field) => field.key === key)?.label ??
+    DETAIL_FIELD_LABELS[key] ??
+    humanize(key)
+  )
+}
+
+function humanize(value: string): string {
+  const spaced = value
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+
+  return spaced === ''
+    ? value
+    : spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }

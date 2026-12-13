@@ -7,9 +7,11 @@ import {
 } from './billing-period.ts'
 import { computeReceiptTotals } from './money.ts'
 import {
+  categoryPartyLabel,
+  detailFieldLabel,
   findCategory,
   paymentMethodLabel,
-  paymentReferenceLabel,
+  receiptReferenceLabel,
 } from './receipt-categories.ts'
 import {
   RECEIPT_DIRECTION_LABELS,
@@ -47,6 +49,7 @@ export interface PrintableReceipt {
   }>
   receiptType?: string
   category: string
+  partyLabel?: string
   customerName: string
   customerPhone: string
   customerEmail: string
@@ -75,12 +78,24 @@ export interface PrintableReceipt {
 
 const INTERNAL_DETAIL_KEYS = new Set([
   'monthlyRent',
-  'billingPeriod',
-  'billingMonths',
   'grossRent',
   'tdsAmount',
   'tdsRate',
 ])
+
+const BILLING_DETAIL_KEYS = new Set(['billingPeriod', 'billingMonths'])
+
+function isInternalDetailKey(receiptType: string, key: string): boolean {
+  if (INTERNAL_DETAIL_KEYS.has(key)) {
+    return true
+  }
+
+  if (BILLING_DETAIL_KEYS.has(key)) {
+    return findCategory(receiptType)?.billing === 'multiply'
+  }
+
+  return false
+}
 
 export function buildPrintableReceipt(
   receipt: Receipt,
@@ -97,12 +112,13 @@ export function buildPrintableReceipt(
     })),
   )
   const details = receipt.details
-    .filter((detail) => !INTERNAL_DETAIL_KEYS.has(detail.fieldKey))
+    .filter((detail) => !isInternalDetailKey(receipt.receiptType, detail.fieldKey))
     .map((detail) => ({
-      label:
-        category?.fields.find((field) => field.key === detail.fieldKey)?.label ??
-        humanize(detail.fieldKey),
-      value: detail.fieldValue,
+      label: detailFieldLabel(receipt.receiptType, detail.fieldKey),
+      value:
+        detail.fieldKey === 'billingPeriod'
+          ? billingPeriodLabel(detail.fieldValue)
+          : detail.fieldValue,
     }))
 
   if (receipt.paymentPeriod && !details.some((detail) => detail.label.toLowerCase().includes('period'))) {
@@ -127,6 +143,7 @@ export function buildPrintableReceipt(
     })),
     receiptType: receipt.receiptType,
     category: category?.label ?? receipt.receiptType,
+    partyLabel: categoryPartyLabel(category, receipt.direction),
     customerName: receipt.customerName ?? '',
     customerPhone: customer?.phone ?? '',
     customerEmail: customer?.email ?? '',
@@ -134,7 +151,10 @@ export function buildPrintableReceipt(
     propertyName: receipt.propertyName ?? '',
     propertyType: receipt.propertyType ?? '',
     paymentMethod: paymentMethodLabel(receipt.paymentMethod),
-    referenceLabel: paymentReferenceLabel(receipt.paymentMethod),
+    referenceLabel: receiptReferenceLabel(
+      receipt.receiptType,
+      receipt.paymentMethod,
+    ),
     referenceNumber: receipt.referenceNumber ?? '',
     description: receipt.description ?? '',
     notes: receipt.notes ?? '',
@@ -214,9 +234,3 @@ function buildRentBilling(receipt: Receipt): PrintableRentBilling | null {
   }
 }
 
-function humanize(value: string): string {
-  return value
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase())
-}

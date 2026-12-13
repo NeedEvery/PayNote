@@ -155,8 +155,39 @@ export function getReportSummary(
   summary.payablePaise = toNumber(outstanding.payable_paise)
   summary.byIncomeCategory = paymentGroupBy(db, 'received', paymentWhere, bind)
   summary.byExpenseCategory = paymentGroupBy(db, 'paid', paymentWhere, bind)
+  summary.byMonthIncome = paymentGroupByMonth(db, 'received', paymentWhere, bind)
+  summary.byMonthExpense = paymentGroupByMonth(db, 'paid', paymentWhere, bind)
 
   return summary
+}
+
+function paymentGroupByMonth(
+  db: Database,
+  direction: 'received' | 'paid',
+  where: string,
+  bind: SqlValue[],
+): ReportBreakdownRow[] {
+  const rows = db.selectObjects(
+    `SELECT substr(r.receipt_date, 1, 7) AS key,
+            substr(r.receipt_date, 1, 7) AS label,
+            COUNT(*) AS count,
+            COALESCE(SUM(rp.amount_paise), 0) AS total_paise
+     FROM receipt_payments rp
+     JOIN receipts r ON r.id = rp.receipt_id
+     LEFT JOIN customers c ON c.id = r.customer_id AND c.profile = r.profile
+     LEFT JOIN properties p ON p.id = r.property_id AND p.profile = r.profile
+     ${where} AND r.direction = ?
+     GROUP BY substr(r.receipt_date, 1, 7)
+     ORDER BY key ASC`,
+    [...bind, direction],
+  )
+
+  return rows.map((row) => ({
+    key: rowText(row, 'key'),
+    label: rowText(row, 'label'),
+    count: rowNumber(row, 'count'),
+    totalPaise: rowNumber(row, 'total_paise'),
+  }))
 }
 
 function paymentGroupBy(

@@ -10,6 +10,7 @@ import {
   findCategory,
   isPaymentMethod,
   isReceiptCategory,
+  type CategoryBillingMode,
 } from './receipt-categories.ts'
 import {
   isReceiptDirection,
@@ -80,6 +81,7 @@ export interface ReceiptFormInput {
 
 export interface ReceiptFormTotals {
   monthlyPaise: number
+  billingMode: CategoryBillingMode
   billingMonths: number
   grossPaise: number
   tdsRatePercent: number | null
@@ -142,25 +144,35 @@ function rentTdsRate(values: ReceiptFormValues): number | null {
 export function computeFormTotals(
   values: ReceiptFormValues,
 ): ReceiptFormTotals {
+  const category = findCategory(values.receiptType.trim())
   const items = values.items.filter(hasItemContent)
   const usesItems = items.length > 0
   const monthlyPaise = usesItems
     ? itemsTotalPaise(items)
     : parsePositiveAmount(values.amount) || 0
-  const rentMode = values.receiptType.trim() === 'rent' && !usesItems
+  const billingMode: CategoryBillingMode = usesItems
+    ? 'none'
+    : (category?.billing ?? 'none')
   const period = isBillingPeriod(values.billingPeriod)
     ? values.billingPeriod
     : DEFAULT_BILLING_PERIOD
-  const billingMonths = rentMode
-    ? billingPeriodMonths(period, values.customBillingMonths)
-    : 1
-  const grossPaise = monthlyPaise * billingMonths
+  const billingMonths =
+    billingMode === 'none'
+      ? 1
+      : billingPeriodMonths(period, values.customBillingMonths)
+  const grossPaise =
+    monthlyPaise * (billingMode === 'multiply' ? billingMonths : 1)
   const rate = rentTdsRate(values)
-  const tdsApplies = rentMode && rate !== null && isValidTdsRate(rate)
+  const tdsApplies =
+    category?.value === 'rent' &&
+    billingMode === 'multiply' &&
+    rate !== null &&
+    isValidTdsRate(rate)
   const tds = tdsApplies ? computeTds(grossPaise, rate) : null
 
   return {
     monthlyPaise,
+    billingMode,
     billingMonths,
     grossPaise,
     tdsRatePercent: tds ? tds.ratePercent : null,
@@ -271,7 +283,11 @@ export function validateReceiptForm(
     }
   }
 
-  if (values.receiptType.trim() === 'rent' && !hasItems) {
+  const billingMode: CategoryBillingMode = hasItems
+    ? 'none'
+    : (category?.billing ?? 'none')
+
+  if (billingMode !== 'none') {
     const periodValue =
       values.billingPeriod.trim() === ''
         ? DEFAULT_BILLING_PERIOD
@@ -286,12 +302,14 @@ export function validateReceiptForm(
       errors.customBillingMonths = `Enter a whole number of months between 1 and ${MAX_BILLING_MONTHS}.`
     }
 
-    const monthly = parsePositiveAmount(values.amount)
-    const gross =
-      monthly * billingPeriodMonths(periodValue, values.customBillingMonths)
+    if (billingMode === 'multiply') {
+      const monthly = parsePositiveAmount(values.amount)
+      const gross =
+        monthly * billingPeriodMonths(periodValue, values.customBillingMonths)
 
-    if (Number.isFinite(gross) && gross > Number.MAX_SAFE_INTEGER / 2) {
-      errors.amount = 'Amount is too large.'
+      if (Number.isFinite(gross) && gross > Number.MAX_SAFE_INTEGER / 2) {
+        errors.amount = 'Amount is too large.'
+      }
     }
   }
 
@@ -357,8 +375,10 @@ export function buildReceiptInput(
 ): ReceiptFormInput {
   const category = findCategory(values.receiptType)
   const details: Array<{ fieldKey: string; fieldValue: string }> = []
+  const activeKeys = new Set<string>()
 
   for (const field of category?.fields ?? []) {
+    activeKeys.add(field.key)
     const value = values.details[field.key]?.trim() ?? ''
 
     if (value !== '') {
@@ -366,7 +386,23 @@ export function buildReceiptInput(
     }
   }
 
-  if (values.paymentPeriod.trim() !== '' && !details.some((detail) => detail.fieldKey === 'period')) {
+  for (const [fieldKey, rawValue] of Object.entries(values.details)) {
+    if (activeKeys.has(fieldKey)) {
+      continue
+    }
+
+    const value = rawValue.trim()
+
+    if (value !== '') {
+      details.push({ fieldKey, fieldValue: value })
+    }
+  }
+
+  if (
+    category?.paymentPeriod &&
+    values.paymentPeriod.trim() !== '' &&
+    !details.some((detail) => detail.fieldKey === 'period')
+  ) {
     details.push({ fieldKey: 'period', fieldValue: values.paymentPeriod.trim() })
   }
 
@@ -377,9 +413,10 @@ export function buildReceiptInput(
     amountPaise = totals.tds.netPaise
   }
 
-  const rentMode = values.receiptType.trim() === 'rent' && !totals.usesItems
-
-  if (rentMode && (totals.billingMonths > 1 || totals.tds)) {
+  if (
+    totals.billingMode === 'multiply' &&
+    (totals.billingMonths > 1 || totals.tds)
+  ) {
     const periodValue = isBillingPeriod(values.billingPeriod)
       ? values.billingPeriod
       : DEFAULT_BILLING_PERIOD
@@ -408,6 +445,26 @@ export function buildReceiptInput(
         details.push(detail)
       }
     }
+  } else if (totals.billingMode === 'record') {
+    const periodValue = isBillingPeriod(values.billingPeriod)
+      ? values.billingPeriod
+      : DEFAULT_BILLING_PERIOD
+    const billingDetails = [
+      { fieldKey: 'billingPeriod', fieldValue: periodValue },
+    ]
+
+    if (totals.billingMonths > 1) {
+      billingDetails.push({
+        fieldKey: 'billingMonths',
+        fieldValue: String(totals.billingMonths),
+      })
+    }
+
+    for (const detail of billingDetails) {
+      if (!details.some((existing) => existing.fieldKey === detail.fieldKey)) {
+        details.push(detail)
+      }
+    }
   }
 
   const items = values.items
@@ -428,9 +485,11 @@ export function buildReceiptInput(
     receiptType: values.receiptType.trim(),
     direction: normalizeReceiptDirection(values.direction),
     customerId: values.customerId.trim() || null,
-    propertyId: values.propertyId.trim() || null,
+    propertyId: category?.property ? values.propertyId.trim() || null : null,
     receiptDate: values.receiptDate.trim(),
-    paymentPeriod: values.paymentPeriod.trim() || null,
+    paymentPeriod: category?.paymentPeriod
+      ? values.paymentPeriod.trim() || null
+      : null,
     amountPaise,
     paymentMethod: values.paymentMethod.trim(),
     initialPayment:

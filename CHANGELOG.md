@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Dashboard period filter (today, this week, this month, this year, all time,
+  or a custom range) that scopes the financial overview and cashflow chart.
+- Dashboard income-vs-expense cashflow chart with a graceful fallback for older
+  servers that do not return monthly breakdowns.
+- Dashboard recent activity is now searchable, filterable by direction and
+  status, paginated, and includes an Open action per transaction.
+- Finance and account dialogs share a consistent header, footer, and icon
+  treatment, with sticky actions and a mobile bottom-sheet layout.
+
+### Changed
+
+- Report summaries include monthly income and expense breakdowns.
+- Income, expense, account, and transfer dialogs validate fields inline, disable
+  submit while saving, reset state between opens, and show a live preview.
+- Account history opens with loading and in-dialog error states and displays
+  signed income and expense amounts.
+
 ## [0.1.0] - 2026-11-03
 
 ### Security

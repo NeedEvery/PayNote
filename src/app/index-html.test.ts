@@ -163,6 +163,8 @@ describe('index.html shell', () => {
   it('declares the rent billing and TDS controls', () => {
     for (const marker of [
       'data-receipt-amount-label',
+      'data-receipt-property-field',
+      'data-receipt-payment-period-field',
       'data-receipt-billing-field',
       'data-receipt-input="billingPeriod"',
       'data-receipt-custom-months-field',
@@ -239,8 +241,18 @@ describe('index.html shell', () => {
       'data-dashboard-net',
       'data-dashboard-receivable',
       'data-dashboard-payable',
+      'data-dashboard-preset',
+      'data-dashboard-from',
+      'data-dashboard-to',
+      'data-dashboard-apply',
+      'data-dashboard-clear',
+      'data-dashboard-chart',
+      'data-dashboard-recent-search',
+      'data-dashboard-recent-pagination',
+      'data-dashboard-recent-list-status',
       'Financial overview',
       'Transaction activity',
+      'Cashflow trend',
       '<th scope="col">Direction</th>',
     ]) {
       expect(indexHtml).toContain(marker)
@@ -383,5 +395,42 @@ describe('index.html shell', () => {
     ]) {
       expect(indexHtml).toContain(marker)
     }
+  })
+
+  it('declares consistent finance dialog shells', () => {
+    for (const marker of [
+      'data-income-dialog',
+      'data-expense-dialog',
+      'data-account-dialog',
+      'data-account-transfer-dialog',
+      'data-account-history-dialog',
+      'aria-labelledby="income-dialog-title"',
+      'aria-labelledby="expense-dialog-title"',
+      'aria-labelledby="account-dialog-title"',
+      'aria-labelledby="account-transfer-title"',
+      'aria-labelledby="account-history-title"',
+      'dialog-header',
+      'dialog-heading',
+      'dialog-eyebrow',
+      'dialog-close',
+      'dialog-footer',
+      'dialog-preview',
+      'data-income-preview',
+      'data-expense-preview',
+      'data-income-field-error="amount"',
+      'data-expense-field-error="category"',
+      'data-account-field-error="name"',
+      'data-account-transfer-field-error="toAccount"',
+      'data-account-history-msg',
+      'Save income',
+      'Save expense',
+      'Save account',
+      'Save transfer',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+
+    expect(indexHtml).toContain('data-account-history-dialog aria-labelledby="account-history-title"')
+    expect(indexHtml).toContain('class="finance-form dialog-shell"')
   })
 })

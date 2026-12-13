@@ -125,7 +125,8 @@ export function renderReceiptSheet(
   receiverBox.className = 'receipt-sheet-party-box'
   const receiverHeading = doc.createElement('div')
   receiverHeading.className = 'receipt-sheet-box-title'
-  receiverHeading.textContent = isPaid ? 'Paid To' : 'Received From'
+  receiverHeading.textContent =
+    printable.partyLabel ?? (isPaid ? 'Paid To' : 'Received From')
   const receiver = doc.createElement('div')
   receiver.className = 'receipt-sheet-details'
   const receiverName = doc.createElement('strong')
@@ -230,8 +231,8 @@ export function renderReceiptSheet(
     appendPaymentRow('Property', propertyLabel(printable))
   }
 
-  const period = printable.details.find((detail) =>
-    detail.label.toLowerCase().includes('period'),
+  const period = printable.details.find(
+    (detail) => detail.label.toLowerCase() === 'payment period',
   )
 
   if (period) {

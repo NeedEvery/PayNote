@@ -1132,14 +1132,41 @@ export class ServerStore {
     const byIncomeCategory = this.db.selectObjects(`SELECT category as key, category as label, COUNT(*) as count, COALESCE(SUM(amount_paise),0) as totalPaise FROM transactions ${txWhereSql} AND kind='income' GROUP BY category ORDER BY totalPaise DESC`, txBind) as any[]
     const byExpenseCategory = this.db.selectObjects(`SELECT category as key, category as label, COUNT(*) as count, COALESCE(SUM(amount_paise),0) as totalPaise FROM transactions ${txWhereSql} AND kind='expense' GROUP BY category ORDER BY totalPaise DESC`, txBind) as any[]
 
+    const byMonth = this.db.selectObjects(
+      `SELECT substr(receipt_date,1,7) as key,
+              substr(receipt_date,1,7) as label,
+              COUNT(*) as count,
+              COALESCE(SUM(amount_paise),0) as totalPaise
+       FROM receipts ${whereSql} AND status!='cancelled'
+       GROUP BY substr(receipt_date,1,7)
+       ORDER BY key ASC`, bind) as any[]
+
+    const txMonthly = this.db.selectObjects(
+      `SELECT substr(transaction_date,1,7) as key,
+              COALESCE(SUM(CASE WHEN kind='income' THEN amount_paise ELSE 0 END),0) as incomePaise,
+              COALESCE(SUM(CASE WHEN kind='income' THEN 1 ELSE 0 END),0) as incomeCount,
+              COALESCE(SUM(CASE WHEN kind='expense' THEN amount_paise ELSE 0 END),0) as expensePaise,
+              COALESCE(SUM(CASE WHEN kind='expense' THEN 1 ELSE 0 END),0) as expenseCount
+       FROM transactions ${txWhereSql}
+       GROUP BY substr(transaction_date,1,7)
+       ORDER BY key ASC`, txBind) as any[]
+    const byMonthIncome = txMonthly
+      .filter((row) => Number(row.incomeCount ?? 0) > 0)
+      .map((row) => ({ key: String(row.key ?? ''), label: String(row.key ?? ''), count: Number(row.incomeCount ?? 0), totalPaise: Number(row.incomePaise ?? 0) }))
+    const byMonthExpense = txMonthly
+      .filter((row) => Number(row.expenseCount ?? 0) > 0)
+      .map((row) => ({ key: String(row.key ?? ''), label: String(row.key ?? ''), count: Number(row.expenseCount ?? 0), totalPaise: Number(row.expensePaise ?? 0) }))
+
     return {
       receiptCount: count,
       cancelledCount: cancelled,
       totalPaise,
       averagePaise: count > 0 ? Math.round(totalPaise / count) : 0,
       byDay: [],
-      byMonth: [],
+      byMonth,
       byYear: [],
+      byMonthIncome,
+      byMonthExpense,
       byCategory: [],
       byPaymentMethod: [],
       byCustomer: [],

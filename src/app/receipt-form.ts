@@ -10,8 +10,10 @@ import {
   isBillingPeriod,
 } from '../domain/billing-period.ts'
 import {
+  categoryAmountLabel,
+  categoryPartyLabel,
+  categoryReferenceLabel,
   findCategory,
-  paymentReferenceLabel,
 } from '../domain/receipt-categories.ts'
 import {
   buildReceiptInput,
@@ -24,7 +26,6 @@ import {
 } from '../domain/receipt-form.ts'
 import {
   RECEIPT_AMOUNT_LABELS,
-  RECEIPT_CONTACT_LABELS,
   RECEIPT_DOCUMENT_LABELS,
   type ReceiptDirection,
 } from '../domain/receipt-direction.ts'
@@ -101,6 +102,7 @@ interface FormElements {
   cancel: HTMLButtonElement
   category: HTMLSelectElement
   customer: HTMLSelectElement
+  propertyField: HTMLElement | null
   property: HTMLSelectElement
   date: HTMLInputElement
   amount: HTMLInputElement
@@ -109,6 +111,8 @@ interface FormElements {
   account: HTMLInputElement | null
   paymentMethod: HTMLSelectElement
   referenceLabel: HTMLElement | null
+  paymentPeriodField: HTMLElement | null
+  paymentPeriod: HTMLInputElement | null
   status: HTMLSelectElement
   details: HTMLElement
   items: HTMLElement
@@ -163,6 +167,7 @@ function queryElements(doc: Document): FormElements {
     cancel: doc.querySelector<HTMLButtonElement>('[data-receipt-cancel]')!,
     category: doc.querySelector<HTMLSelectElement>('[data-receipt-input="receiptType"]')!,
     customer: doc.querySelector<HTMLSelectElement>('[data-receipt-input="customerId"]')!,
+    propertyField: doc.querySelector<HTMLElement>('[data-receipt-property-field]'),
     property: doc.querySelector<HTMLSelectElement>('[data-receipt-input="propertyId"]')!,
     date: doc.querySelector<HTMLInputElement>('[data-receipt-input="receiptDate"]')!,
     amount: doc.querySelector<HTMLInputElement>('[data-receipt-input="amount"]')!,
@@ -171,6 +176,12 @@ function queryElements(doc: Document): FormElements {
     account: doc.querySelector<HTMLInputElement>('[data-receipt-input="account"]'),
     paymentMethod: doc.querySelector<HTMLSelectElement>('[data-receipt-input="paymentMethod"]')!,
     referenceLabel: doc.querySelector<HTMLElement>('[data-receipt-reference-label]'),
+    paymentPeriodField: doc.querySelector<HTMLElement>(
+      '[data-receipt-payment-period-field]',
+    ),
+    paymentPeriod: doc.querySelector<HTMLInputElement>(
+      '[data-receipt-input="paymentPeriod"]',
+    ),
     status: doc.querySelector<HTMLSelectElement>('[data-receipt-input="status"]')!,
     details: doc.querySelector<HTMLElement>('[data-receipt-details]')!,
     items: doc.querySelector<HTMLElement>('[data-receipt-items]')!,
@@ -260,6 +271,8 @@ export function createReceiptForm(
   let customers: Customer[] = []
   let properties: Property[] = []
   let paymentTouched = false
+  let activeCategory = elements.category.value
+  const detailCache: Record<string, Record<string, string>> = {}
 
   function setNotice(message: string) {
     if (elements.notice) {
@@ -336,9 +349,22 @@ export function createReceiptForm(
     )
   }
 
-  function renderCategoryFields(details: Record<string, string> = {}) {
+  function cacheVisibleDetails() {
+    if (activeCategory === '') {
+      return
+    }
+
+    detailCache[activeCategory] = {
+      ...(detailCache[activeCategory] ?? {}),
+      ...readDetails(),
+    }
+  }
+
+  function renderCategoryFields(details?: Record<string, string>) {
     elements.details.replaceChildren()
-    const category = findCategory(elements.category.value)
+    activeCategory = elements.category.value
+    const category = findCategory(activeCategory)
+    const cachedDetails = details ?? detailCache[activeCategory] ?? {}
 
     if (!category || category.fields.length === 0) {
       const empty = doc.createElement('p')
@@ -358,23 +384,27 @@ export function createReceiptForm(
       labelText.className = 'field-label'
       labelText.textContent = field.required ? `${field.label} *` : field.label
 
-      const input =
-        field.type === 'textarea'
-          ? doc.createElement('textarea')
-          : doc.createElement('input')
+      let input: HTMLInputElement | HTMLTextAreaElement
 
-      input.className = field.type === 'textarea' ? 'input input-textarea' : 'input'
+      if (field.type === 'textarea') {
+        input = doc.createElement('textarea')
+        input.className = 'input input-textarea'
+      } else {
+        const inputElement = doc.createElement('input')
+        inputElement.className = 'input'
+        inputElement.type = field.type
+        input = inputElement
+      }
+
       input.dataset.receiptDetail = field.key
-      input.value = details[field.key] ?? ''
+      input.value = cachedDetails[field.key] ?? ''
 
-      if (input instanceof doc.defaultView!.HTMLInputElement) {
-        input.type = field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'
-        if (field.placeholder) {
-          input.placeholder = field.placeholder
-        }
-        if (field.maxLength) {
-          input.maxLength = field.maxLength
-        }
+      if (field.placeholder) {
+        input.placeholder = field.placeholder
+      }
+
+      if (field.maxLength) {
+        input.maxLength = field.maxLength
       }
 
       const error = doc.createElement('span')
@@ -537,8 +567,13 @@ export function createReceiptForm(
       elements.documentHint.textContent = `The ${RECEIPT_DOCUMENT_LABELS[direction].toLowerCase()} number is assigned automatically when you save.`
     }
 
+    const partyLabel = categoryPartyLabel(
+      findCategory(elements.category.value),
+      direction,
+    )
+
     for (const label of elements.contactLabels) {
-      label.textContent = RECEIPT_CONTACT_LABELS[direction]
+      label.textContent = partyLabel
     }
   }
 
@@ -546,9 +581,10 @@ export function createReceiptForm(
     const values = readValues()
     const direction: ReceiptDirection = values.direction === 'paid' ? 'paid' : 'received'
     const totals = computeFormTotals(values)
+    const category = findCategory(values.receiptType)
     const tdsActive = totals.tdsRatePercent !== null
-    const rentMode = values.receiptType.trim() === 'rent' && !totals.usesItems
-    const billingActive = rentMode && totals.billingMonths > 1
+    const multiplyMode = totals.billingMode === 'multiply'
+    const billingActive = multiplyMode && totals.billingMonths > 1
     const billingPeriodValue = isBillingPeriod(values.billingPeriod)
       ? values.billingPeriod
       : DEFAULT_BILLING_PERIOD
@@ -593,15 +629,15 @@ export function createReceiptForm(
     }
 
     if (elements.subtotalRow) {
-      elements.subtotalRow.hidden = tdsActive || rentMode
+      elements.subtotalRow.hidden = tdsActive || multiplyMode
     }
 
     if (elements.discountRow) {
-      elements.discountRow.hidden = tdsActive || rentMode
+      elements.discountRow.hidden = tdsActive || multiplyMode
     }
 
     if (elements.grossRow) {
-      elements.grossRow.hidden = !(rentMode && (billingActive || tdsActive))
+      elements.grossRow.hidden = !(multiplyMode && (billingActive || tdsActive))
     }
 
     if (elements.gross) {
@@ -640,18 +676,26 @@ export function createReceiptForm(
     }
 
     if (elements.amountLabel) {
-      elements.amountLabel.textContent = rentMode
+      elements.amountLabel.textContent = multiplyMode
         ? 'Monthly rent'
-        : RECEIPT_AMOUNT_LABELS[direction]
+        : categoryAmountLabel(category, direction)
+    }
+
+    if (elements.propertyField) {
+      elements.propertyField.hidden = !category?.property
+    }
+
+    if (elements.paymentPeriodField) {
+      elements.paymentPeriodField.hidden = !category?.paymentPeriod
     }
 
     if (elements.billingField) {
-      elements.billingField.hidden = !rentMode
+      elements.billingField.hidden = totals.billingMode === 'none'
     }
 
     if (elements.customMonthsField) {
       elements.customMonthsField.hidden =
-        !rentMode || billingPeriodValue !== 'custom'
+        totals.billingMode === 'none' || billingPeriodValue !== 'custom'
     }
 
     const initialPaymentEditable =
@@ -709,7 +753,8 @@ export function createReceiptForm(
       return
     }
 
-    elements.referenceLabel.textContent = paymentReferenceLabel(
+    elements.referenceLabel.textContent = categoryReferenceLabel(
+      findCategory(elements.category.value),
       elements.paymentMethod.value,
     )
   }
@@ -723,6 +768,11 @@ export function createReceiptForm(
     editingId = null
     dirty = false
     paymentTouched = false
+
+    for (const category of Object.keys(detailCache)) {
+      delete detailCache[category]
+    }
+
     setFormValues(doc, 'receipt', {
       receiptType: 'rent',
       direction: 'received',
@@ -776,7 +826,8 @@ export function createReceiptForm(
       elements.category.value = values.receiptType
     }
 
-    renderCategoryFields(values.details)
+    detailCache[elements.category.value] = { ...(values.details ?? {}) }
+    renderCategoryFields(detailCache[elements.category.value])
     renderItems(values.items)
     updateReferenceLabel()
     updateTotals()
@@ -970,7 +1021,10 @@ export function createReceiptForm(
       amount: values.amount ?? '',
       billingPeriod: values.billingPeriod ?? '',
       customBillingMonths: values.customBillingMonths ?? '',
-      details: readDetails(),
+      details: {
+        ...(detailCache[activeCategory] ?? {}),
+        ...readDetails(),
+      },
       items: readItems(),
     }
   }
@@ -1061,8 +1115,19 @@ export function createReceiptForm(
   }
 
   function handleCategoryChange() {
-    const values = readDetails()
-    renderCategoryFields(values)
+    cacheVisibleDetails()
+    const category = findCategory(elements.category.value)
+
+    if (!category?.property) {
+      elements.property.value = ''
+    }
+
+    if (!category?.paymentPeriod && elements.paymentPeriod) {
+      elements.paymentPeriod.value = ''
+    }
+
+    renderCategoryFields()
+    updateReferenceLabel()
     markDirty()
     updateTotals()
   }

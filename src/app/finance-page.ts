@@ -1,10 +1,18 @@
 import { getDatabaseClient } from '../services/database.ts'
 import { formatCurrency } from '../utils/format.ts'
 
+import {
+  formatFinancePreview,
+  normalizeFinanceInput,
+  parseAmountPaise,
+  validateAccountForm,
+  validateFinanceForm,
+  validateTransferForm,
+} from './finance-form.ts'
+
 type Kind = 'income' | 'expense'
 
 function esc(s: unknown) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') }
-function paiseFromAmount(v: FormDataEntryValue | null) { const n = Math.round(Number(v || 0) * 100); return Number.isFinite(n) ? n : 0 }
 function today() { return new Date().toISOString().slice(0,10) }
 function showMessage(el: HTMLElement | null, text: string, bad = false) { if(!el) return; el.hidden=false; el.textContent=text; el.style.color = bad ? '#b91c1c' : '' }
 function hideMessage(el: HTMLElement | null) { if(el){ el.hidden=true; el.textContent=''; el.style.color='' } }
@@ -29,10 +37,84 @@ export function createTransactionsPage(document: Document, kind: Kind) {
   const countEl = document.querySelector<HTMLElement>(`[data-${prefix}-count]`)
   const monthEl = document.querySelector<HTMLElement>(`[data-${prefix}-month]`)
   const submitBtn = document.querySelector<HTMLButtonElement>(`[data-${prefix}-submit]`)
+  const fieldErrorEls = Array.from(document.querySelectorAll<HTMLElement>(`[data-${prefix}-field-error]`))
+  const previewEl = document.querySelector<HTMLElement>(`[data-${prefix}-preview]`)
+  const previewTextEl = document.querySelector<HTMLElement>(`[data-${prefix}-preview-text]`)
   if (!rowsEl || !dialog || !form) return
   const rows = rowsEl
   const dlg = dialog
+  const formEl = form
   let editingId: string | null = null
+  let saving = false
+
+  function fieldErrorFor(name: string) {
+    return fieldErrorEls.find((el) => el.dataset[`${prefix}FieldError`] === name) ?? null
+  }
+
+  function clearFieldErrors() {
+    for (const el of fieldErrorEls) {
+      el.hidden = true
+      el.textContent = ''
+    }
+    for (const name of ['transactionDate', 'category', 'amount']) {
+      ;(formEl.elements.namedItem(name) as HTMLElement | null)?.removeAttribute('aria-invalid')
+    }
+  }
+
+  function showFieldErrors(errors: Partial<Record<string, string | undefined>>) {
+    for (const [name, message] of Object.entries(errors)) {
+      if (!message) continue
+      const el = fieldErrorFor(name)
+      if (el) {
+        el.hidden = false
+        el.textContent = message
+      }
+      ;(formEl.elements.namedItem(name) as HTMLElement | null)?.setAttribute('aria-invalid', 'true')
+    }
+  }
+
+  function updatePreview() {
+    if (!previewEl || !previewTextEl) return
+    const fd = new FormData(formEl)
+    const amountPaise = parseAmountPaise(fd.get('amount'))
+    if (amountPaise <= 0) {
+      previewEl.hidden = true
+      previewTextEl.textContent = ''
+      return
+    }
+    previewEl.hidden = false
+    previewTextEl.textContent = formatFinancePreview({
+      kind,
+      transactionDate: String(fd.get('transactionDate') ?? ''),
+      category: String(fd.get('category') ?? ''),
+      account: String(fd.get('account') ?? ''),
+      amount: fd.get('amount') as string | null,
+    })
+  }
+
+  function setSaving(next: boolean) {
+    saving = next
+    if (submitBtn) {
+      submitBtn.disabled = next
+      submitBtn.textContent = next
+        ? 'Saving…'
+        : editingId
+          ? 'Save changes'
+          : `Save ${kind}`
+    }
+  }
+
+  function resetForm() {
+    editingId = null
+    formEl.reset()
+    setDialogMode(false)
+    clearFieldErrors()
+    hideMessage(formMsg)
+    hideMessage(msg)
+    if (dateInput) dateInput.value = today()
+    if (accountInput) accountInput.value = 'Cash'
+    if (previewEl) previewEl.hidden = true
+  }
 
   async function loadContacts() {
     if (!contactSelect) return
@@ -92,7 +174,9 @@ export function createTransactionsPage(document: Document, kind: Kind) {
         const t = await db.getTransaction(editId)
         editingId = editId
         setDialogMode(true)
+        clearFieldErrors()
         hideMessage(formMsg); hideMessage(msg)
+        await loadContacts()
         ;(form.elements.namedItem('transactionDate') as HTMLInputElement).value = t.transactionDate
         ;(form.elements.namedItem('category') as HTMLInputElement).value = t.category
         ;(form.elements.namedItem('amount') as HTMLInputElement).value = (t.amountPaise/100).toFixed(2)
@@ -102,6 +186,7 @@ export function createTransactionsPage(document: Document, kind: Kind) {
         ;(form.elements.namedItem('contactId') as HTMLSelectElement).value = t.contactId || ''
         ;(form.elements.namedItem('description') as HTMLInputElement).value = t.description || ''
         ;(form.elements.namedItem('notes') as HTMLTextAreaElement).value = t.notes || ''
+        updatePreview()
         openDialog()
       } catch(e:any){ showMessage(msg, e?.message||'Could not load record.', true) }
     }
@@ -115,11 +200,19 @@ export function createTransactionsPage(document: Document, kind: Kind) {
     const d: any = dlg
     if (typeof d.showModal === 'function') {
       if (!d.open) {
-        try { d.showModal(); return } catch (_e) { d.setAttribute('open', ''); return }
+        try { d.showModal() } catch { d.setAttribute('open', '') }
       }
-      return
+    } else {
+      dlg.setAttribute('open', '')
     }
-    dlg.setAttribute('open', '')
+    const focusFirst = () => {
+      const target = formEl.querySelector<HTMLElement>(
+        'input[name="transactionDate"], input[name="category"], input[name="amount"]',
+      )
+      target?.focus()
+    }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focusFirst)
+    else focusFirst()
   }
   function closeDialog() {
     const d: any = dlg
@@ -130,38 +223,62 @@ export function createTransactionsPage(document: Document, kind: Kind) {
   }
   function setDialogMode(editing: boolean) {
     if (titleEl) titleEl.textContent = editing ? `Edit ${kind}` : `Add ${kind}`
-    if (submitBtn) submitBtn.textContent = editing ? 'Save changes' : `Save ${kind}`
+    if (submitBtn && !saving) submitBtn.textContent = editing ? 'Save changes' : `Save ${kind}`
   }
 
-  newBtn?.addEventListener('click', async ()=>{ editingId=null; form.reset(); setDialogMode(false); hideMessage(formMsg); hideMessage(msg); if(dateInput) dateInput.value=today(); if(accountInput) accountInput.value='Cash'; await loadContacts(); openDialog() })
+  newBtn?.addEventListener('click', async () => {
+    resetForm()
+    await loadContacts()
+    openDialog()
+  })
   cancelBtns.forEach(btn => btn.addEventListener('click', ()=> closeDialog()))
   dlg.addEventListener('cancel', (e)=> { e.preventDefault(); closeDialog() })
+  dlg.addEventListener('close', () => {
+    editingId = null
+    clearFieldErrors()
+    hideMessage(formMsg)
+    if (previewEl) previewEl.hidden = true
+  })
   searchInput?.addEventListener('input', ()=> { void refresh() })
   categoryFilter?.addEventListener('input', ()=> { void refresh() })
   accountFilter?.addEventListener('input', ()=> { void refresh() })
+  form.addEventListener('input', () => {
+    clearFieldErrors()
+    updatePreview()
+  })
   form.addEventListener('submit', async (ev)=>{
-    ev.preventDefault(); hideMessage(msg); hideMessage(formMsg)
+    ev.preventDefault()
+    if (saving) return
+    hideMessage(msg); hideMessage(formMsg); clearFieldErrors()
     const fd = new FormData(form)
-    const amountPaise = paiseFromAmount(fd.get('amount'))
-    if (amountPaise <= 0) { showMessage(formMsg, 'Amount must be greater than 0.', true); return }
-    const input = {
-      kind,
-      category: String(fd.get('category')||'other').trim(),
-      account: String(fd.get('account')||'cash').trim() || 'cash',
-      amountPaise,
-      transactionDate: String(fd.get('transactionDate')||''),
-      paymentMethod: String(fd.get('paymentMethod')||'cash'),
-      contactId: String(fd.get('contactId')||'') || null,
-      description: String(fd.get('description')||'') || null,
-      notes: String(fd.get('notes')||'') || null,
-      status: 'active' as const,
+    const values = {
+      transactionDate: String(fd.get('transactionDate') || ''),
+      category: String(fd.get('category') || ''),
+      amount: fd.get('amount') as string | null,
+      account: String(fd.get('account') || ''),
+      paymentMethod: String(fd.get('paymentMethod') || ''),
+      contactId: String(fd.get('contactId') || ''),
+      description: String(fd.get('description') || ''),
+      notes: String(fd.get('notes') || ''),
     }
+    const { errors } = validateFinanceForm(values)
+    if (Object.keys(errors).length > 0) {
+      showFieldErrors(errors)
+      showMessage(formMsg, 'Check the highlighted fields and try again.', true)
+      return
+    }
+    const input = normalizeFinanceInput(kind, values)
+    setSaving(true)
     try {
       const db = getDatabaseClient() as any
       if (editingId) await db.updateTransaction(editingId, input)
       else await db.createTransaction(input)
-      closeDialog(); form.reset(); editingId=null; setDialogMode(false); await refresh()
-    } catch(e:any){ showMessage(formMsg || msg, e?.message||'Could not save.', true) }
+      closeDialog(); resetForm(); await refresh()
+    } catch(e:any){
+      showMessage(formMsg || msg, e?.message||'Could not save.', true)
+    } finally {
+      setSaving(false)
+    }
   })
 
   window.addEventListener('hashchange', ()=>{ const h=location.hash.replace('#',''); if(h===`/${prefix}`){ void loadContacts(); void refresh() } })
@@ -210,7 +327,7 @@ export function createLoansPage(document: Document) {
   cancelBtn?.addEventListener('click', ()=> closeDialog())
   form.addEventListener('submit', async (ev)=>{
     ev.preventDefault(); hideMessage(msg); const fd=new FormData(form)
-    const input={ direction:String(fd.get('direction')||'lent') as any, contactId:String(fd.get('contactId')||'')||null, principalPaise:paiseFromAmount(fd.get('amount')), startDate:String(fd.get('startDate')||''), dueDate:String(fd.get('dueDate')||'')||null, notes:String(fd.get('notes')||'')||null, status:String(fd.get('status')||'active') as any }
+    const input={ direction:String(fd.get('direction')||'lent') as any, contactId:String(fd.get('contactId')||'')||null, principalPaise:parseAmountPaise(fd.get('amount')), startDate:String(fd.get('startDate')||''), dueDate:String(fd.get('dueDate')||'')||null, notes:String(fd.get('notes')||'')||null, status:String(fd.get('status')||'active') as any }
     try{ const db=getDatabaseClient() as any; if(editingId) await db.updateLoan(editingId,input); else await db.createLoan(input); closeDialog(); form.reset(); editingId=null; await refresh() } catch(e:any){ showMessage(msg, e?.message||'Could not save loan.', true) }
   })
 
@@ -254,6 +371,11 @@ export function createAccountsPage(document: Document) {
   const historyMeta = document.querySelector<HTMLElement>('[data-account-history-meta]')
   const historyRows = document.querySelector<HTMLElement>('[data-account-history-rows]')
   const historyClose = document.querySelector<HTMLButtonElement>('[data-account-history-close]')
+  const historyMsg = document.querySelector<HTMLElement>('[data-account-history-msg]')
+  const accountSubmit = document.querySelector<HTMLButtonElement>('[data-account-submit]')
+  const transferSubmit = transferForm?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null
+  const accountFieldErrorEls = Array.from(document.querySelectorAll<HTMLElement>('[data-account-field-error]'))
+  const transferFieldErrorEls = Array.from(document.querySelectorAll<HTMLElement>('[data-account-transfer-field-error]'))
   if (!gridEl || !dialog || !form) return
   const grid = gridEl
   const dlg = dialog
@@ -262,6 +384,80 @@ export function createAccountsPage(document: Document) {
   let editingId: string | null = null
   let accounts: any[] = []
   let activeType = 'all'
+  let accountSaving = false
+  let transferSaving = false
+
+  function accountFieldErrorFor(name: string) {
+    return accountFieldErrorEls.find((el) => el.dataset.accountFieldError === name) ?? null
+  }
+
+  function transferFieldErrorFor(name: string) {
+    return transferFieldErrorEls.find((el) => el.dataset.accountTransferFieldError === name) ?? null
+  }
+
+  function clearAccountErrors() {
+    for (const el of accountFieldErrorEls) {
+      el.hidden = true
+      el.textContent = ''
+    }
+    nameInput?.removeAttribute('aria-invalid')
+  }
+
+  function showAccountErrors(errors: Partial<Record<string, string | undefined>>) {
+    for (const [name, message] of Object.entries(errors)) {
+      if (!message) continue
+      const el = accountFieldErrorFor(name)
+      if (el) {
+        el.hidden = false
+        el.textContent = message
+      }
+      ;(formEl.elements.namedItem(name) as HTMLElement | null)?.setAttribute('aria-invalid', 'true')
+    }
+  }
+
+  function clearTransferErrors() {
+    for (const el of transferFieldErrorEls) {
+      el.hidden = true
+      el.textContent = ''
+    }
+    for (const name of ['fromAccount', 'toAccount', 'amount', 'transferDate']) {
+      ;(transferForm?.elements.namedItem(name) as HTMLElement | null)?.removeAttribute('aria-invalid')
+    }
+  }
+
+  function showTransferErrors(errors: Partial<Record<string, string | undefined>>) {
+    for (const [name, message] of Object.entries(errors)) {
+      if (!message) continue
+      const el = transferFieldErrorFor(name)
+      if (el) {
+        el.hidden = false
+        el.textContent = message
+      }
+      ;(transferForm?.elements.namedItem(name) as HTMLElement | null)?.setAttribute('aria-invalid', 'true')
+    }
+  }
+
+  function setAccountSaving(next: boolean) {
+    accountSaving = next
+    if (accountSubmit) {
+      accountSubmit.disabled = next
+      accountSubmit.textContent = next ? 'Saving…' : 'Save account'
+    }
+  }
+
+  function setTransferSaving(next: boolean) {
+    transferSaving = next
+    if (transferSubmit) {
+      transferSubmit.disabled = next
+      transferSubmit.textContent = next ? 'Saving…' : 'Save transfer'
+    }
+  }
+
+  function populateTransferOptions() {
+    const opts = '<option value="">Select account</option>' + accounts.map((a:any)=>`<option value="${esc(a.name)}">${esc(a.name)} (${esc(a.accountType)})</option>`).join('')
+    if (transferFrom) transferFrom.innerHTML = opts
+    if (transferTo) transferTo.innerHTML = opts
+  }
 
   const ACCOUNT_TYPES: Record<string, { label: string; icon: string }> = {
     cash: { label: 'Cash', icon: 'wallet' },
@@ -278,7 +474,7 @@ export function createAccountsPage(document: Document) {
     if(descriptionEl) descriptionEl.textContent = edit ? 'Update account details, type, and opening balance.' : 'Create an account with an opening balance.'
   }
   function syncTypeOptions(){ typeOptionEls.forEach((input)=>{ const option = input.closest('.account-type-option'); if(option) option.classList.toggle('is-selected', input.checked) }) }
-  function openCreateDialog(){ editingId=null; setMode(false); formEl.reset(); if(typeOptionEls[0]) typeOptionEls[0].checked = true; syncTypeOptions(); if(currentPreviewEl) currentPreviewEl.hidden = true; hideMessage(formMsg); hideMessage(msg); openDialog(dlg); nameInput?.focus() }
+  function openCreateDialog(){ editingId=null; setMode(false); formEl.reset(); clearAccountErrors(); if(typeOptionEls[0]) typeOptionEls[0].checked = true; syncTypeOptions(); if(currentPreviewEl) currentPreviewEl.hidden = true; hideMessage(formMsg); hideMessage(msg); openDialog(dlg); nameInput?.focus() }
 
   function accountTypeMeta(value: unknown) {
     const raw = String(value || 'other')
@@ -369,9 +565,7 @@ export function createAccountsPage(document: Document) {
         const monthNet = (tx.items||[]).filter((t:any)=>t.status==='active' && String(t.transactionDate||'').startsWith(month)).reduce((s:number,t:any)=> s + (t.kind==='income'?Number(t.amountPaise||0):t.kind==='expense'?-Number(t.amountPaise||0):0), 0)
         if (monthNetEl) { monthNetEl.textContent = formatCurrency(monthNet); monthNetEl.classList.toggle('account-value-positive', monthNet > 0); monthNetEl.classList.toggle('account-value-negative', monthNet < 0) }
       } catch (error) { void error }
-      const opts = '<option value="">Select account</option>' + accounts.map((a:any)=>`<option value="${esc(a.name)}">${esc(a.name)} (${esc(a.accountType)})</option>`).join('')
-      if (transferFrom) transferFrom.innerHTML = opts
-      if (transferTo) transferTo.innerHTML = opts
+      populateTransferOptions()
       applyFilters()
     } catch (e:any) { showMessage(msg, e?.message || 'Could not load accounts.', true) }
   }
@@ -385,7 +579,7 @@ export function createAccountsPage(document: Document) {
     if (editId) {
       try {
         const a = await db.getAccount(editId)
-        editingId = editId; setMode(true); hideMessage(formMsg); hideMessage(msg)
+        editingId = editId; setMode(true); hideMessage(formMsg); hideMessage(msg); clearAccountErrors()
         if (nameInput) nameInput.value = a.name || ''
         typeOptionEls.forEach((input)=>{ input.checked = input.value === (a.accountType || 'cash') })
         syncTypeOptions()
@@ -402,6 +596,9 @@ export function createAccountsPage(document: Document) {
     }
     if (histId) {
       try {
+        hideMessage(historyMsg)
+        if (historyRows) historyRows.innerHTML = '<tr class="table-empty-row"><td colspan="5">Loading account history…</td></tr>'
+        if (historyDialog && !historyDialog.open) openDialog(historyDialog)
         const res = await db.listAccountTransactions(histId, { limit: 100, offset: 0 })
         const a = res.account
         if (historyTitle) historyTitle.textContent = a.name + ' history'
@@ -409,10 +606,16 @@ export function createAccountsPage(document: Document) {
         const items = res.items || []
         if (historyRows) historyRows.innerHTML = items.length ? items.map((t:any)=>{
           const detail = t.kind==='transfer' ? ('Transfer ' + esc(t.counterpartyAccount ? (String(t.counterpartyAccount).toLowerCase()===String(a.name).toLowerCase() ? 'to '+t.account : 'from '+t.counterpartyAccount) : '')) : esc(t.description || t.notes || '—')
-          return `<tr><td>${esc(t.transactionDate||'')}</td><td>${esc(t.kind||'')}</td><td>${esc(t.category||'—')}</td><td>${detail}</td><td class="align-right">${esc(formatCurrency(t.amountPaise||0))}</td></tr>`
+          const amount = Number(t.amountPaise||0)
+          const signed = t.kind === 'expense' ? -Math.abs(amount) : t.kind === 'income' ? Math.abs(amount) : amount
+          return `<tr><td>${esc(t.transactionDate||'')}</td><td>${esc(t.kind||'')}</td><td>${esc(t.category||'—')}</td><td>${detail}</td><td class="align-right">${esc(formatCurrency(signed))}</td></tr>`
         }).join('') : '<tr class="table-empty-row"><td colspan="5">No transactions for this account.</td></tr>'
         if (historyDialog) openDialog(historyDialog)
-      } catch(e:any){ showMessage(msg, e?.message||'Could not load account history.', true) }
+      } catch(e:any){
+        if (historyRows) historyRows.innerHTML = '<tr class="table-empty-row"><td colspan="5">Could not load account history.</td></tr>'
+        showMessage(historyMsg, e?.message||'Could not load account history.', true)
+        if (historyDialog) openDialog(historyDialog)
+      }
     }
   })
 
@@ -432,41 +635,94 @@ export function createAccountsPage(document: Document) {
   newBtn?.addEventListener('click', openCreateDialog)
   cancelBtns.forEach(btn=>btn.addEventListener('click', ()=> closeDialog(dlg)))
   dlg.addEventListener('cancel', (e)=>{ e.preventDefault(); closeDialog(dlg) })
+  dlg.addEventListener('close', () => {
+    editingId = null
+    setMode(false)
+    clearAccountErrors()
+    hideMessage(formMsg)
+    if (currentPreviewEl) currentPreviewEl.hidden = true
+  })
 
   form.addEventListener('submit', async (ev) => {
-    ev.preventDefault(); hideMessage(formMsg); hideMessage(msg)
+    ev.preventDefault()
+    if (accountSaving) return
+    hideMessage(formMsg); hideMessage(msg); clearAccountErrors()
     const fd = new FormData(form)
     const name = String(fd.get('name')||'').trim()
     const accountType = String(fd.get('accountType')||'cash') as any
-    const openingBalancePaise = paiseFromAmount(fd.get('openingBalance'))
+    const openingBalancePaise = parseAmountPaise(fd.get('openingBalance'))
     const notes = String(fd.get('notes')||'').trim() || null
-    if (!name) { showMessage(formMsg,'Account name is required.', true); return }
+    const errors = validateAccountForm({ name, openingBalance: fd.get('openingBalance') as string | null })
+    if (Object.keys(errors).length) {
+      showAccountErrors(errors)
+      showMessage(formMsg, 'Check the highlighted fields and try again.', true)
+      return
+    }
+    setAccountSaving(true)
     try {
       const db:any = getDatabaseClient()
       const input = { name, accountType, openingBalancePaise, notes }
       if (editingId) await db.updateAccount(editingId, input)
       else await db.createAccount(input)
-      closeDialog(dlg); form.reset(); editingId=null; await refresh()
-    } catch(e:any){ showMessage(formMsg, e?.message||'Could not save account.', true) }
+      closeDialog(dlg); form.reset(); editingId=null; setMode(false); await refresh()
+    } catch(e:any){
+      showMessage(formMsg, e?.message||'Could not save account.', true)
+    } finally {
+      setAccountSaving(false)
+    }
   })
 
   searchInput?.addEventListener('input', ()=>{ applyFilters() })
+  form.addEventListener('input', ()=>{ clearAccountErrors() })
 
-  transferNewBtn?.addEventListener('click', ()=>{ hideMessage(transferMsg); transferForm?.reset(); if(transferDate) transferDate.value=today(); if(transferDialog) openDialog(transferDialog) })
+  transferNewBtn?.addEventListener('click', ()=>{
+    hideMessage(transferMsg); clearTransferErrors()
+    populateTransferOptions()
+    transferForm?.reset()
+    if(transferDate) transferDate.value=today()
+    if (accounts.length) {
+      if (transferFrom) transferFrom.value = accounts[0].name
+      if (transferTo && accounts[1]) transferTo.value = accounts[1].name
+    }
+    if(transferDialog) openDialog(transferDialog)
+  })
   transferCancelBtns.forEach(btn=>btn.addEventListener('click', ()=> transferDialog && closeDialog(transferDialog)))
   transferDialog?.addEventListener('cancel', (e)=>{ e.preventDefault(); closeDialog(transferDialog) })
+  transferDialog?.addEventListener('close', ()=>{ clearTransferErrors(); hideMessage(transferMsg) })
+  transferForm?.addEventListener('input', ()=>{ clearTransferErrors() })
   transferForm?.addEventListener('submit', async (ev)=>{
-    ev.preventDefault(); hideMessage(transferMsg)
+    ev.preventDefault()
+    if (transferSaving) return
+    hideMessage(transferMsg); clearTransferErrors()
     const fd=new FormData(transferForm)
+    const values = {
+      fromAccount: String(fd.get('fromAccount')||''),
+      toAccount: String(fd.get('toAccount')||''),
+      amount: fd.get('amount') as string | null,
+      transferDate: String(fd.get('transferDate')||''),
+      notes: String(fd.get('notes')||''),
+    }
+    const errors = validateTransferForm(values)
+    if (Object.keys(errors).length) {
+      showTransferErrors(errors)
+      showMessage(transferMsg, 'Check the highlighted fields and try again.', true)
+      return
+    }
+    setTransferSaving(true)
     try {
       const db:any = getDatabaseClient()
-      await db.transferBetweenAccounts({ fromAccount: String(fd.get('fromAccount')||''), toAccount: String(fd.get('toAccount')||''), amountPaise: paiseFromAmount(fd.get('amount')), transferDate: String(fd.get('transferDate')||''), notes: String(fd.get('notes')||'') || null })
+      await db.transferBetweenAccounts({ fromAccount: values.fromAccount, toAccount: values.toAccount, amountPaise: parseAmountPaise(values.amount), transferDate: values.transferDate, notes: values.notes || null })
       if(transferDialog) closeDialog(transferDialog); transferForm.reset(); await refresh()
-    } catch(e:any){ showMessage(transferMsg, e?.message||'Could not save transfer.', true) }
+    } catch(e:any){
+      showMessage(transferMsg, e?.message||'Could not save transfer.', true)
+    } finally {
+      setTransferSaving(false)
+    }
   })
 
-  historyClose?.addEventListener('click', ()=> historyDialog && closeDialog(historyDialog))
+  historyClose?.addEventListener('click', ()=>{ hideMessage(historyMsg); historyDialog && closeDialog(historyDialog) })
   historyDialog?.addEventListener('cancel', (e)=>{ e.preventDefault(); closeDialog(historyDialog) })
+  historyDialog?.addEventListener('close', ()=>{ hideMessage(historyMsg) })
 
   window.addEventListener('hashchange', ()=>{ const h=location.hash.replace('#',''); if(h==='/accounts') void refresh() })
   window.addEventListener('paynote:data-changed', ()=>{ if(location.hash.replace('#','')==='/accounts') void refresh() })

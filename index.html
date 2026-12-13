@@ -291,10 +291,43 @@
                 <a class="button button-secondary" href="#/reports">Open reports</a>
               </div>
 
+              <div class="card dashboard-filter-card">
+                <div class="list-toolbar list-toolbar-wrap" role="search" aria-label="Dashboard period">
+                  <label class="field">
+                    <span class="field-label">Period</span>
+                    <select class="input" data-dashboard-preset>
+                      <option value="all" selected>All time</option>
+                      <option value="today">Today</option>
+                      <option value="week">This week</option>
+                      <option value="month">This month</option>
+                      <option value="year">This year</option>
+                      <option value="custom">Custom range</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">From</span>
+                    <input class="input" type="date" data-dashboard-from />
+                  </label>
+                  <label class="field">
+                    <span class="field-label">To</span>
+                    <input class="input" type="date" data-dashboard-to />
+                  </label>
+                  <div class="field field-actions">
+                    <button class="button button-small button-primary" type="button" data-dashboard-apply>
+                      Apply
+                    </button>
+                    <button class="button button-small button-secondary" type="button" data-dashboard-clear>
+                      Reset
+                    </button>
+                  </div>
+                  <p class="list-status dashboard-range" data-dashboard-range>Showing all dates.</p>
+                </div>
+              </div>
+
               <section class="dashboard-section" aria-labelledby="dashboard-financial-title">
                 <h2 class="section-heading" id="dashboard-financial-title">Financial overview</h2>
-                <p class="field-hint dashboard-section-hint">
-                  All-time payments received and made, plus open balances.
+                <p class="field-hint dashboard-section-hint" data-dashboard-financial-hint>
+                  Payments received and made, plus open balances.
                 </p>
                 <div class="stat-grid">
                   <div class="stat">
@@ -362,6 +395,28 @@
                 </div>
               </section>
 
+              <section class="dashboard-section" aria-labelledby="dashboard-chart-title">
+                <h2 class="section-heading" id="dashboard-chart-title">Cashflow trend</h2>
+                <p class="field-hint dashboard-section-hint">
+                  Income and expenses by month for the selected period.
+                </p>
+                <div class="card report-chart-card dashboard-chart-card">
+                  <div class="dashboard-chart-legend">
+                    <span class="dashboard-chart-key dashboard-chart-key-income">Income</span>
+                    <span class="dashboard-chart-key dashboard-chart-key-expense">Expense</span>
+                  </div>
+                  <div
+                    class="chart dashboard-chart"
+                    data-dashboard-chart
+                    role="img"
+                    aria-label="Monthly income and expense chart"
+                  ></div>
+                  <p class="list-status" data-dashboard-chart-empty hidden>
+                    No income or expense activity in this period.
+                  </p>
+                </div>
+              </section>
+
               <div class="card">
                 <div class="card-header">
                   <div>
@@ -371,6 +426,44 @@
                   <svg class="card-icon" aria-hidden="true"><use href="#icon-history"></use></svg>
                 </div>
                 <div class="card-content">
+                  <div class="list-toolbar list-toolbar-wrap dashboard-recent-filters" role="search" aria-label="Filter recent activity">
+                    <label class="field field-grow">
+                      <span class="field-label">Search</span>
+                      <input
+                        class="input"
+                        type="search"
+                        placeholder="Number, contact, description"
+                        data-dashboard-recent-search
+                      />
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Direction</span>
+                      <select class="input" data-dashboard-recent-direction>
+                        <option value="">All directions</option>
+                        <option value="received">Money received</option>
+                        <option value="paid">Money paid</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Status</span>
+                      <select class="input" data-dashboard-recent-status>
+                        <option value="">All statuses</option>
+                        <option value="draft">Draft</option>
+                        <option value="issued">Issued</option>
+                        <option value="partial">Partially paid</option>
+                        <option value="paid">Paid</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
+                    </label>
+                    <div class="field field-actions">
+                      <button class="button button-small button-secondary" type="button" data-dashboard-recent-clear>
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+
+                  <p class="list-status" data-dashboard-recent-list-status aria-live="polite"></p>
+
                   <div class="table-scroll" data-dashboard-recent-table>
                     <table class="table">
                       <caption class="sr-only">Recent transactions</caption>
@@ -383,6 +476,7 @@
                           <th scope="col">Category</th>
                           <th scope="col">Amount</th>
                           <th scope="col">Status</th>
+                          <th scope="col">Actions</th>
                         </tr>
                       </thead>
                       <tbody data-dashboard-recent></tbody>
@@ -391,6 +485,15 @@
                   <p class="list-status" data-dashboard-recent-empty hidden>
                     No transactions yet. Create your first transaction to see recent activity.
                   </p>
+                  <div class="pagination" data-dashboard-recent-pagination hidden>
+                    <button class="button button-secondary button-small" type="button" data-dashboard-recent-prev>
+                      Previous
+                    </button>
+                    <span class="pagination-status" data-dashboard-recent-page>Page 1 of 1</span>
+                    <button class="button button-secondary button-small" type="button" data-dashboard-recent-next>
+                      Next
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -694,7 +797,7 @@
                     </div>
                     <span class="field-error" data-receipt-field-error="customerId" hidden></span>
                   </div>
-                  <div class="field">
+                  <div class="field" data-receipt-property-field>
                     <span class="field-label">Property</span>
                     <div class="input-row">
                       <select class="input" name="propertyId" data-receipt-input="propertyId">
@@ -858,7 +961,7 @@
                     />
                     <span class="field-error" data-receipt-field-error="referenceNumber" hidden></span>
                   </label>
-                  <label class="field">
+                  <label class="field" data-receipt-payment-period-field>
                     <span class="field-label">Payment period</span>
                     <input
                       class="input"
@@ -1304,22 +1407,25 @@
               </div>
             </div>
 
-            <dialog class="modal finance-dialog" data-income-dialog>
-              <form class="form finance-form" data-income-form method="dialog">
-                <div class="finance-dialog-header">
-                  <div>
-                    <p class="card-eyebrow">Money In</p>
-                    <h2 class="card-title" data-income-dialog-title>Add income</h2>
-                    <p class="card-description">Record money received with category, account, and contact details.</p>
+            <dialog class="modal finance-dialog" data-income-dialog aria-labelledby="income-dialog-title" aria-describedby="income-dialog-description">
+              <form class="form finance-form" data-income-form method="dialog" novalidate>
+                <div class="dialog-header finance-dialog-header">
+                  <div class="dialog-heading">
+                    <span class="dialog-icon dialog-icon-income" aria-hidden="true"><svg class="icon"><use href="#icon-income"></use></svg></span>
+                    <div>
+                      <p class="dialog-eyebrow">Money In</p>
+                      <h2 class="card-title" id="income-dialog-title" data-income-dialog-title>Add income</h2>
+                      <p class="card-description" id="income-dialog-description">Record money received with category, account, and contact details.</p>
+                    </div>
                   </div>
-                  <button class="button button-secondary button-small" type="button" data-income-cancel>Close</button>
+                  <button class="dialog-close" type="button" data-income-cancel aria-label="Close income dialog"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="finance-form-section">
                   <p class="finance-form-section-title">Transaction details</p>
                   <div class="form-grid">
-                    <label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-income-date></label>
-                    <label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required placeholder="e.g. Rent, Sale, Service" list="income-category-options"></label>
-                    <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>
+                    <label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-income-date><span class="field-error" data-income-field-error="transactionDate" hidden></span></label>
+                    <label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required placeholder="e.g. Rent, Sale, Service" list="income-category-options"><span class="field-error" data-income-field-error="category" hidden></span></label>
+                    <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"><span class="field-error" data-income-field-error="amount" hidden></span></label>
                     <label class="field"><span class="field-label">Account</span><input class="input" name="account" type="text" placeholder="Cash / Bank / UPI wallet" data-income-account list="account-options"></label>
                   </div>
                 </div>
@@ -1335,8 +1441,9 @@
                   <p class="finance-form-section-title">Notes</p>
                   <label class="field"><span class="field-label">Internal notes</span><textarea class="input" name="notes" rows="3" placeholder="Optional notes for this income record"></textarea></label>
                 </div>
-                <p class="form-error" data-income-form-msg hidden></p>
-                <div class="form-actions finance-form-actions">
+                <div class="dialog-preview" data-income-preview hidden><span class="dialog-preview-label">Preview</span><span class="dialog-preview-text" data-income-preview-text></span></div>
+                <p class="form-error" data-income-form-msg role="alert" hidden></p>
+                <div class="form-actions finance-form-actions dialog-footer">
                   <button class="button button-secondary" type="button" data-income-cancel>Cancel</button>
                   <button class="button button-primary" type="submit" data-income-submit>Save income</button>
                 </div>
@@ -1388,22 +1495,25 @@
               </div>
             </div>
 
-            <dialog class="modal finance-dialog" data-expense-dialog>
-              <form class="form finance-form" data-expense-form method="dialog">
-                <div class="finance-dialog-header">
-                  <div>
-                    <p class="card-eyebrow">Money Out</p>
-                    <h2 class="card-title" data-expense-dialog-title>Add expense</h2>
-                    <p class="card-description">Record spending with category, account, and payment details.</p>
+            <dialog class="modal finance-dialog" data-expense-dialog aria-labelledby="expense-dialog-title" aria-describedby="expense-dialog-description">
+              <form class="form finance-form" data-expense-form method="dialog" novalidate>
+                <div class="dialog-header finance-dialog-header">
+                  <div class="dialog-heading">
+                    <span class="dialog-icon dialog-icon-expense" aria-hidden="true"><svg class="icon"><use href="#icon-expense"></use></svg></span>
+                    <div>
+                      <p class="dialog-eyebrow">Money Out</p>
+                      <h2 class="card-title" id="expense-dialog-title" data-expense-dialog-title>Add expense</h2>
+                      <p class="card-description" id="expense-dialog-description">Record spending with category, account, and payment details.</p>
+                    </div>
                   </div>
-                  <button class="button button-secondary button-small" type="button" data-expense-cancel>Close</button>
+                  <button class="dialog-close" type="button" data-expense-cancel aria-label="Close expense dialog"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="finance-form-section">
                   <p class="finance-form-section-title">Transaction details</p>
                   <div class="form-grid">
-                    <label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-expense-date></label>
-                    <label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required placeholder="e.g. Utilities, Supplies" list="expense-category-options"></label>
-                    <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>
+                    <label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-expense-date><span class="field-error" data-expense-field-error="transactionDate" hidden></span></label>
+                    <label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required placeholder="e.g. Utilities, Supplies" list="expense-category-options"><span class="field-error" data-expense-field-error="category" hidden></span></label>
+                    <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"><span class="field-error" data-expense-field-error="amount" hidden></span></label>
                     <label class="field"><span class="field-label">Account</span><input class="input" name="account" type="text" placeholder="Cash / Bank / UPI wallet" data-expense-account list="account-options"></label>
                   </div>
                 </div>
@@ -1419,8 +1529,9 @@
                   <p class="finance-form-section-title">Notes</p>
                   <label class="field"><span class="field-label">Internal notes</span><textarea class="input" name="notes" rows="3" placeholder="Optional notes for this expense record"></textarea></label>
                 </div>
-                <p class="form-error" data-expense-form-msg hidden></p>
-                <div class="form-actions finance-form-actions">
+                <div class="dialog-preview" data-expense-preview hidden><span class="dialog-preview-label">Preview</span><span class="dialog-preview-text" data-expense-preview-text></span></div>
+                <p class="form-error" data-expense-form-msg role="alert" hidden></p>
+                <div class="form-actions finance-form-actions dialog-footer">
                   <button class="button button-secondary" type="button" data-expense-cancel>Cancel</button>
                   <button class="button button-primary" type="submit" data-expense-submit>Save expense</button>
                 </div>
@@ -1502,18 +1613,18 @@
               </div>
             </div>
 
-            <dialog class="modal finance-dialog accounts-dialog" data-account-dialog>
-              <form class="form finance-form" data-account-form method="dialog">
-                <div class="account-dialog-header">
-                  <div class="account-dialog-heading">
-                    <span class="account-dialog-icon" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span>
+            <dialog class="modal finance-dialog accounts-dialog" data-account-dialog aria-labelledby="account-dialog-title" aria-describedby="account-dialog-description">
+              <form class="form finance-form" data-account-form method="dialog" novalidate>
+                <div class="dialog-header finance-dialog-header">
+                  <div class="dialog-heading">
+                    <span class="dialog-icon dialog-icon-account" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span>
                     <div>
-                      <p class="account-dialog-eyebrow">Account setup</p>
-                      <h2 class="card-title" data-account-dialog-title>Add account</h2>
-                      <p class="card-description" data-account-dialog-description>Create an account with an opening balance.</p>
+                      <p class="dialog-eyebrow">Account setup</p>
+                      <h2 class="card-title" id="account-dialog-title" data-account-dialog-title>Add account</h2>
+                      <p class="card-description" id="account-dialog-description" data-account-dialog-description>Create an account with an opening balance.</p>
                     </div>
                   </div>
-                  <button class="button button-secondary button-small" type="button" data-account-cancel>Close</button>
+                  <button class="dialog-close" type="button" data-account-cancel aria-label="Close account dialog"><span aria-hidden="true">&times;</span></button>
                 </div>
 
                 <fieldset class="account-type-picker">
@@ -1565,7 +1676,7 @@
                 <div class="finance-form-section">
                   <p class="finance-form-section-title">Account details</p>
                   <div class="form-grid">
-                    <label class="field field-span-2"><span class="field-label">Account name</span><input class="input" name="name" type="text" required placeholder="e.g. Cash, HDFC Bank, Wallet"></label>
+                    <label class="field field-span-2"><span class="field-label">Account name</span><input class="input" name="name" type="text" required placeholder="e.g. Cash, HDFC Bank, Wallet"><span class="field-error" data-account-field-error="name" hidden></span></label>
                   </div>
                 </div>
 
@@ -1577,57 +1688,64 @@
                   </div>
                 </div>
 
-                <p class="form-error" data-account-form-msg hidden></p>
-                <div class="form-actions finance-form-actions account-dialog-actions">
+                <p class="form-error" data-account-form-msg role="alert" hidden></p>
+                <div class="form-actions finance-form-actions account-dialog-actions dialog-footer">
                   <button class="button button-secondary" type="button" data-account-cancel>Cancel</button>
                   <button class="button button-primary" type="submit" data-account-submit>Save account</button>
                 </div>
               </form>
             </dialog>
 
-            <dialog class="modal finance-dialog" data-account-transfer-dialog>
-              <form class="form finance-form" data-account-transfer-form method="dialog">
-                <div class="finance-dialog-header">
-                  <div>
-                    <p class="page-overline">Transfer</p>
-                    <h2 class="card-title">Transfer between accounts</h2>
-                    <p class="card-description">Move money from one account to another.</p>
+            <dialog class="modal finance-dialog" data-account-transfer-dialog aria-labelledby="account-transfer-title" aria-describedby="account-transfer-description">
+              <form class="form finance-form" data-account-transfer-form method="dialog" novalidate>
+                <div class="dialog-header finance-dialog-header">
+                  <div class="dialog-heading">
+                    <span class="dialog-icon dialog-icon-transfer" aria-hidden="true"><svg class="icon"><use href="#icon-arrow-up-right"></use></svg></span>
+                    <div>
+                      <p class="dialog-eyebrow">Transfer</p>
+                      <h2 class="card-title" id="account-transfer-title">Transfer between accounts</h2>
+                      <p class="card-description" id="account-transfer-description">Move money from one account to another.</p>
+                    </div>
                   </div>
-                  <button class="button button-secondary button-small" type="button" data-account-transfer-cancel>Close</button>
+                  <button class="dialog-close" type="button" data-account-transfer-cancel aria-label="Close transfer dialog"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="finance-form-section">
                   <p class="finance-form-section-title">Accounts</p>
                   <div class="form-grid">
-                    <label class="field"><span class="field-label">From account</span><select class="input" name="fromAccount" data-transfer-from required></select></label>
-                    <label class="field"><span class="field-label">To account</span><select class="input" name="toAccount" data-transfer-to required></select></label>
+                    <label class="field"><span class="field-label">From account</span><select class="input" name="fromAccount" data-transfer-from required></select><span class="field-error" data-account-transfer-field-error="fromAccount" hidden></span></label>
+                    <label class="field"><span class="field-label">To account</span><select class="input" name="toAccount" data-transfer-to required></select><span class="field-error" data-account-transfer-field-error="toAccount" hidden></span></label>
                   </div>
                 </div>
                 <div class="finance-form-section">
                   <p class="finance-form-section-title">Transfer details</p>
                   <div class="form-grid">
-                    <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required></label>
-                    <label class="field"><span class="field-label">Date</span><input class="input" name="transferDate" type="date" required data-transfer-date></label>
+                    <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required><span class="field-error" data-account-transfer-field-error="amount" hidden></span></label>
+                    <label class="field"><span class="field-label">Date</span><input class="input" name="transferDate" type="date" required data-transfer-date><span class="field-error" data-account-transfer-field-error="transferDate" hidden></span></label>
                     <label class="field field-span-2"><span class="field-label">Notes</span><input class="input" name="notes" type="text" placeholder="Optional"></label>
                   </div>
                 </div>
-                <p class="form-error" data-account-transfer-msg hidden></p>
-                <div class="form-actions finance-form-actions">
+                <p class="form-error" data-account-transfer-msg role="alert" hidden></p>
+                <div class="form-actions finance-form-actions dialog-footer">
                   <button class="button button-secondary" type="button" data-account-transfer-cancel>Cancel</button>
                   <button class="button button-primary" type="submit">Save transfer</button>
                 </div>
               </form>
             </dialog>
 
-            <dialog class="modal finance-dialog" data-account-history-dialog>
-              <div class="finance-form">
-                <div class="finance-dialog-header">
-                  <div>
-                    <p class="page-overline">Account history</p>
-                    <h2 class="card-title" data-account-history-title>Account history</h2>
-                    <p class="card-description" data-account-history-meta></p>
+            <dialog class="modal finance-dialog" data-account-history-dialog aria-labelledby="account-history-title" aria-describedby="account-history-meta">
+              <div class="finance-form dialog-shell">
+                <div class="dialog-header finance-dialog-header">
+                  <div class="dialog-heading">
+                    <span class="dialog-icon dialog-icon-history" aria-hidden="true"><svg class="icon"><use href="#icon-history"></use></svg></span>
+                    <div>
+                      <p class="dialog-eyebrow">Account history</p>
+                      <h2 class="card-title" id="account-history-title" data-account-history-title>Account history</h2>
+                      <p class="card-description" id="account-history-meta" data-account-history-meta></p>
+                    </div>
                   </div>
-                  <button class="button button-secondary button-small" type="button" data-account-history-close>Close</button>
+                  <button class="dialog-close" type="button" data-account-history-close aria-label="Close account history"><span aria-hidden="true">&times;</span></button>
                 </div>
+                <p class="form-error" data-account-history-msg role="alert" hidden></p>
                 <div class="table-wrap">
                   <table class="data-table finance-table">
                     <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Details</th><th class="align-right">Amount</th></tr></thead>

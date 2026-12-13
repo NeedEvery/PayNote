@@ -27,6 +27,8 @@ export interface ReportSummary {
   byDay: ReportBreakdownRow[]
   byMonth: ReportBreakdownRow[]
   byYear: ReportBreakdownRow[]
+  byMonthIncome: ReportBreakdownRow[]
+  byMonthExpense: ReportBreakdownRow[]
   byCategory: ReportBreakdownRow[]
   byPaymentMethod: ReportBreakdownRow[]
   byCustomer: ReportBreakdownRow[]
@@ -52,6 +54,8 @@ export function emptyReportSummary(): ReportSummary {
     byDay: [],
     byMonth: [],
     byYear: [],
+    byMonthIncome: [],
+    byMonthExpense: [],
     byCategory: [],
     byPaymentMethod: [],
     byCustomer: [],

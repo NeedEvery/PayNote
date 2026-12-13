@@ -19,10 +19,7 @@ describe('receipt categories', () => {
       paymentPeriod: true,
       billing: 'multiply',
     })
-    expect(rent?.fields.map((field) => field.key)).toEqual([
-      'dueDate',
-      'tdsRate',
-    ])
+    expect(rent?.fields.map((field) => field.key)).toEqual(['dueDate'])
 
     expect(utilities).toMatchObject({
       property: false,

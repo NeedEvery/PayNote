@@ -991,6 +991,29 @@
                   <div class="form-grid" data-receipt-details></div>
                 </div>
 
+                <div class="form-section" data-receipt-tax-section hidden>
+                  <h3 class="section-heading">Withholding tax</h3>
+                  <div class="form-grid">
+                    <label class="field">
+                      <span class="field-label">Tax rule</span>
+                      <select class="input" data-receipt-tax-rule></select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label" data-receipt-tax-rate-label>Rate (%)</span>
+                      <input
+                        class="input"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        data-receipt-tax-rate
+                      />
+                      <span class="field-error" data-receipt-tax-error hidden></span>
+                    </label>
+                    <p class="field-hint span-2" data-receipt-tax-hint></p>
+                  </div>
+                </div>
+
                 <div class="form-section">
                   <div class="section-heading-row">
                     <h3 class="section-heading">Line items</h3>
@@ -999,7 +1022,7 @@
                     </button>
                   </div>
                   <p class="field-hint">
-                    Optional. When items are present, the transaction total is calculated from them and the amount field is locked. TDS applies only to rent transactions without line items.
+                    Optional. When items are present, the transaction total is calculated from them and the amount field is locked. Withholding tax applies only to transactions without line items.
                   </p>
                   <div class="line-items" data-receipt-items></div>
                   <dl class="totals-list">
@@ -1019,9 +1042,9 @@
                       <dt>Total rent</dt>
                       <dd data-receipt-total-rent>₹0.00</dd>
                     </div>
-                    <div class="info-row" data-receipt-tds-row hidden>
-                      <dt data-receipt-tds-label>TDS deducted</dt>
-                      <dd data-receipt-tds>₹0.00</dd>
+                    <div class="info-row" data-receipt-tds-row data-receipt-tax-row hidden>
+                      <dt data-receipt-tds-label data-receipt-tax-label>Tax deducted</dt>
+                      <dd data-receipt-tds data-receipt-tax-amount>₹0.00</dd>
                     </div>
                     <div class="info-row totals-row">
                       <dt data-receipt-total-label>Total</dt>
@@ -3069,6 +3092,47 @@
                         <textarea class="input input-textarea" maxlength="500" rows="2" placeholder="Optional tax registration information" data-settings-input="taxRegistrationDetails"></textarea>
                         <span class="field-error" data-settings-field-error="taxRegistrationDetails" hidden></span>
                       </label>
+                      <div class="span-2 settings-section-block">
+                        <h3 class="section-heading">Regional &amp; tax settings</h3>
+                        <p class="field-hint">Country presets seed editable withholding rules. Existing transactions keep the tax snapshot saved with them.</p>
+                      </div>
+                      <label class="field">
+                        <span class="field-label">Country preset</span>
+                        <select class="input" data-settings-tax-country></select>
+                        <span class="field-hint">Choosing a preset replaces the current tax configuration.</span>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Withholding tax</span>
+                        <select class="input" data-settings-tax-enabled>
+                          <option value="true">Enabled</option>
+                          <option value="false">Disabled</option>
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Tax display name</span>
+                        <input class="input" type="text" maxlength="60" data-settings-tax-name />
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Rate field label</span>
+                        <input class="input" type="text" maxlength="60" data-settings-tax-rate-label />
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Amount line label</span>
+                        <input class="input" type="text" maxlength="60" data-settings-tax-amount-label />
+                      </label>
+                      <label class="field">
+                        <span class="field-label">Net total label</span>
+                        <input class="input" type="text" maxlength="60" data-settings-tax-net-label />
+                      </label>
+                      <div class="span-2 settings-section-block">
+                        <h3 class="section-heading">Withholding tax rules</h3>
+                        <p class="field-hint">Rules match on direction, category, date, amount threshold, and property type. Disable rather than delete a rule to keep its history clear.</p>
+                      </div>
+                      <div class="span-2 settings-tax-rules" data-settings-tax-rules></div>
+                      <div class="span-2">
+                        <button class="button button-secondary" type="button" data-settings-tax-add-rule>Add tax rule</button>
+                        <span class="field-error" data-settings-field-error="taxConfig" hidden></span>
+                      </div>
                       <div class="span-2 settings-section-block">
                         <h3 class="section-heading">Appearance</h3>
                         <p class="field-hint">How dates, numbers, and the interface are displayed.</p>

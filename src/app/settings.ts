@@ -12,6 +12,20 @@ import {
   validateSettings,
   type SettingsFormValues,
 } from '../domain/settings.ts'
+import {
+  COUNTRY_PRESETS,
+  DEFAULT_TAX_CONFIG,
+  createTaxRule,
+  findCountryPreset,
+  parseTaxConfig,
+  parseTaxRate,
+  serializeTaxConfig,
+  type CountryTaxConfig,
+  type TaxApplicableDirection,
+  type TaxPayerType,
+  type TaxResidency,
+  type TaxRule,
+} from '../domain/tax.ts'
 import { applyAppPreferences } from '../services/preferences.ts'
 import { switchProfile } from '../services/profile.ts'
 import * as settingsService from '../services/settings.ts'
@@ -68,6 +82,14 @@ interface SettingsElements {
   profileDialogMessage: HTMLElement
   profileDialogConfirm: HTMLButtonElement
   profileDialogCancel: HTMLButtonElement
+  taxCountry: HTMLSelectElement | null
+  taxEnabled: HTMLSelectElement | null
+  taxName: HTMLInputElement | null
+  taxRateLabel: HTMLInputElement | null
+  taxAmountLabel: HTMLInputElement | null
+  taxNetLabel: HTMLInputElement | null
+  taxRules: HTMLElement | null
+  taxAddRule: HTMLButtonElement | null
 }
 
 const FIELD_MAP: Record<keyof SettingsFormValues, string> = {
@@ -96,6 +118,7 @@ const FIELD_MAP: Record<keyof SettingsFormValues, string> = {
   receiptTimezone: 'receiptTimezone',
   dateFormat: 'dateFormat',
   numberFormat: 'numberFormat',
+  taxConfig: 'taxConfig',
 }
 
 class SignaturePad {
@@ -406,10 +429,30 @@ function queryElements(doc: Document): SettingsElements {
     profileDialogCancel: doc.querySelector<HTMLButtonElement>(
       '[data-settings-profile-dialog-cancel]',
     )!,
+    taxCountry: doc.querySelector<HTMLSelectElement>(
+      '[data-settings-tax-country]',
+    ),
+    taxEnabled: doc.querySelector<HTMLSelectElement>(
+      '[data-settings-tax-enabled]',
+    ),
+    taxName: doc.querySelector<HTMLInputElement>('[data-settings-tax-name]'),
+    taxRateLabel: doc.querySelector<HTMLInputElement>(
+      '[data-settings-tax-rate-label]',
+    ),
+    taxAmountLabel: doc.querySelector<HTMLInputElement>(
+      '[data-settings-tax-amount-label]',
+    ),
+    taxNetLabel: doc.querySelector<HTMLInputElement>(
+      '[data-settings-tax-net-label]',
+    ),
+    taxRules: doc.querySelector<HTMLElement>('[data-settings-tax-rules]'),
+    taxAddRule: doc.querySelector<HTMLButtonElement>(
+      '[data-settings-tax-add-rule]',
+    ),
   }
 
   for (const [name, value] of Object.entries(elements)) {
-    if (!value) {
+    if (!value && !name.startsWith('tax')) {
       throw new Error(`Settings markup is incomplete: ${name}.`)
     }
   }
@@ -457,6 +500,470 @@ export function createSettingsPage(
   let pendingProfile: DbProfile | null = null
   let switchingProfile = false
   let refreshRequestId = 0
+  let taxConfig: CountryTaxConfig = DEFAULT_TAX_CONFIG
+
+  function splitList(value: string): string[] {
+    return value
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry !== '')
+  }
+
+  function joinList(values: string[] | undefined): string {
+    return (values ?? []).join(', ')
+  }
+
+  function paiseToMajor(paise: number | null): string {
+    return Number.isFinite(paise) && (paise as number) > 0
+      ? ((paise as number) / 100).toFixed(2)
+      : ''
+  }
+
+  function majorToPaise(value: string): number {
+    const amount = Number(value.trim())
+
+    return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : 0
+  }
+
+  function taxField(
+    labelText: string,
+    control: HTMLElement,
+    className = 'field',
+  ): HTMLElement {
+    const label = doc.createElement('label')
+    label.className = className
+    const span = doc.createElement('span')
+    span.className = 'field-label'
+    span.textContent = labelText
+    label.append(span, control)
+
+    return label
+  }
+
+  function taxInput(
+    field: string,
+    type: string,
+    value: string,
+    options: { min?: string; step?: string; placeholder?: string } = {},
+  ): HTMLInputElement {
+    const input = doc.createElement('input')
+    input.className = 'input'
+    input.type = type
+    input.value = value
+    input.dataset.taxRuleField = field
+
+    if (options.min) {
+      input.min = options.min
+    }
+
+    if (options.step) {
+      input.step = options.step
+    }
+
+    if (options.placeholder) {
+      input.placeholder = options.placeholder
+    }
+
+    return input
+  }
+
+  function taxTextArea(field: string, value: string): HTMLTextAreaElement {
+    const textarea = doc.createElement('textarea')
+    textarea.className = 'input input-textarea'
+    textarea.rows = 2
+    textarea.value = value
+    textarea.dataset.taxRuleField = field
+
+    return textarea
+  }
+
+  function taxSelect(
+    field: string,
+    value: string,
+    options: Array<{ value: string; label: string }>,
+  ): HTMLSelectElement {
+    const select = doc.createElement('select')
+    select.className = 'input'
+    select.dataset.taxRuleField = field
+
+    for (const entry of options) {
+      const option = doc.createElement('option')
+      option.value = entry.value
+      option.textContent = entry.label
+      select.append(option)
+    }
+
+    select.value = value
+
+    return select
+  }
+
+  function taxCheckbox(field: string, labelText: string, checked: boolean): HTMLElement {
+    const label = doc.createElement('label')
+    label.className = 'checkbox-field'
+    const input = doc.createElement('input')
+    input.type = 'checkbox'
+    input.checked = checked
+    input.dataset.taxRuleField = field
+    const span = doc.createElement('span')
+    span.textContent = labelText
+    label.append(input, span)
+
+    return label
+  }
+
+  function updateTaxRuleFromCard(card: HTMLElement) {
+    const index = Number(card.dataset.taxRuleIndex)
+    const rule = taxConfig.rules[index]
+
+    if (!rule) {
+      return
+    }
+
+    const field = (name: string) =>
+      card.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+        `[data-tax-rule-field="${name}"]`,
+      )
+    const text = (name: string) => field(name)?.value.trim() ?? ''
+    const checked = (name: string) =>
+      (field(name) as HTMLInputElement | null)?.checked ?? false
+    const method = text('method')
+    const direction = text('direction')
+    const residency = text('payeeResidency')
+    const basis = text('basis')
+
+    rule.id = text('id') || rule.id
+    rule.name = text('name') || 'Tax rule'
+    rule.version = Math.max(1, Math.trunc(Number(text('version')) || 1))
+    rule.enabled = checked('enabled')
+    rule.exempt = checked('exempt')
+    rule.taxName = taxConfig.terminology.taxName
+    rule.sectionReference = text('sectionReference')
+    rule.notes = text('notes')
+    rule.thresholdPaise = majorToPaise(text('threshold'))
+    rule.manualOverrideAllowed = checked('manualOverrideAllowed')
+    rule.effectiveFrom = text('effectiveFrom') || '2000-01-01'
+    rule.effectiveUntil = text('effectiveUntil') || null
+    rule.conditions = {
+      categories: splitList(text('categories')),
+      propertyTypes: splitList(text('propertyTypes')),
+      directions:
+        direction === 'received' || direction === 'paid'
+          ? ([direction] as TaxApplicableDirection[])
+          : direction === 'both'
+            ? (['both'] as TaxApplicableDirection[])
+            : [],
+      payerTypes: splitList(text('payerTypes')) as TaxPayerType[],
+      payeeResidency:
+        residency === 'resident' || residency === 'non-resident'
+          ? ([residency] as TaxResidency[])
+          : [],
+      panAvailable: null,
+    }
+    rule.calculation = {
+      method:
+        method === 'fixed' || method === 'slab'
+          ? method
+          : 'percentage',
+      basis: basis === 'net' ? 'net' : 'gross',
+      ratePercent: parseTaxRate(text('ratePercent')),
+      fixedAmountPaise:
+        method === 'fixed' ? majorToPaise(text('fixedAmount')) : null,
+      slabs: rule.calculation.slabs,
+    }
+    rule.updatedAt = new Date().toISOString()
+
+    const title = card.querySelector<HTMLElement>('[data-tax-rule-title]')
+
+    if (title) {
+      title.textContent = rule.name
+    }
+
+    formDirty = true
+    setNotice('')
+  }
+
+  function createTaxRuleCard(rule: TaxRule, index: number): HTMLElement {
+    const card = doc.createElement('div')
+    card.className = 'settings-tax-rule'
+    card.dataset.taxRuleIndex = String(index)
+
+    const header = doc.createElement('div')
+    header.className = 'settings-tax-rule-header'
+    const title = doc.createElement('h4')
+    title.className = 'section-heading'
+    title.dataset.taxRuleTitle = ''
+    title.textContent = rule.name
+    const remove = doc.createElement('button')
+    remove.className = 'button button-small button-ghost'
+    remove.type = 'button'
+    remove.dataset.taxRuleRemove = String(index)
+    remove.textContent = 'Remove'
+    header.append(title, remove)
+
+    const grid = doc.createElement('div')
+    grid.className = 'form-grid'
+    const direction =
+      rule.conditions.directions?.find((entry) => entry !== 'both') ??
+      (rule.conditions.directions?.includes('both') ? 'both' : 'both')
+    const residency = rule.conditions.payeeResidency?.[0] ?? 'any'
+
+    grid.append(
+      taxField('Rule name', taxInput('name', 'text', rule.name), 'field span-2'),
+      taxField('Rule ID', taxInput('id', 'text', rule.id)),
+      taxField('Version', taxInput('version', 'number', String(rule.version), { min: '1', step: '1' })),
+      taxField(
+        'Method',
+        taxSelect('method', rule.calculation.method, [
+          { value: 'percentage', label: 'Percentage' },
+          { value: 'fixed', label: 'Fixed amount' },
+        ]),
+      ),
+      taxField(
+        'Rate (%)',
+        taxInput('ratePercent', 'number', rule.calculation.ratePercent === null ? '' : String(rule.calculation.ratePercent), { min: '0', step: '0.01' }),
+      ),
+      taxField(
+        'Fixed amount',
+        taxInput('fixedAmount', 'number', paiseToMajor(rule.calculation.fixedAmountPaise), { min: '0', step: '0.01' }),
+      ),
+      taxField(
+        'Basis',
+        taxSelect('basis', rule.calculation.basis, [
+          { value: 'gross', label: 'Gross amount' },
+          { value: 'net', label: 'Net amount' },
+        ]),
+      ),
+      taxField(
+        'Threshold',
+        taxInput('threshold', 'number', paiseToMajor(rule.thresholdPaise), { min: '0', step: '0.01' }),
+      ),
+      taxField(
+        'Direction',
+        taxSelect('direction', direction, [
+          { value: 'both', label: 'Received or paid' },
+          { value: 'received', label: 'Money received' },
+          { value: 'paid', label: 'Money paid' },
+        ]),
+      ),
+      taxField(
+        'Categories',
+        taxInput('categories', 'text', joinList(rule.conditions.categories), { placeholder: 'rent, professional-services' }),
+      ),
+      taxField(
+        'Property types',
+        taxInput('propertyTypes', 'text', joinList(rule.conditions.propertyTypes), { placeholder: 'residential, commercial' }),
+      ),
+      taxField(
+        'Payer types',
+        taxInput('payerTypes', 'text', joinList(rule.conditions.payerTypes), { placeholder: 'company, firm' }),
+      ),
+      taxField(
+        'Payee residency',
+        taxSelect('payeeResidency', residency, [
+          { value: 'any', label: 'Any' },
+          { value: 'resident', label: 'Resident' },
+          { value: 'non-resident', label: 'Non-resident' },
+        ]),
+      ),
+      taxField(
+        'Section reference',
+        taxInput('sectionReference', 'text', rule.sectionReference),
+      ),
+      taxField(
+        'Effective from',
+        taxInput('effectiveFrom', 'date', rule.effectiveFrom),
+      ),
+      taxField(
+        'Effective until',
+        taxInput('effectiveUntil', 'date', rule.effectiveUntil ?? ''),
+      ),
+      taxCheckbox('enabled', 'Enabled', rule.enabled),
+      taxCheckbox('exempt', 'Exempt rule', rule.exempt),
+      taxCheckbox(
+        'manualOverrideAllowed',
+        'Allow manual rate override',
+        rule.manualOverrideAllowed,
+      ),
+      taxField('Notes', taxTextArea('notes', rule.notes), 'field span-2'),
+    )
+
+    card.append(header, grid)
+    card.addEventListener('input', () => updateTaxRuleFromCard(card))
+    card.addEventListener('change', () => updateTaxRuleFromCard(card))
+
+    return card
+  }
+
+  function renderTaxRules() {
+    if (!elements.taxRules) {
+      return
+    }
+
+    elements.taxRules.replaceChildren(
+      ...taxConfig.rules.map((rule, index) => createTaxRuleCard(rule, index)),
+    )
+  }
+
+  function syncTaxControls() {
+    if (elements.taxCountry) {
+      elements.taxCountry.replaceChildren()
+      const custom = doc.createElement('option')
+      custom.value = ''
+      custom.textContent = 'Custom configuration'
+      elements.taxCountry.append(custom)
+
+      for (const preset of COUNTRY_PRESETS) {
+        const option = doc.createElement('option')
+        option.value = preset.code
+        option.textContent = `${preset.name} (${preset.currency})`
+        elements.taxCountry.append(option)
+      }
+
+      elements.taxCountry.value = elements.taxCountry.querySelector(
+        `option[value="${taxConfig.countryCode}"]`,
+      )
+        ? taxConfig.countryCode
+        : ''
+    }
+
+    if (elements.taxEnabled) {
+      elements.taxEnabled.value = taxConfig.taxEnabled ? 'true' : 'false'
+    }
+
+    if (elements.taxName) {
+      elements.taxName.value = taxConfig.terminology.taxName
+    }
+
+    if (elements.taxRateLabel) {
+      elements.taxRateLabel.value = taxConfig.terminology.rateLabel
+    }
+
+    if (elements.taxAmountLabel) {
+      elements.taxAmountLabel.value = taxConfig.terminology.amountLabel
+    }
+
+    if (elements.taxNetLabel) {
+      elements.taxNetLabel.value = taxConfig.terminology.netLabel
+    }
+  }
+
+  function setTaxConfig(config: CountryTaxConfig) {
+    taxConfig = config
+    syncTaxControls()
+    renderTaxRules()
+  }
+
+  function handleCountryChange() {
+    const code = elements.taxCountry?.value ?? ''
+
+    if (code === '') {
+      return
+    }
+
+    const preset = findCountryPreset(code)
+
+    if (!preset) {
+      return
+    }
+
+    if (
+      !globalThis.confirm(
+        'Replace the current tax configuration with this country preset?',
+      )
+    ) {
+      syncTaxControls()
+      return
+    }
+
+    setTaxConfig(preset)
+    const currency = doc.querySelector<HTMLSelectElement>(
+      '[data-settings-input="receiptCurrency"]',
+    )
+
+    if (currency) {
+      currency.value = preset.currency
+    }
+
+    formDirty = true
+    setNotice('')
+  }
+
+  function handleTaxEnabledChange() {
+    if (!elements.taxEnabled) {
+      return
+    }
+
+    taxConfig = {
+      ...taxConfig,
+      taxEnabled: elements.taxEnabled.value === 'true',
+    }
+    formDirty = true
+    setNotice('')
+  }
+
+  function handleTaxTerminologyChange() {
+    const current = taxConfig.terminology
+
+    const terminology = {
+      ...current,
+      taxName: elements.taxName?.value.trim() || current.taxName,
+      rateLabel: elements.taxRateLabel?.value.trim() || current.rateLabel,
+      amountLabel:
+        elements.taxAmountLabel?.value.trim() || current.amountLabel,
+      netLabel: elements.taxNetLabel?.value.trim() || current.netLabel,
+    }
+
+    taxConfig = {
+      ...taxConfig,
+      terminology,
+      rules: taxConfig.rules.map((rule) => ({
+        ...rule,
+        taxName: terminology.taxName,
+      })),
+    }
+
+    formDirty = true
+    setNotice('')
+  }
+
+  function addTaxRule() {
+    const today = new Date().toISOString().slice(0, 10)
+    const id = `rule-${Date.now().toString(36)}`
+    const rule = createTaxRule(id, {
+      name: 'New tax rule',
+      taxName: taxConfig.terminology.taxName,
+      effectiveFrom: today,
+    })
+
+    taxConfig = { ...taxConfig, rules: [...taxConfig.rules, rule] }
+    formDirty = true
+    setNotice('')
+    renderTaxRules()
+  }
+
+  function handleTaxRulesClick(event: Event) {
+    const target = event.target as HTMLElement | null
+    const remove = target?.closest<HTMLElement>('[data-tax-rule-remove]')
+
+    if (!remove) {
+      return
+    }
+
+    const index = Number(remove.dataset.taxRuleRemove)
+
+    if (!Number.isInteger(index) || !taxConfig.rules[index]) {
+      return
+    }
+
+    taxConfig = {
+      ...taxConfig,
+      rules: taxConfig.rules.filter((_, current) => current !== index),
+    }
+    formDirty = true
+    setNotice('')
+    renderTaxRules()
+  }
 
   function setNotice(message: string) {
     elements.notice.textContent = message
@@ -486,6 +993,10 @@ export function createSettingsPage(
     const result = { ...values }
 
     for (const [field, key] of Object.entries(FIELD_MAP)) {
+      if (field === 'taxConfig') {
+        continue
+      }
+
       if (field === 'profileType') {
         const checked = doc.querySelector<HTMLInputElement>(
           `[data-settings-input="profileType"]:checked`,
@@ -499,6 +1010,8 @@ export function createSettingsPage(
       >(`[data-settings-input="${key}"]`)
       result[field as keyof SettingsFormValues] = element?.value ?? ''
     }
+
+    result.taxConfig = serializeTaxConfig(taxConfig)
 
     return result
   }
@@ -727,6 +1240,11 @@ export function createSettingsPage(
       radio.checked = radio.value === values.profileType
     }
 
+    setTaxConfig(
+      parseTaxConfig(values.taxConfig) ??
+        parseTaxConfig(serializeTaxConfig(DEFAULT_TAX_CONFIG)) ??
+        DEFAULT_TAX_CONFIG,
+    )
     updatePreview(values)
   }
 
@@ -1072,6 +1590,14 @@ export function createSettingsPage(
   elements.signaturePadSave?.addEventListener('click', saveSignatureFromPad)
   elements.signaturePadCancel?.addEventListener('click', closeSignaturePad)
   elements.photoFile?.addEventListener('change', onPhotoFileChange)
+  elements.taxCountry?.addEventListener('change', handleCountryChange)
+  elements.taxEnabled?.addEventListener('change', handleTaxEnabledChange)
+  elements.taxName?.addEventListener('input', handleTaxTerminologyChange)
+  elements.taxRateLabel?.addEventListener('input', handleTaxTerminologyChange)
+  elements.taxAmountLabel?.addEventListener('input', handleTaxTerminologyChange)
+  elements.taxNetLabel?.addEventListener('input', handleTaxTerminologyChange)
+  elements.taxAddRule?.addEventListener('click', addTaxRule)
+  elements.taxRules?.addEventListener('click', handleTaxRulesClick)
 
   function handleDataChanged() {
     formDirty = false
@@ -1121,6 +1647,23 @@ export function createSettingsPage(
       elements.signaturePadSave?.removeEventListener('click', saveSignatureFromPad)
       elements.signaturePadCancel?.removeEventListener('click', closeSignaturePad)
       elements.photoFile?.removeEventListener('change', onPhotoFileChange)
+      elements.taxCountry?.removeEventListener('change', handleCountryChange)
+      elements.taxEnabled?.removeEventListener('change', handleTaxEnabledChange)
+      elements.taxName?.removeEventListener('input', handleTaxTerminologyChange)
+      elements.taxRateLabel?.removeEventListener(
+        'input',
+        handleTaxTerminologyChange,
+      )
+      elements.taxAmountLabel?.removeEventListener(
+        'input',
+        handleTaxTerminologyChange,
+      )
+      elements.taxNetLabel?.removeEventListener(
+        'input',
+        handleTaxTerminologyChange,
+      )
+      elements.taxAddRule?.removeEventListener('click', addTaxRule)
+      elements.taxRules?.removeEventListener('click', handleTaxRulesClick)
       view?.removeEventListener('resize', handleResize)
       view?.removeEventListener('paynote:data-changed', handleDataChanged)
       signaturePad?.destroy()

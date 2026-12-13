@@ -2,6 +2,7 @@ import {
   settingsToFormValues,
   type SettingsFormValues,
 } from '../domain/settings.ts'
+import { parseTaxConfig } from '../domain/tax.ts'
 import { setFormatPreferences } from '../utils/format.ts'
 
 import { readSettings } from './settings.ts'
@@ -27,9 +28,14 @@ export function applyAppPreferences(values: SettingsFormValues): void {
     taxRate: values.receiptTaxRate,
   }
 
+  const taxConfig = parseTaxConfig(values.taxConfig)
+  const hasTaxConfig = values.taxConfig.trim() !== ''
+
   setFormatPreferences({
-    currency: values.receiptCurrency || 'INR',
-    locale: values.numberFormat || 'en-IN',
+    currency:
+      (hasTaxConfig ? taxConfig.currency : '') || values.receiptCurrency || 'INR',
+    locale:
+      (hasTaxConfig ? taxConfig.locale : '') || values.numberFormat || 'en-IN',
     dateFormat: values.dateFormat || 'DD/MM/YYYY',
     timeZone: values.receiptTimezone || 'UTC',
   })

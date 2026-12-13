@@ -1,4 +1,9 @@
 import { isPaymentMethod } from './receipt-categories.ts'
+import {
+  parseTaxConfig,
+  serializeTaxConfig,
+  validateTaxRule,
+} from './tax.ts'
 
 export const SETTING_KEYS = {
   profileType: 'profile.type',
@@ -26,6 +31,7 @@ export const SETTING_KEYS = {
   receiptTimezone: 'receipt.timezone',
   dateFormat: 'display.dateFormat',
   numberFormat: 'display.numberFormat',
+  taxConfig: 'tax.config',
 } as const
 
 const DATE_FORMATS = [
@@ -82,6 +88,7 @@ export interface SettingsFormValues {
   receiptTimezone: string
   dateFormat: string
   numberFormat: string
+  taxConfig: string
 }
 
 export type SettingsErrors = Record<string, string>
@@ -112,6 +119,7 @@ export const DEFAULT_SETTINGS: SettingsFormValues = {
   receiptTimezone: 'Asia/Kolkata',
   dateFormat: 'DD/MM/YYYY',
   numberFormat: 'en-IN',
+  taxConfig: '',
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -258,6 +266,23 @@ export function validateSettings(values: SettingsFormValues): SettingsErrors {
     }
   }
 
+  if (values.taxConfig.trim() !== '') {
+    if (values.taxConfig.length > 200_000) {
+      errors.taxConfig = 'Tax configuration is too large.'
+    } else {
+      const config = parseTaxConfig(values.taxConfig)
+
+      for (const rule of config.rules) {
+        const ruleErrors = validateTaxRule(rule)
+
+        if (Object.keys(ruleErrors).length > 0) {
+          errors.taxConfig = `Fix the "${rule.name}" tax rule: ${Object.values(ruleErrors)[0]}`
+          break
+        }
+      }
+    }
+  }
+
   if (!values.receiptNumberFormat.trim()) {
     errors.receiptNumberFormat = 'Receipt numbering format is required.'
   }
@@ -361,6 +386,8 @@ export function settingsToFormValues(
     dateFormat: settings[SETTING_KEYS.dateFormat] ?? DEFAULT_SETTINGS.dateFormat,
     numberFormat:
       settings[SETTING_KEYS.numberFormat] ?? DEFAULT_SETTINGS.numberFormat,
+    taxConfig:
+      settings[SETTING_KEYS.taxConfig] ?? DEFAULT_SETTINGS.taxConfig,
   }
 }
 
@@ -400,6 +427,13 @@ export function formValuesToSettings(
     [SETTING_KEYS.receiptTimezone]: values.receiptTimezone.trim(),
     [SETTING_KEYS.dateFormat]: values.dateFormat.trim(),
     [SETTING_KEYS.numberFormat]: values.numberFormat.trim(),
+    ...(values.taxConfig.trim() === ''
+      ? {}
+      : {
+          [SETTING_KEYS.taxConfig]: serializeTaxConfig(
+            parseTaxConfig(values.taxConfig),
+          ),
+        }),
   }
 }
 

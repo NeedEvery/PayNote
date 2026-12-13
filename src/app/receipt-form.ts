@@ -25,7 +25,6 @@ import {
   type ReceiptItemFormValue,
 } from '../domain/receipt-form.ts'
 import {
-  RECEIPT_AMOUNT_LABELS,
   RECEIPT_DOCUMENT_LABELS,
   type ReceiptDirection,
 } from '../domain/receipt-direction.ts'
@@ -34,7 +33,14 @@ import {
   RECEIPT_STATUS_LABELS,
   type ReceiptStatus,
 } from '../domain/receipt-status.ts'
-import { formatTdsRate } from '../domain/tds.ts'
+import {
+  DEFAULT_TAX_CONFIG,
+  formatTaxRate,
+  isTaxRuleApplicable,
+  parseTaxRate,
+  type CountryTaxConfig,
+  type TaxRule,
+} from '../domain/tax.ts'
 import { amountInWords } from '../domain/words.ts'
 import type { CustomerLoader } from '../services/customers.ts'
 import type { PropertyLoader } from '../services/properties.ts'
@@ -70,6 +76,7 @@ export interface ReceiptFormDeps {
   ) => Promise<Receipt>
   onSaved?: (message: string) => void
   onCancel?: () => void
+  loadTaxConfig?: () => Promise<CountryTaxConfig>
 }
 
 export interface ReceiptFormController {
@@ -115,6 +122,12 @@ interface FormElements {
   paymentPeriod: HTMLInputElement | null
   status: HTMLSelectElement
   details: HTMLElement
+  taxSection: HTMLElement | null
+  taxRule: HTMLSelectElement | null
+  taxRate: HTMLInputElement | null
+  taxRateLabel: HTMLElement | null
+  taxHint: HTMLElement | null
+  taxError: HTMLElement | null
   items: HTMLElement
   addItem: HTMLButtonElement
   amountLabel: HTMLElement | null
@@ -184,6 +197,14 @@ function queryElements(doc: Document): FormElements {
     ),
     status: doc.querySelector<HTMLSelectElement>('[data-receipt-input="status"]')!,
     details: doc.querySelector<HTMLElement>('[data-receipt-details]')!,
+    taxSection: doc.querySelector<HTMLElement>('[data-receipt-tax-section]'),
+    taxRule: doc.querySelector<HTMLSelectElement>('[data-receipt-tax-rule]'),
+    taxRate: doc.querySelector<HTMLInputElement>('[data-receipt-tax-rate]'),
+    taxRateLabel: doc.querySelector<HTMLElement>(
+      '[data-receipt-tax-rate-label]',
+    ),
+    taxHint: doc.querySelector<HTMLElement>('[data-receipt-tax-hint]'),
+    taxError: doc.querySelector<HTMLElement>('[data-receipt-tax-error]'),
     items: doc.querySelector<HTMLElement>('[data-receipt-items]')!,
     addItem: doc.querySelector<HTMLButtonElement>('[data-receipt-add-item]')!,
     amountLabel: doc.querySelector<HTMLElement>('[data-receipt-amount-label]'),
@@ -273,6 +294,159 @@ export function createReceiptForm(
   let paymentTouched = false
   let activeCategory = elements.category.value
   const detailCache: Record<string, Record<string, string>> = {}
+  let taxConfig: CountryTaxConfig = DEFAULT_TAX_CONFIG
+  let selectedTaxRuleId = ''
+  let taxRateTouched = false
+
+  function selectedPropertyType(values: ReceiptFormValues): string | null {
+    const property = properties.find((entry) => entry.id === values.propertyId)
+
+    return property?.propertyType ?? null
+  }
+
+  function taxContext(values: ReceiptFormValues) {
+    return {
+      propertyType: selectedPropertyType(values),
+    }
+  }
+
+  function applicableTaxRules(values: ReceiptFormValues): TaxRule[] {
+    if (!taxConfig.taxEnabled) {
+      return []
+    }
+
+    return taxConfig.rules.filter((rule) =>
+      isTaxRuleApplicable(rule, {
+        grossPaise: 0,
+        category: values.receiptType.trim(),
+        direction: values.direction.trim() || 'received',
+        date: values.receiptDate.trim(),
+        propertyType: selectedPropertyType(values),
+      }),
+    )
+  }
+
+  function taxDetails(): Record<string, string> {
+    const details: Record<string, string> = {}
+
+    if (selectedTaxRuleId !== '') {
+      details.taxRuleId = selectedTaxRuleId
+    }
+
+    const rate = elements.taxRate?.value.trim() ?? ''
+
+    if (rate !== '') {
+      details.taxRate = rate
+    }
+
+    return details
+  }
+
+  function renderTaxControls(values: ReceiptFormValues) {
+    if (!elements.taxSection || !elements.taxRule || !elements.taxRate) {
+      return
+    }
+
+    const rules = applicableTaxRules(values)
+    elements.taxSection.hidden = rules.length === 0
+
+    if (rules.length === 0) {
+      selectedTaxRuleId = ''
+      return
+    }
+
+    if (elements.taxRateLabel) {
+      elements.taxRateLabel.textContent = taxConfig.terminology.rateLabel
+    }
+
+    const desired =
+      selectedTaxRuleId ||
+      values.details.taxRuleId?.trim() ||
+      taxConfig.defaultRuleId ||
+      rules[0]?.id ||
+      ''
+
+    elements.taxRule.replaceChildren()
+
+    const none = doc.createElement('option')
+    none.value = ''
+    none.textContent = 'No withholding tax'
+    elements.taxRule.append(none)
+
+    for (const rule of rules) {
+      const option = doc.createElement('option')
+      option.value = rule.id
+      option.textContent =
+        rule.version > 1 ? `${rule.name} (v${rule.version})` : rule.name
+      elements.taxRule.append(option)
+    }
+
+    selectedTaxRuleId = rules.some((rule) => rule.id === desired)
+      ? desired
+      : (rules[0]?.id ?? '')
+    elements.taxRule.value = selectedTaxRuleId
+
+    const rule = rules.find((entry) => entry.id === selectedTaxRuleId) ?? null
+
+    if (!taxRateTouched) {
+      const storedRate =
+        values.details.taxRate !== undefined
+          ? values.details.taxRate
+          : values.details.tdsRate
+      const parsed = parseTaxRate(storedRate)
+      const fallback =
+        rule?.calculation.ratePercent !== null &&
+        rule?.calculation.ratePercent !== undefined
+          ? formatTaxRate(rule.calculation.ratePercent)
+          : ''
+
+      elements.taxRate.value =
+        parsed !== null && Number.isFinite(parsed)
+          ? String(parsed)
+          : fallback
+    }
+
+    elements.taxRate.disabled = rule?.calculation.method !== 'percentage'
+
+    if (elements.taxHint) {
+      const rate = parseTaxRate(elements.taxRate.value)
+      const manualHint =
+        rule?.manualOverrideAllowed === true
+          ? ' You can override the rate for this transaction.'
+          : ''
+      const thresholdHint =
+        rule && rule.thresholdPaise > 0
+          ? ` Applies when the base exceeds ${formatCurrency(rule.thresholdPaise)}.`
+          : ''
+      const rateHint =
+        rule?.calculation.method === 'percentage' &&
+        rule.calculation.ratePercent !== null
+          ? ` Default rate ${formatTaxRate(rule.calculation.ratePercent)}%.`
+          : ''
+      const manualRate =
+        rate !== null && Number.isFinite(rate)
+          ? ` Manual rate ${formatTaxRate(rate)}%.`
+          : ''
+
+      elements.taxHint.textContent = rule
+        ? `${rule.name}${rule.sectionReference ? ` · ${taxConfig.terminology.sectionLabel} ${rule.sectionReference}` : ''}.${rateHint}${thresholdHint}${manualHint}${manualRate}`.trim()
+        : ''
+    }
+  }
+
+  async function refreshTaxConfig() {
+    if (!deps.loadTaxConfig) {
+      return
+    }
+
+    try {
+      taxConfig = await deps.loadTaxConfig()
+      renderTaxControls(readValues())
+      updateTotals()
+    } catch {
+      return
+    }
+  }
 
   function setNotice(message: string) {
     if (elements.notice) {
@@ -559,7 +733,8 @@ export function createReceiptForm(
   }
 
   function currentTotal(): number {
-    return computeFormTotals(readValues()).netPaise
+    const values = readValues()
+    return computeFormTotals(values, taxConfig, taxContext(values)).netPaise
   }
 
   function updateDirectionLabels(direction: ReceiptDirection) {
@@ -578,11 +753,14 @@ export function createReceiptForm(
   }
 
   function updateTotals() {
-    const values = readValues()
+    let values = readValues()
+    renderTaxControls(values)
+    values = readValues()
     const direction: ReceiptDirection = values.direction === 'paid' ? 'paid' : 'received'
-    const totals = computeFormTotals(values)
+    const totals = computeFormTotals(values, taxConfig, taxContext(values))
     const category = findCategory(values.receiptType)
-    const tdsActive = totals.tdsRatePercent !== null
+    const tax = totals.tax?.applies === true ? totals.tax : null
+    const tdsActive = tax !== null
     const multiplyMode = totals.billingMode === 'multiply'
     const billingActive = multiplyMode && totals.billingMonths > 1
     const billingPeriodValue = isBillingPeriod(values.billingPeriod)
@@ -657,19 +835,26 @@ export function createReceiptForm(
     }
 
     if (elements.tds) {
-      elements.tds.textContent = formatCurrency(totals.tdsPaise)
+      elements.tds.textContent = formatCurrency(tax?.taxPaise ?? totals.tdsPaise)
     }
 
     if (elements.tdsLabel) {
-      elements.tdsLabel.textContent =
-        totals.tdsRatePercent !== null
-          ? `TDS deducted @ ${formatTdsRate(totals.tdsRatePercent)}%`
-          : 'TDS deducted'
+      if (tax) {
+        const amountLabel =
+          tax.terminology.amountLabel || `${tax.taxName} deducted`
+        elements.tdsLabel.textContent =
+          tax.ratePercent !== null
+            ? `${amountLabel} @ ${formatTaxRate(tax.ratePercent)}%`
+            : amountLabel
+      } else {
+        elements.tdsLabel.textContent =
+          taxConfig.terminology.amountLabel || 'Tax deducted'
+      }
     }
 
     if (elements.totalLabel) {
       elements.totalLabel.textContent = tdsActive
-        ? `Net ${RECEIPT_AMOUNT_LABELS[direction].toLowerCase()}`
+        ? tax?.terminology.netLabel || 'Net payable'
         : billingActive
           ? 'Total rent'
           : 'Total'
@@ -768,6 +953,8 @@ export function createReceiptForm(
     editingId = null
     dirty = false
     paymentTouched = false
+    selectedTaxRuleId = taxConfig.defaultRuleId ?? ''
+    taxRateTouched = false
 
     for (const category of Object.keys(detailCache)) {
       delete detailCache[category]
@@ -827,6 +1014,9 @@ export function createReceiptForm(
     }
 
     detailCache[elements.category.value] = { ...(values.details ?? {}) }
+    selectedTaxRuleId = values.details?.taxRuleId?.trim() ?? ''
+    taxRateTouched =
+      (values.details?.taxRate ?? values.details?.tdsRate ?? '').trim() !== ''
     renderCategoryFields(detailCache[elements.category.value])
     renderItems(values.items)
     updateReferenceLabel()
@@ -843,6 +1033,7 @@ export function createReceiptForm(
 
   function openAdd(prefill: PrefillValues = {}, notice = '') {
     open = true
+    void refreshTaxConfig()
     resetForm()
     elements.panel.hidden = false
     elements.title.textContent = 'New transaction'
@@ -924,6 +1115,7 @@ export function createReceiptForm(
 
   function openEdit(receipt: Receipt) {
     open = true
+    void refreshTaxConfig()
     resetForm()
     editingId = receipt.id
     paymentTouched = true
@@ -1024,6 +1216,7 @@ export function createReceiptForm(
       details: {
         ...(detailCache[activeCategory] ?? {}),
         ...readDetails(),
+        ...taxDetails(),
       },
       items: readItems(),
     }
@@ -1038,7 +1231,8 @@ export function createReceiptForm(
 
     const values = readValues()
     const total = currentTotal()
-    const errors = validateReceiptForm(values, total)
+    const context = taxContext(values)
+    const errors = validateReceiptForm(values, total, taxConfig, context)
 
     if (Object.keys(errors).length > 0) {
       showFormErrors(doc, 'receipt', errors)
@@ -1054,6 +1248,11 @@ export function createReceiptForm(
             element.textContent = message
             element.hidden = false
           }
+
+          if (field === 'tdsRate' && elements.taxError) {
+            elements.taxError.textContent = message
+            elements.taxError.hidden = false
+          }
         }
       }
 
@@ -1064,7 +1263,7 @@ export function createReceiptForm(
     submitting = true
     elements.save.disabled = true
     clearFormErrors(doc, 'receipt')
-    const input = buildReceiptInput(values, total)
+    const input = buildReceiptInput(values, total, taxConfig, context)
 
     void (async () => {
       try {
@@ -1246,6 +1445,25 @@ export function createReceiptForm(
   }
 
   elements.amount.addEventListener('input', updateTotals)
+  elements.taxRule?.addEventListener('change', () => {
+    selectedTaxRuleId = elements.taxRule?.value ?? ''
+    taxRateTouched = false
+    if (elements.taxError) {
+      elements.taxError.hidden = true
+      elements.taxError.textContent = ''
+    }
+    markDirty()
+    updateTotals()
+  })
+  elements.taxRate?.addEventListener('input', () => {
+    taxRateTouched = true
+    if (elements.taxError) {
+      elements.taxError.hidden = true
+      elements.taxError.textContent = ''
+    }
+    markDirty()
+    updateTotals()
+  })
   elements.paidNow?.addEventListener('input', () => {
     paymentTouched = true
   })
@@ -1283,7 +1501,13 @@ export function createReceiptForm(
     }
   })
   elements.propertySave?.addEventListener('click', () => void saveInlineProperty())
+
+  function handleDataChanged() {
+    void refreshTaxConfig()
+  }
+
   view?.addEventListener('beforeunload', handleBeforeUnload)
+  view?.addEventListener('paynote:data-changed', handleDataChanged)
 
   renderCategoryFields()
   statusOptions()
@@ -1305,6 +1529,7 @@ export function createReceiptForm(
       }
 
       view?.removeEventListener('beforeunload', handleBeforeUnload)
+      view?.removeEventListener('paynote:data-changed', handleDataChanged)
     },
   }
 }

@@ -4,7 +4,7 @@ import {
   RECEIPT_DOCUMENT_LABELS,
   RECEIPT_DOCUMENT_NUMBER_LABELS,
 } from '../domain/receipt-direction.ts'
-import { formatTdsRate } from '../domain/tds.ts'
+import { formatTaxRate } from '../domain/tax.ts'
 import { getAppPreferences } from '../services/preferences.ts'
 import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
 
@@ -202,10 +202,18 @@ export function renderReceiptSheet(
       appendPaymentRow('Total Rent', formatCurrency(billing.grossPaise))
     }
 
-    if (billing.ratePercent !== null) {
+    const taxPaise = billing.taxPaise ?? billing.tdsPaise
+    const taxName = billing.taxName?.trim() || 'TDS'
+    const section = billing.taxSection?.trim()
+      ? ` (${billing.taxSection.trim()})`
+      : ''
+
+    if (billing.ratePercent !== null || taxPaise > 0) {
       appendPaymentRow(
-        `TDS Deducted @ ${formatTdsRate(billing.ratePercent)}%`,
-        formatCurrency(billing.tdsPaise),
+        billing.ratePercent !== null
+          ? `${taxName} Deducted @ ${formatTaxRate(billing.ratePercent)}%${section}`
+          : `${taxName} Deducted${section}`,
+        formatCurrency(taxPaise),
       )
     }
   } else if (!isRent) {

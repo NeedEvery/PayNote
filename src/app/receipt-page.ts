@@ -24,6 +24,11 @@ import {
   businessProfileFromSettings,
   type BusinessProfile,
 } from '../domain/settings.ts'
+import {
+  DEFAULT_TAX_CONFIG,
+  taxConfigFromSettings,
+  type CountryTaxConfig,
+} from '../domain/tax.ts'
 import { amountInWords } from '../domain/words.ts'
 import type { CustomerLoader } from '../services/customers.ts'
 import * as customerService from '../services/customers.ts'
@@ -249,11 +254,20 @@ export function createReceiptPage(
     },
   })
 
+  async function loadTaxConfig(): Promise<CountryTaxConfig> {
+    try {
+      return taxConfigFromSettings(await readSettings())
+    } catch {
+      return DEFAULT_TAX_CONFIG
+    }
+  }
+
   const form: ReceiptFormController = createReceiptForm(doc, {
     loadCustomers,
     loadProperties,
     createCustomer: deps.createCustomer ?? customerService.createCustomer,
     createProperty: deps.createProperty ?? propertyService.createProperty,
+    loadTaxConfig,
     onCreate: create,
     onUpdate: update,
     onSaved: (message) => {

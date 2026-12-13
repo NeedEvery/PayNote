@@ -28,6 +28,9 @@ export interface PrintableRentBilling {
   grossPaise: number
   ratePercent: number | null
   tdsPaise: number
+  taxPaise?: number
+  taxName?: string
+  taxSection?: string
   netPaise: number
 }
 
@@ -81,6 +84,20 @@ const INTERNAL_DETAIL_KEYS = new Set([
   'grossRent',
   'tdsAmount',
   'tdsRate',
+  'taxRuleId',
+  'taxRuleVersion',
+  'taxName',
+  'taxSection',
+  'taxMethod',
+  'taxBasis',
+  'taxRate',
+  'taxAmount',
+  'taxBase',
+  'taxNet',
+  'taxCurrency',
+  'taxManual',
+  'taxThreshold',
+  'taxBreakdown',
 ])
 
 const BILLING_DETAIL_KEYS = new Set(['billingPeriod', 'billingMonths'])
@@ -184,9 +201,13 @@ function buildRentBilling(receipt: Receipt): PrintableRentBilling | null {
     receipt.details.map((detail) => [detail.fieldKey, detail.fieldValue]),
   )
   const hasBilling = details.has('billingMonths') || details.has('monthlyRent')
-  const hasTds = details.has('tdsRate') || details.has('tdsAmount')
+  const hasTax =
+    details.has('tdsRate') ||
+    details.has('tdsAmount') ||
+    details.has('taxRate') ||
+    details.has('taxAmount')
 
-  if (!hasBilling && !hasTds) {
+  if (!hasBilling && !hasTax) {
     return null
   }
 
@@ -209,14 +230,16 @@ function buildRentBilling(receipt: Receipt): PrintableRentBilling | null {
       : grossPaise > 0
         ? Math.round(grossPaise / billingMonths)
         : 0
-  const storedRate = Number(details.get('tdsRate'))
+  const storedRate = Number(details.get('taxRate') ?? details.get('tdsRate'))
   const ratePercent =
     Number.isFinite(storedRate) && storedRate > 0 ? storedRate : null
-  const storedTds = Number(details.get('tdsAmount'))
-  const tdsPaise =
-    ratePercent !== null && Number.isFinite(storedTds)
-      ? Math.round(storedTds * 100)
+  const storedTax = Number(details.get('taxAmount') ?? details.get('tdsAmount'))
+  const taxPaise =
+    Number.isFinite(storedTax) && storedTax > 0
+      ? Math.round(storedTax * 100)
       : 0
+  const taxName = details.get('taxName')?.trim() || 'TDS'
+  const taxSection = details.get('taxSection')?.trim() || ''
   const resolvedGross = grossPaise > 0 ? grossPaise : monthlyPaise * billingMonths
 
   if (resolvedGross <= 0) {
@@ -229,7 +252,10 @@ function buildRentBilling(receipt: Receipt): PrintableRentBilling | null {
     billingMonths,
     grossPaise: resolvedGross,
     ratePercent,
-    tdsPaise,
+    tdsPaise: taxPaise,
+    taxPaise,
+    taxName,
+    taxSection,
     netPaise: receipt.amountPaise,
   }
 }

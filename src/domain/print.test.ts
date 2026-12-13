@@ -143,6 +143,9 @@ describe('printable receipt', () => {
       grossPaise: 4300000,
       ratePercent: 10,
       tdsPaise: 430000,
+      taxPaise: 430000,
+      taxName: 'TDS',
+      taxSection: '',
       netPaise: 3870000,
     })
     expect(printable.details).toEqual([
@@ -175,6 +178,9 @@ describe('printable receipt', () => {
       grossPaise: 3000000,
       ratePercent: 10,
       tdsPaise: 300000,
+      taxPaise: 300000,
+      taxName: 'TDS',
+      taxSection: '',
       netPaise: 2700000,
     })
   })

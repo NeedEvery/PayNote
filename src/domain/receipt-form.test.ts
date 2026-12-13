@@ -337,6 +337,18 @@ describe('receipt form domain', () => {
       { fieldKey: 'billingMonths', fieldValue: '1' },
       { fieldKey: 'grossRent', fieldValue: '43000.00' },
       { fieldKey: 'tdsAmount', fieldValue: '4300.00' },
+      { fieldKey: 'taxRuleId', fieldValue: 'in-rent-tds-legacy' },
+      { fieldKey: 'taxRuleVersion', fieldValue: '1' },
+      { fieldKey: 'taxName', fieldValue: 'TDS' },
+      { fieldKey: 'taxMethod', fieldValue: 'percentage' },
+      { fieldKey: 'taxBasis', fieldValue: 'gross' },
+      { fieldKey: 'taxBase', fieldValue: '43000.00' },
+      { fieldKey: 'taxAmount', fieldValue: '4300.00' },
+      { fieldKey: 'taxNet', fieldValue: '38700.00' },
+      { fieldKey: 'taxCurrency', fieldValue: 'INR' },
+      { fieldKey: 'taxManual', fieldValue: 'true' },
+      { fieldKey: 'taxRate', fieldValue: '10' },
+      { fieldKey: 'taxSection', fieldValue: '194-I' },
     ])
   })
 

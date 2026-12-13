@@ -19,12 +19,19 @@ import {
 } from './receipt-direction.ts'
 import { isReceiptStatus, type ReceiptStatus } from './receipt-status.ts'
 import type { ReceiptPaymentInput } from '../db/types.ts'
+import type { TdsBreakdown } from './tds.ts'
 import {
-  computeTds,
-  isValidTdsRate,
-  parseTdsRate,
-  type TdsBreakdown,
-} from './tds.ts'
+  calculateTax,
+  DEFAULT_TAX_CONFIG,
+  formatTaxRate,
+  isValidTaxRate,
+  parseTaxRate,
+  selectTaxRule,
+  type CountryTaxConfig,
+  type TaxCalculation,
+  type TaxPayerType,
+  type TaxResidency,
+} from './tax.ts'
 
 export type ReceiptFormErrors = Record<string, string>
 
@@ -88,7 +95,15 @@ export interface ReceiptFormTotals {
   tdsPaise: number
   netPaise: number
   tds: TdsBreakdown | null
+  tax: TaxCalculation | null
   usesItems: boolean
+}
+
+export interface ReceiptTaxContext {
+  propertyType?: string | null
+  payerType?: TaxPayerType | null
+  payeeResidency?: TaxResidency | null
+  panAvailable?: boolean | null
 }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
@@ -133,16 +148,38 @@ export function hasItemContent(item: ReceiptItemFormValue): boolean {
   )
 }
 
-function rentTdsRate(values: ReceiptFormValues): number | null {
-  if (values.receiptType.trim() !== 'rent') {
-    return null
-  }
+function manualTaxRate(values: ReceiptFormValues): number | null {
+  const raw =
+    values.details.taxRate !== undefined
+      ? values.details.taxRate
+      : values.details.tdsRate
 
-  return parseTdsRate(values.details.tdsRate)
+  return parseTaxRate(raw)
+}
+
+function taxInput(
+  values: ReceiptFormValues,
+  grossPaise: number,
+  context: ReceiptTaxContext,
+) {
+  return {
+    grossPaise,
+    category: values.receiptType.trim(),
+    direction: values.direction.trim() || 'received',
+    date: values.receiptDate.trim(),
+    propertyType: context.propertyType ?? null,
+    payerType: context.payerType ?? null,
+    payeeResidency: context.payeeResidency ?? null,
+    panAvailable: context.panAvailable ?? null,
+    ruleId: values.details.taxRuleId?.trim() || null,
+    manualRatePercent: manualTaxRate(values),
+  }
 }
 
 export function computeFormTotals(
   values: ReceiptFormValues,
+  taxConfig: CountryTaxConfig = DEFAULT_TAX_CONFIG,
+  context: ReceiptTaxContext = {},
 ): ReceiptFormTotals {
   const category = findCategory(values.receiptType.trim())
   const items = values.items.filter(hasItemContent)
@@ -162,13 +199,19 @@ export function computeFormTotals(
       : billingPeriodMonths(period, values.customBillingMonths)
   const grossPaise =
     monthlyPaise * (billingMode === 'multiply' ? billingMonths : 1)
-  const rate = rentTdsRate(values)
-  const tdsApplies =
-    category?.value === 'rent' &&
-    billingMode === 'multiply' &&
-    rate !== null &&
-    isValidTdsRate(rate)
-  const tds = tdsApplies ? computeTds(grossPaise, rate) : null
+  const tax = usesItems
+    ? null
+    : calculateTax(taxInput(values, grossPaise, context), taxConfig)
+  const applies = tax?.applies === true
+  const tds: TdsBreakdown | null =
+    applies && tax
+      ? {
+          grossPaise: tax.basePaise,
+          ratePercent: tax.ratePercent ?? 0,
+          tdsPaise: tax.taxPaise,
+          netPaise: tax.netPaise,
+        }
+      : null
 
   return {
     monthlyPaise,
@@ -179,6 +222,7 @@ export function computeFormTotals(
     tdsPaise: tds ? tds.tdsPaise : 0,
     netPaise: tds ? tds.netPaise : grossPaise,
     tds,
+    tax,
     usesItems,
   }
 }
@@ -186,6 +230,8 @@ export function computeFormTotals(
 export function validateReceiptForm(
   values: ReceiptFormValues,
   totalPaise: number,
+  taxConfig: CountryTaxConfig = DEFAULT_TAX_CONFIG,
+  context: ReceiptTaxContext = {},
 ): ReceiptFormErrors {
   const errors: ReceiptFormErrors = {}
 
@@ -265,21 +311,22 @@ export function validateReceiptForm(
     }
   }
 
-  const tdsRate = rentTdsRate(values)
+  const manualRate = manualTaxRate(values)
   const hasItems = values.items.some(hasItemContent)
+  const gross = parsePositiveAmount(values.amount)
+  const rule = selectTaxRule(
+    taxConfig,
+    taxInput(values, Number.isFinite(gross) ? gross : 0, context),
+  )
+  const taxName = rule?.taxName || taxConfig.terminology.taxName
 
-  if (tdsRate !== null) {
-    if (!isValidTdsRate(tdsRate)) {
-      errors['detail.tdsRate'] =
-        'TDS rate must be greater than 0 and at most 100.'
+  if (manualRate !== null && rule) {
+    if (!isValidTaxRate(manualRate) || manualRate <= 0) {
+      errors['detail.tdsRate'] = `${taxName} rate must be greater than 0 and at most 100.`
     } else if (hasItems) {
-      errors['detail.tdsRate'] = 'TDS cannot be combined with line items.'
-    } else {
-      const gross = parsePositiveAmount(values.amount)
-
-      if (!Number.isFinite(gross) || gross <= 0) {
-        errors.amount = 'Enter a valid rent amount before applying TDS.'
-      }
+      errors['detail.tdsRate'] = `${taxName} cannot be combined with line items.`
+    } else if (!Number.isFinite(gross) || gross <= 0) {
+      errors.amount = `Enter a valid rent amount before applying ${taxName}.`
     }
   }
 
@@ -372,6 +419,8 @@ export function validateReceiptForm(
 export function buildReceiptInput(
   values: ReceiptFormValues,
   totalPaise: number,
+  taxConfig: CountryTaxConfig = DEFAULT_TAX_CONFIG,
+  context: ReceiptTaxContext = {},
 ): ReceiptFormInput {
   const category = findCategory(values.receiptType)
   const details: Array<{ fieldKey: string; fieldValue: string }> = []
@@ -406,16 +455,16 @@ export function buildReceiptInput(
     details.push({ fieldKey: 'period', fieldValue: values.paymentPeriod.trim() })
   }
 
-  const totals = computeFormTotals(values)
+  const totals = computeFormTotals(values, taxConfig, context)
   let amountPaise = totalPaise
 
-  if (totals.tds) {
-    amountPaise = totals.tds.netPaise
+  if (totals.tax?.applies) {
+    amountPaise = totals.tax.netPaise
   }
 
   if (
     totals.billingMode === 'multiply' &&
-    (totals.billingMonths > 1 || totals.tds)
+    (totals.billingMonths > 1 || totals.tax?.applies)
   ) {
     const periodValue = isBillingPeriod(values.billingPeriod)
       ? values.billingPeriod
@@ -433,10 +482,10 @@ export function buildReceiptInput(
       },
     ]
 
-    if (totals.tds) {
+    if (totals.tax?.applies) {
       billingDetails.push({
         fieldKey: 'tdsAmount',
-        fieldValue: (totals.tds.tdsPaise / 100).toFixed(2),
+        fieldValue: (totals.tax.taxPaise / 100).toFixed(2),
       })
     }
 
@@ -461,6 +510,73 @@ export function buildReceiptInput(
     }
 
     for (const detail of billingDetails) {
+      if (!details.some((existing) => existing.fieldKey === detail.fieldKey)) {
+        details.push(detail)
+      }
+    }
+  }
+
+  if (totals.tax?.applies && totals.tax.ruleId) {
+    const tax = totals.tax
+    const taxDetails: Array<{ fieldKey: string; fieldValue: string }> = [
+      { fieldKey: 'taxRuleId', fieldValue: tax.ruleId ?? '' },
+      { fieldKey: 'taxRuleVersion', fieldValue: String(tax.ruleVersion ?? 1) },
+      { fieldKey: 'taxName', fieldValue: tax.taxName },
+      { fieldKey: 'taxMethod', fieldValue: tax.method ?? 'percentage' },
+      { fieldKey: 'taxBasis', fieldValue: tax.basis },
+      { fieldKey: 'taxBase', fieldValue: (tax.basePaise / 100).toFixed(2) },
+      { fieldKey: 'taxAmount', fieldValue: (tax.taxPaise / 100).toFixed(2) },
+      { fieldKey: 'taxNet', fieldValue: (tax.netPaise / 100).toFixed(2) },
+      { fieldKey: 'taxCurrency', fieldValue: tax.currency },
+      { fieldKey: 'taxManual', fieldValue: tax.manualOverride ? 'true' : 'false' },
+    ]
+
+    if (tax.ratePercent !== null) {
+      taxDetails.push({
+        fieldKey: 'taxRate',
+        fieldValue: formatTaxRate(tax.ratePercent),
+      })
+    }
+
+    if (tax.sectionReference) {
+      taxDetails.push({
+        fieldKey: 'taxSection',
+        fieldValue: tax.sectionReference,
+      })
+    }
+
+    if (tax.thresholdPaise > 0) {
+      taxDetails.push({
+        fieldKey: 'taxThreshold',
+        fieldValue: (tax.thresholdPaise / 100).toFixed(2),
+      })
+    }
+
+    if (tax.method === 'slab' && tax.breakdown.length > 0) {
+      taxDetails.push({
+        fieldKey: 'taxBreakdown',
+        fieldValue: JSON.stringify(tax.breakdown),
+      })
+    }
+
+    if (
+      tax.ratePercent !== null &&
+      !details.some((detail) => detail.fieldKey === 'tdsRate')
+    ) {
+      taxDetails.push({
+        fieldKey: 'tdsRate',
+        fieldValue: formatTaxRate(tax.ratePercent),
+      })
+    }
+
+    if (!details.some((detail) => detail.fieldKey === 'tdsAmount')) {
+      taxDetails.push({
+        fieldKey: 'tdsAmount',
+        fieldValue: (tax.taxPaise / 100).toFixed(2),
+      })
+    }
+
+    for (const detail of taxDetails) {
       if (!details.some((existing) => existing.fieldKey === detail.fieldKey)) {
         details.push(detail)
       }

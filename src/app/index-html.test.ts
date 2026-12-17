@@ -41,22 +41,39 @@ const mountPoints = [
   'data-customer-error',
   'data-customer-pagination',
   'data-settings',
+  'settings-layout',
+  'settings-nav',
+  'settings-savebar',
+  'settings-preview',
   'data-settings-form',
   'data-settings-save',
   'data-settings-reset',
   'data-settings-theme',
   'data-settings-notice',
   'data-settings-error',
+  'data-settings-save-state',
+  'data-settings-save-state-text',
   'data-settings-logo-preview',
   'data-settings-logo-image',
   'data-settings-preview-name',
   'data-settings-preview-address',
   'data-settings-preview-phone',
+  'data-settings-preview-email',
+  'data-settings-preview-footer',
+  'data-settings-preview-type',
   'data-settings-signature-image',
   'data-settings-business-field',
   'data-settings-individual-field',
-  'data-settings-photo-upload',
   'data-settings-signature-draw',
+  'data-settings-tax-country',
+  'data-settings-tax-enabled',
+  'data-settings-tax-name',
+  'data-settings-tax-rules',
+  'data-settings-tax-add-rule',
+  'data-settings-tax-preset-dialog',
+  'data-settings-tax-preset-dialog-message',
+  'data-settings-tax-preset-dialog-confirm',
+  'data-settings-tax-preset-dialog-cancel',
 ]
 
 describe('index.html shell', () => {
@@ -82,25 +99,59 @@ describe('index.html shell', () => {
     expect(indexHtml).toContain('profile-type-switch')
   })
 
+  it('structures settings into navigable sections', () => {
+    const sections = [
+      'settings-profile',
+      'settings-contact',
+      'settings-branding',
+      'settings-transactions',
+      'settings-tax',
+      'settings-appearance',
+    ]
+
+    for (const section of sections) {
+      expect(indexHtml).toContain(`id="${section}"`)
+      expect(indexHtml).toContain(`data-settings-nav="${section}"`)
+      expect(indexHtml).toContain(`aria-controls="${section}"`)
+      expect(indexHtml).toContain(`aria-labelledby="${section}-title"`)
+    }
+
+    expect(indexHtml.match(/data-settings-section/g)?.length).toBe(
+      sections.length,
+    )
+    expect(indexHtml).not.toContain('hidden id="settings-profile"')
+
+    for (const section of sections.slice(1)) {
+      expect(indexHtml).toContain(`hidden id="${section}"`)
+    }
+
+    expect(indexHtml.match(/class="settings-nav-group"/g)?.length).toBe(3)
+    expect(indexHtml).toContain('settings-group-title')
+    expect(indexHtml).toContain('data-settings-save-state')
+    expect(indexHtml).toContain('All changes saved')
+  })
+
   it('declares individual personal information fields', () => {
     for (const field of [
       'businessName',
       'businessPhone',
       'businessEmail',
       'businessAddress',
-      'profilePhoto',
       'profileSignature',
     ]) {
       expect(indexHtml).toContain(`data-settings-input="${field}"`)
     }
 
     expect(indexHtml).toContain('data-settings-individual-field')
-    expect(indexHtml).toContain('Digital Signature')
+    expect(indexHtml).toContain('Digital signature')
     expect(indexHtml).not.toContain('Upload Signature')
     expect(indexHtml).not.toContain('data-settings-signature-upload')
     expect(indexHtml).not.toContain('data-settings-signature-file')
     expect(indexHtml).toContain('Draw Signature')
-    expect(indexHtml).toContain('Profile Photo')
+    expect(indexHtml).not.toContain('Profile Photo')
+    expect(indexHtml).not.toContain('data-settings-photo-upload')
+    expect(indexHtml).not.toContain('data-settings-photo-file')
+    expect(indexHtml).not.toContain('No profile photo uploaded')
   })
 
   it('links the manifest and omits header-only CSP directives', () => {
@@ -160,6 +211,22 @@ describe('index.html shell', () => {
     }
   })
 
+  it('declares the mobile hamburger drawer for the primary navigation', () => {
+    for (const marker of [
+      'id="primary-nav"',
+      'data-nav-toggle',
+      'aria-controls="primary-nav"',
+      'data-nav-close',
+      'nav-backdrop',
+      'nav-drawer-close',
+      'icon-menu',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+
+    expect(indexHtml.match(/data-nav-primary/g)?.length).toBe(3)
+  })
+
   it('declares the rent billing and TDS controls', () => {
     for (const marker of [
       'data-receipt-amount-label',
@@ -178,6 +245,11 @@ describe('index.html shell', () => {
       'data-receipt-tds-row',
       'data-receipt-tds',
       'data-receipt-tds-label',
+      'data-receipt-tax-row',
+      'data-receipt-tax-section',
+      'data-receipt-tax-rule',
+      'data-receipt-tax-rate',
+      'data-receipt-tax-hint',
       'data-receipt-total-label',
     ]) {
       expect(indexHtml).toContain(marker)
@@ -254,6 +326,23 @@ describe('index.html shell', () => {
       'Transaction activity',
       'Cashflow trend',
       '<th scope="col">Direction</th>',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+  })
+
+  it('declares the reports chart controls', () => {
+    for (const marker of [
+      'data-report-chart-type',
+      'data-report-chart-title',
+      'data-report-chart-description',
+      'data-report-chart-legend',
+      'data-report-chart',
+      'data-report-chart-empty',
+      'Income vs expense',
+      'Collections by month',
+      'By category',
+      'By payment method',
     ]) {
       expect(indexHtml).toContain(marker)
     }

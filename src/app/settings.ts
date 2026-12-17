@@ -53,21 +53,21 @@ interface SettingsElements {
   theme: HTMLSelectElement
   notice: HTMLElement
   error: HTMLElement
+  saveState: HTMLElement | null
+  saveStateText: HTMLElement | null
   logoPreview: HTMLElement | null
   logoImage: HTMLImageElement | null
   previewName: HTMLElement | null
   previewAddress: HTMLElement | null
   previewPhone: HTMLElement | null
+  previewEmail: HTMLElement | null
+  previewFooter: HTMLElement | null
+  previewType: HTMLElement | null
   signatureImage: HTMLImageElement | null
   businessNameInput: HTMLInputElement | null
   fullNameInput: HTMLInputElement | null
   businessFields: NodeListOf<HTMLElement>
   individualFields: NodeListOf<HTMLElement>
-  photoFile: HTMLInputElement | null
-  photoUpload: HTMLButtonElement | null
-  photoClear: HTMLButtonElement | null
-  profilePhotoPreview: HTMLImageElement | null
-  profilePhotoPlaceholder: HTMLElement | null
   signaturePreview: HTMLImageElement | null
   signaturePlaceholder: HTMLElement | null
   signatureDraw: HTMLButtonElement | null
@@ -90,6 +90,10 @@ interface SettingsElements {
   taxNetLabel: HTMLInputElement | null
   taxRules: HTMLElement | null
   taxAddRule: HTMLButtonElement | null
+  taxPresetDialog: HTMLDialogElement | null
+  taxPresetDialogMessage: HTMLElement | null
+  taxPresetDialogConfirm: HTMLButtonElement | null
+  taxPresetDialogCancel: HTMLButtonElement | null
 }
 
 const FIELD_MAP: Record<keyof SettingsFormValues, string> = {
@@ -352,11 +356,18 @@ function queryElements(doc: Document): SettingsElements {
     theme: doc.querySelector<HTMLSelectElement>('[data-settings-theme]')!,
     notice: doc.querySelector<HTMLElement>('[data-settings-notice]')!,
     error: doc.querySelector<HTMLElement>('[data-settings-error]')!,
+    saveState: doc.querySelector<HTMLElement>('[data-settings-save-state]'),
+    saveStateText: doc.querySelector<HTMLElement>(
+      '[data-settings-save-state-text]',
+    ),
     logoPreview: doc.querySelector<HTMLElement>('[data-settings-logo-preview]'),
     logoImage: doc.querySelector<HTMLImageElement>('[data-settings-logo-image]'),
     previewName: doc.querySelector<HTMLElement>('[data-settings-preview-name]'),
     previewAddress: doc.querySelector<HTMLElement>('[data-settings-preview-address]'),
     previewPhone: doc.querySelector<HTMLElement>('[data-settings-preview-phone]'),
+    previewEmail: doc.querySelector<HTMLElement>('[data-settings-preview-email]'),
+    previewFooter: doc.querySelector<HTMLElement>('[data-settings-preview-footer]'),
+    previewType: doc.querySelector<HTMLElement>('[data-settings-preview-type]'),
     signatureImage: doc.querySelector<HTMLImageElement>(
       '[data-settings-signature-image]',
     ),
@@ -371,21 +382,6 @@ function queryElements(doc: Document): SettingsElements {
     ),
     individualFields: doc.querySelectorAll<HTMLElement>(
       '[data-settings-individual-field]',
-    ),
-    photoFile: doc.querySelector<HTMLInputElement>(
-      '[data-settings-photo-file]',
-    ),
-    photoUpload: doc.querySelector<HTMLButtonElement>(
-      '[data-settings-photo-upload]',
-    ),
-    photoClear: doc.querySelector<HTMLButtonElement>(
-      '[data-settings-photo-clear]',
-    ),
-    profilePhotoPreview: doc.querySelector<HTMLImageElement>(
-      '[data-settings-profile-photo-preview]',
-    ),
-    profilePhotoPlaceholder: doc.querySelector<HTMLElement>(
-      '[data-settings-profile-photo-placeholder]',
     ),
     signaturePreview: doc.querySelector<HTMLImageElement>(
       '[data-settings-signature-preview]',
@@ -449,6 +445,18 @@ function queryElements(doc: Document): SettingsElements {
     taxAddRule: doc.querySelector<HTMLButtonElement>(
       '[data-settings-tax-add-rule]',
     ),
+    taxPresetDialog: doc.querySelector<HTMLDialogElement>(
+      '[data-settings-tax-preset-dialog]',
+    ),
+    taxPresetDialogMessage: doc.querySelector<HTMLElement>(
+      '[data-settings-tax-preset-dialog-message]',
+    ),
+    taxPresetDialogConfirm: doc.querySelector<HTMLButtonElement>(
+      '[data-settings-tax-preset-dialog-confirm]',
+    ),
+    taxPresetDialogCancel: doc.querySelector<HTMLButtonElement>(
+      '[data-settings-tax-preset-dialog-cancel]',
+    ),
   }
 
   for (const [name, value] of Object.entries(elements)) {
@@ -498,9 +506,17 @@ export function createSettingsPage(
   const view = doc.defaultView
   let formDirty = false
   let pendingProfile: DbProfile | null = null
+  let pendingTaxPreset: CountryTaxConfig | null = null
   let switchingProfile = false
   let refreshRequestId = 0
   let taxConfig: CountryTaxConfig = DEFAULT_TAX_CONFIG
+  const settingsNavLinks = Array.from(
+    doc.querySelectorAll<HTMLButtonElement>('[data-settings-nav]'),
+  )
+  const settingsSections = Array.from(
+    doc.querySelectorAll<HTMLElement>('[data-settings-section]'),
+  )
+  let activeSettingsSection = settingsSections[0]?.id ?? ''
 
   function splitList(value: string): string[] {
     return value
@@ -612,6 +628,25 @@ export function createSettingsPage(
     return label
   }
 
+  function syncTaxRuleStatus(card: HTMLElement, rule: TaxRule) {
+    const status = card.querySelector<HTMLElement>('[data-tax-rule-status]')
+
+    if (!status) {
+      return
+    }
+
+    status.textContent = !rule.enabled
+      ? 'Disabled'
+      : rule.exempt
+        ? 'Exempt'
+        : 'Enabled'
+    status.dataset.state = !rule.enabled
+      ? 'off'
+      : rule.exempt
+        ? 'exempt'
+        : 'on'
+  }
+
   function updateTaxRuleFromCard(card: HTMLElement) {
     const index = Number(card.dataset.taxRuleIndex)
     const rule = taxConfig.rules[index]
@@ -679,8 +714,8 @@ export function createSettingsPage(
       title.textContent = rule.name
     }
 
-    formDirty = true
-    setNotice('')
+    syncTaxRuleStatus(card, rule)
+    markDirty()
   }
 
   function createTaxRuleCard(rule: TaxRule, index: number): HTMLElement {
@@ -690,16 +725,23 @@ export function createSettingsPage(
 
     const header = doc.createElement('div')
     header.className = 'settings-tax-rule-header'
+    const heading = doc.createElement('div')
+    heading.className = 'settings-tax-rule-heading'
     const title = doc.createElement('h4')
     title.className = 'section-heading'
     title.dataset.taxRuleTitle = ''
     title.textContent = rule.name
+    const status = doc.createElement('span')
+    status.className = 'settings-rule-status'
+    status.dataset.taxRuleStatus = ''
+    heading.append(title, status)
     const remove = doc.createElement('button')
     remove.className = 'button button-small button-ghost'
     remove.type = 'button'
     remove.dataset.taxRuleRemove = String(index)
     remove.textContent = 'Remove'
-    header.append(title, remove)
+    header.append(heading, remove)
+    syncTaxRuleStatus(header, rule)
 
     const grid = doc.createElement('div')
     grid.className = 'form-grid'
@@ -867,15 +909,59 @@ export function createSettingsPage(
       return
     }
 
-    if (
-      !globalThis.confirm(
-        'Replace the current tax configuration with this country preset?',
-      )
-    ) {
-      syncTaxControls()
+    showTaxPresetDialog(preset)
+  }
+
+  function showTaxPresetDialog(preset: CountryTaxConfig) {
+    pendingTaxPreset = preset
+
+    if (elements.taxPresetDialogMessage) {
+      elements.taxPresetDialogMessage.textContent =
+        `Replace the current tax configuration with the ${preset.countryName} (${preset.currency}) preset? Existing transactions keep the tax details saved with them.`
+    }
+
+    if (elements.taxPresetDialogConfirm) {
+      elements.taxPresetDialogConfirm.disabled = false
+    }
+
+    if (elements.taxPresetDialogCancel) {
+      elements.taxPresetDialogCancel.disabled = false
+    }
+
+    const dialog = elements.taxPresetDialog
+
+    if (dialog && !dialog.open) {
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal()
+      } else {
+        dialog.setAttribute('open', '')
+      }
+    }
+
+    elements.taxPresetDialogConfirm?.focus()
+  }
+
+  function closeTaxPresetDialog() {
+    const dialog = elements.taxPresetDialog
+
+    if (!dialog) {
       return
     }
 
+    if (dialog.open) {
+      dialog.close()
+    } else {
+      dialog.removeAttribute('open')
+    }
+  }
+
+  function cancelTaxPresetChange() {
+    pendingTaxPreset = null
+    closeTaxPresetDialog()
+    syncTaxControls()
+  }
+
+  function applyTaxPreset(preset: CountryTaxConfig) {
     setTaxConfig(preset)
     const currency = doc.querySelector<HTMLSelectElement>(
       '[data-settings-input="receiptCurrency"]',
@@ -885,8 +971,25 @@ export function createSettingsPage(
       currency.value = preset.currency
     }
 
-    formDirty = true
-    setNotice('')
+    markDirty()
+  }
+
+  function confirmTaxPresetChange() {
+    const preset = pendingTaxPreset
+    pendingTaxPreset = null
+    closeTaxPresetDialog()
+
+    if (!preset) {
+      syncTaxControls()
+      return
+    }
+
+    applyTaxPreset(preset)
+  }
+
+  function handleTaxPresetDialogCancel(event: Event) {
+    event.preventDefault()
+    cancelTaxPresetChange()
   }
 
   function handleTaxEnabledChange() {
@@ -898,8 +1001,7 @@ export function createSettingsPage(
       ...taxConfig,
       taxEnabled: elements.taxEnabled.value === 'true',
     }
-    formDirty = true
-    setNotice('')
+    markDirty()
   }
 
   function handleTaxTerminologyChange() {
@@ -923,8 +1025,7 @@ export function createSettingsPage(
       })),
     }
 
-    formDirty = true
-    setNotice('')
+    markDirty()
   }
 
   function addTaxRule() {
@@ -937,8 +1038,7 @@ export function createSettingsPage(
     })
 
     taxConfig = { ...taxConfig, rules: [...taxConfig.rules, rule] }
-    formDirty = true
-    setNotice('')
+    markDirty()
     renderTaxRules()
   }
 
@@ -960,8 +1060,7 @@ export function createSettingsPage(
       ...taxConfig,
       rules: taxConfig.rules.filter((_, current) => current !== index),
     }
-    formDirty = true
-    setNotice('')
+    markDirty()
     renderTaxRules()
   }
 
@@ -973,6 +1072,25 @@ export function createSettingsPage(
   function setError(message: string) {
     elements.error.hidden = message === ''
     elements.error.textContent = message
+  }
+
+  function setSaveState(
+    state: 'saved' | 'dirty' | 'saving' | 'error',
+    label: string,
+  ) {
+    if (elements.saveState) {
+      elements.saveState.dataset.state = state
+    }
+
+    if (elements.saveStateText) {
+      elements.saveStateText.textContent = label
+    }
+  }
+
+  function markDirty() {
+    formDirty = true
+    setNotice('')
+    setSaveState('dirty', 'Unsaved changes')
   }
 
   function readThemeSelect(): ThemePreference {
@@ -1072,6 +1190,23 @@ export function createSettingsPage(
       elements.previewPhone.textContent = values.businessPhone || 'Phone number'
     }
 
+    if (elements.previewEmail) {
+      elements.previewEmail.textContent =
+        values.businessEmail || 'Email address'
+    }
+
+    if (elements.previewFooter) {
+      elements.previewFooter.textContent =
+        values.receiptFooterMessage || 'Thank you for your payment.'
+    }
+
+    if (elements.previewType) {
+      elements.previewType.textContent =
+        values.profileType === 'individual'
+          ? 'Individual profile'
+          : 'Business profile'
+    }
+
     const logo =
       values.profileType === 'individual'
         ? values.profilePhoto.trim()
@@ -1084,24 +1219,6 @@ export function createSettingsPage(
       } else {
         elements.logoImage.removeAttribute('src')
         elements.logoImage.hidden = true
-      }
-    }
-
-    if (elements.profilePhotoPreview) {
-      const photo = values.profilePhoto.trim()
-
-      if (photo) {
-        elements.profilePhotoPreview.src = photo
-        elements.profilePhotoPreview.hidden = false
-        if (elements.profilePhotoPlaceholder) {
-          elements.profilePhotoPlaceholder.hidden = true
-        }
-      } else {
-        elements.profilePhotoPreview.removeAttribute('src')
-        elements.profilePhotoPreview.hidden = true
-        if (elements.profilePhotoPlaceholder) {
-          elements.profilePhotoPlaceholder.hidden = false
-        }
       }
     }
 
@@ -1133,61 +1250,6 @@ export function createSettingsPage(
           elements.signaturePlaceholder.hidden = false
         }
       }
-    }
-  }
-
-  function readFileAsDataUrl(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          resolve(reader.result)
-        } else {
-          reject(new Error('Could not read the image.'))
-        }
-      }
-      reader.onerror = () => reject(new Error('Could not read the image.'))
-      reader.readAsDataURL(file)
-    })
-  }
-
-  async function handlePhotoUpload(file: File) {
-    setError('')
-    setNotice('')
-
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Profile photo must be smaller than 5 MB.')
-      return
-    }
-
-    try {
-      const dataUrl = await readFileAsDataUrl(file)
-      if (dataUrl.length > 5000) {
-        setError('Profile photo is too large. Please use a smaller image.')
-        return
-      }
-
-      const input = doc.querySelector<HTMLInputElement>(
-        '[data-settings-input="profilePhoto"]',
-      )
-      if (input) {
-        input.value = dataUrl
-        handleInput()
-      }
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Could not upload the photo.')
-    }
-  }
-
-  function clearPhoto() {
-    setError('')
-    setNotice('')
-    const input = doc.querySelector<HTMLInputElement>(
-      '[data-settings-input="profilePhoto"]',
-    )
-    if (input) {
-      input.value = ''
-      handleInput()
     }
   }
 
@@ -1265,6 +1327,7 @@ export function createSettingsPage(
 
       if (!formDirty) {
         applyValues(values)
+        setSaveState('saved', 'All changes saved')
       }
       elements.theme.value = readTheme(doc)
     } catch (error) {
@@ -1272,6 +1335,7 @@ export function createSettingsPage(
         return
       }
 
+      setSaveState('error', 'Settings could not be loaded')
       setError(
         error instanceof Error ? error.message : 'Settings could not be loaded.',
       )
@@ -1387,11 +1451,15 @@ export function createSettingsPage(
         }
       }
 
-      focusFirstField(doc, Object.keys(errors)[0] ?? 'businessName', 'settings')
+      setSaveState('error', 'Fix the highlighted fields before saving')
+      const firstField = Object.keys(errors)[0] ?? 'businessName'
+      revealSettingsSectionForField(firstField)
+      focusFirstField(doc, firstField, 'settings')
       return
     }
 
     elements.save.disabled = true
+    setSaveState('saving', 'Saving changes…')
 
     try {
       await write(formValuesToSettings(values))
@@ -1399,10 +1467,12 @@ export function createSettingsPage(
       const theme = readThemeSelect()
       storeTheme(theme)
       applyTheme(doc, theme)
-      setNotice('Settings saved.')
+      formDirty = false
+      setSaveState('saved', 'All changes saved')
       updatePreview(values)
       view?.dispatchEvent(new CustomEvent('paynote:data-changed'))
     } catch (error) {
+      setSaveState('error', 'Save failed')
       setError(
         error instanceof Error ? error.message : 'Settings could not be saved.',
       )
@@ -1416,7 +1486,7 @@ export function createSettingsPage(
       return
     }
 
-    formDirty = true
+    markDirty()
     applyValues(DEFAULT_SETTINGS)
     elements.theme.value = 'system'
     setNotice('Default values loaded. Click Save to apply them.')
@@ -1428,18 +1498,8 @@ export function createSettingsPage(
   }
 
   function handleInput() {
-    formDirty = true
+    markDirty()
     updatePreview(readForm())
-  }
-
-  function onPhotoFileChange() {
-    const file = elements.photoFile?.files?.[0]
-    if (file) {
-      void handlePhotoUpload(file)
-      if (elements.photoFile) {
-        elements.photoFile.value = ''
-      }
-    }
   }
 
   function closeProfileDialog() {
@@ -1572,12 +1632,7 @@ export function createSettingsPage(
   elements.profileDialog.addEventListener('cancel', handleProfileDialogCancel)
   elements.profileDialogConfirm.addEventListener('click', confirmProfileSwitch)
   elements.profileDialogCancel.addEventListener('click', cancelProfileSwitch)
-  elements.photoUpload?.addEventListener('click', () => {
-    setError('')
-    elements.photoFile?.click()
-  })
   elements.signatureDraw?.addEventListener('click', openSignaturePad)
-  elements.photoClear?.addEventListener('click', clearPhoto)
   elements.signatureClear?.addEventListener('click', clearSignature)
   elements.signaturePadUndo?.addEventListener('click', () => {
     ensureSignaturePad()?.undo()
@@ -1589,8 +1644,22 @@ export function createSettingsPage(
   })
   elements.signaturePadSave?.addEventListener('click', saveSignatureFromPad)
   elements.signaturePadCancel?.addEventListener('click', closeSignaturePad)
-  elements.photoFile?.addEventListener('change', onPhotoFileChange)
+  for (const link of settingsNavLinks) {
+    link.addEventListener('click', handleSettingsNavClick)
+  }
   elements.taxCountry?.addEventListener('change', handleCountryChange)
+  elements.taxPresetDialog?.addEventListener(
+    'cancel',
+    handleTaxPresetDialogCancel,
+  )
+  elements.taxPresetDialogConfirm?.addEventListener(
+    'click',
+    confirmTaxPresetChange,
+  )
+  elements.taxPresetDialogCancel?.addEventListener(
+    'click',
+    cancelTaxPresetChange,
+  )
   elements.taxEnabled?.addEventListener('change', handleTaxEnabledChange)
   elements.taxName?.addEventListener('input', handleTaxTerminologyChange)
   elements.taxRateLabel?.addEventListener('input', handleTaxTerminologyChange)
@@ -1598,6 +1667,80 @@ export function createSettingsPage(
   elements.taxNetLabel?.addEventListener('input', handleTaxTerminologyChange)
   elements.taxAddRule?.addEventListener('click', addTaxRule)
   elements.taxRules?.addEventListener('click', handleTaxRulesClick)
+
+  function revealSettingsNavLink(link: HTMLButtonElement) {
+    const nav = link.closest<HTMLElement>('.settings-nav')
+
+    if (!nav || nav.scrollWidth <= nav.clientWidth) {
+      return
+    }
+
+    const navRect = nav.getBoundingClientRect()
+    const linkRect = link.getBoundingClientRect()
+    const left =
+      nav.scrollLeft +
+      (linkRect.left - navRect.left) -
+      (nav.clientWidth - linkRect.width) / 2
+
+    nav.scrollTo?.({ left: Math.max(0, left), behavior: 'smooth' })
+  }
+
+  function setActiveSettingsSection(id: string, scroll = false) {
+    const section = settingsSections.find((item) => item.id === id)
+
+    if (!section) {
+      return
+    }
+
+    activeSettingsSection = id
+    let activeLink: HTMLButtonElement | null = null
+
+    for (const link of settingsNavLinks) {
+      const active = link.dataset.settingsNav === id
+      link.classList.toggle('is-active', active)
+
+      if (active) {
+        activeLink = link
+        link.setAttribute('aria-current', 'true')
+      } else {
+        link.removeAttribute('aria-current')
+      }
+    }
+
+    for (const item of settingsSections) {
+      item.hidden = item !== section
+    }
+
+    if (activeLink) {
+      revealSettingsNavLink(activeLink)
+    }
+
+    if (scroll) {
+      section.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
+  function handleSettingsNavClick(event: Event) {
+    const link = event.currentTarget as HTMLButtonElement
+    const id = link.dataset.settingsNav
+
+    if (id) {
+      setActiveSettingsSection(id, true)
+    }
+  }
+
+  function revealSettingsSectionForField(field: string) {
+    const target =
+      doc.querySelector<HTMLElement>(
+        `[data-settings-field-error="${field}"]`,
+      ) ??
+      doc.querySelector<HTMLElement>(`[data-settings-input="${field}"]`)
+    const section = target?.closest<HTMLElement>('[data-settings-section]')
+
+    if (section?.id) {
+      setActiveSettingsSection(section.id)
+    }
+  }
 
   function handleDataChanged() {
     formDirty = false
@@ -1612,6 +1755,7 @@ export function createSettingsPage(
 
   applyTheme(doc, readTheme(doc))
   elements.theme.value = readTheme(doc)
+  setActiveSettingsSection(activeSettingsSection)
 
   void refresh()
 
@@ -1632,12 +1776,7 @@ export function createSettingsPage(
         'click',
         cancelProfileSwitch,
       )
-      elements.photoUpload?.removeEventListener('click', () => {
-        setError('')
-        elements.photoFile?.click()
-      })
       elements.signatureDraw?.removeEventListener('click', openSignaturePad)
-      elements.photoClear?.removeEventListener('click', clearPhoto)
       elements.signatureClear?.removeEventListener('click', clearSignature)
       elements.signaturePadUndo?.removeEventListener('click', () => ensureSignaturePad()?.undo())
       elements.signaturePadClear?.removeEventListener('click', () => {
@@ -1646,8 +1785,22 @@ export function createSettingsPage(
       })
       elements.signaturePadSave?.removeEventListener('click', saveSignatureFromPad)
       elements.signaturePadCancel?.removeEventListener('click', closeSignaturePad)
-      elements.photoFile?.removeEventListener('change', onPhotoFileChange)
+      for (const link of settingsNavLinks) {
+        link.removeEventListener('click', handleSettingsNavClick)
+      }
       elements.taxCountry?.removeEventListener('change', handleCountryChange)
+      elements.taxPresetDialog?.removeEventListener(
+        'cancel',
+        handleTaxPresetDialogCancel,
+      )
+      elements.taxPresetDialogConfirm?.removeEventListener(
+        'click',
+        confirmTaxPresetChange,
+      )
+      elements.taxPresetDialogCancel?.removeEventListener(
+        'click',
+        cancelTaxPresetChange,
+      )
       elements.taxEnabled?.removeEventListener('change', handleTaxEnabledChange)
       elements.taxName?.removeEventListener('input', handleTaxTerminologyChange)
       elements.taxRateLabel?.removeEventListener(

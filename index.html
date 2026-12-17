@@ -47,6 +47,9 @@
           <rect x="3" y="14" width="7" height="7" rx="1"></rect>
           <rect x="14" y="14" width="7" height="7" rx="1"></rect>
         </symbol>
+        <symbol id="icon-menu" viewBox="0 0 24 24">
+          <path d="M4 6h16M4 12h16M4 18h16"></path>
+        </symbol>
         <symbol id="icon-plus" viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="9"></circle>
           <path d="M12 8v8M8 12h8"></path>
@@ -202,6 +205,7 @@
     </section>
 
     <div class="app" data-app-shell data-user-shell hidden>
+      <div class="nav-backdrop" data-nav-close aria-hidden="true"></div>
       <aside class="sidebar">
         <a class="brand" href="#/" aria-label="PayNote dashboard">
           <span class="brand-mark">
@@ -212,10 +216,11 @@
             <small>Transactions &amp; Documents</small>
           </span>
         </a>
+        <button class="nav-drawer-close" type="button" data-nav-close aria-label="Close menu"><span aria-hidden="true">&times;</span></button>
 
-        <nav class="nav" aria-label="Primary">
-          <a class="nav-link" href="#/" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-dashboard"></use></svg><span>Dashboard</span></a>
-          <a class="nav-link" href="#/transactions" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-receipt"></use></svg><span>Transactions</span></a>
+        <nav class="nav" id="primary-nav" aria-label="Primary">
+          <a class="nav-link" href="#/" data-nav data-nav-role="user" data-nav-primary><svg class="icon" aria-hidden="true"><use href="#icon-dashboard"></use></svg><span>Dashboard</span></a>
+          <a class="nav-link" href="#/transactions" data-nav data-nav-role="user" data-nav-primary><svg class="icon" aria-hidden="true"><use href="#icon-receipt"></use></svg><span>Transactions</span></a>
           <a class="nav-link" href="#/income" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-income"></use></svg><span>Income</span></a>
           <a class="nav-link" href="#/expenses" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-expense"></use></svg><span>Expenses</span></a>
           <a class="nav-link" href="#/accounts" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-wallet"></use></svg><span>Accounts</span></a>
@@ -224,7 +229,7 @@
           <a class="nav-link" href="#/properties" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg><span>Properties</span></a>
           <a class="nav-link" href="#/reports" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg><span>Reports</span></a>
           <a class="nav-link" href="#/backup" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-database"></use></svg><span>Backup &amp; Restore</span></a>
-          <a class="nav-link" href="#/settings" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span>Settings</span></a>
+          <a class="nav-link" href="#/settings" data-nav data-nav-role="user" data-nav-primary><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span>Settings</span></a>
         </nav>
 
         <div class="sidebar-footer">
@@ -235,6 +240,9 @@
 
       <div class="app-body">
         <header class="topbar">
+          <button class="topbar-menu" type="button" data-nav-toggle aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav">
+            <svg class="icon" aria-hidden="true"><use href="#icon-menu"></use></svg>
+          </button>
           <div class="topbar-context">
             <p class="topbar-eyebrow">PayNote</p>
             <p class="topbar-section" data-section-title>Dashboard</p>
@@ -246,7 +254,7 @@
               Checking storage
             </span>
             <span class="badge badge-neutral" data-app-version>v0.1.0</span>
-            <button class="button button-secondary button-small" type="button" data-server-logout hidden><svg class="icon" aria-hidden="true"><use href="#icon-logout"></use></svg><span>Sign out</span></button>
+            <button class="button button-secondary button-small logout-button" type="button" data-server-logout aria-label="Sign out" hidden><svg class="icon" aria-hidden="true"><use href="#icon-logout"></use></svg><span class="logout-label">Sign out</span></button>
           </div>
         </header>
 
@@ -401,12 +409,12 @@
                   Income and expenses by month for the selected period.
                 </p>
                 <div class="card report-chart-card dashboard-chart-card">
-                  <div class="dashboard-chart-legend">
-                    <span class="dashboard-chart-key dashboard-chart-key-income">Income</span>
-                    <span class="dashboard-chart-key dashboard-chart-key-expense">Expense</span>
+                  <div class="chart-legend dashboard-chart-legend">
+                    <span class="chart-legend-item chart-series-income">Income</span>
+                    <span class="chart-legend-item chart-series-expense">Expense</span>
                   </div>
                   <div
-                    class="chart dashboard-chart"
+                    class="chart chart-grouped dashboard-chart"
                     data-dashboard-chart
                     role="img"
                     aria-label="Monthly income and expense chart"
@@ -1462,7 +1470,7 @@
                 </div>
                 <div class="finance-form-section">
                   <p class="finance-form-section-title">Notes</p>
-                  <label class="field"><span class="field-label">Internal notes</span><textarea class="input" name="notes" rows="3" placeholder="Optional notes for this income record"></textarea></label>
+                  <label class="field"><span class="field-label">Internal notes</span><textarea class="input input-textarea" name="notes" rows="3" placeholder="Optional notes for this income record"></textarea></label>
                 </div>
                 <div class="dialog-preview" data-income-preview hidden><span class="dialog-preview-label">Preview</span><span class="dialog-preview-text" data-income-preview-text></span></div>
                 <p class="form-error" data-income-form-msg role="alert" hidden></p>
@@ -1550,7 +1558,7 @@
                 </div>
                 <div class="finance-form-section">
                   <p class="finance-form-section-title">Notes</p>
-                  <label class="field"><span class="field-label">Internal notes</span><textarea class="input" name="notes" rows="3" placeholder="Optional notes for this expense record"></textarea></label>
+                  <label class="field"><span class="field-label">Internal notes</span><textarea class="input input-textarea" name="notes" rows="3" placeholder="Optional notes for this expense record"></textarea></label>
                 </div>
                 <div class="dialog-preview" data-expense-preview hidden><span class="dialog-preview-label">Preview</span><span class="dialog-preview-text" data-expense-preview-text></span></div>
                 <p class="form-error" data-expense-form-msg role="alert" hidden></p>
@@ -2519,9 +2527,24 @@
               </div>
 
               <div class="report-chart-card">
-                <h2 class="section-heading">Monthly trend</h2>
-                <div class="chart" data-report-chart role="img" aria-label="Monthly collections chart"></div>
-                <p class="list-status" data-report-chart-empty hidden>No collections in this range.</p>
+                <div class="report-chart-header">
+                  <div>
+                    <h2 class="section-heading" data-report-chart-title>Income vs expense</h2>
+                    <p class="field-hint" data-report-chart-description>Monthly income received and expenses paid.</p>
+                  </div>
+                  <label class="field report-chart-control">
+                    <span class="field-label">Chart</span>
+                    <select class="input" data-report-chart-type>
+                      <option value="cashflow">Income vs expense</option>
+                      <option value="collections">Collections by month</option>
+                      <option value="category">By category</option>
+                      <option value="payment">By payment method</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="chart-legend" data-report-chart-legend hidden></div>
+                <div class="chart chart-grouped" data-report-chart role="img" aria-label="Monthly income and expense chart"></div>
+                <p class="list-status" data-report-chart-empty hidden>No income or expense activity in this range.</p>
               </div>
 
               <div class="report-grid">
@@ -2777,432 +2800,609 @@
             </div>
           </section>
 
-
-
-          <section
-            class="page"
-            id="page-settings"
-            data-route="/settings"
-            aria-labelledby="settings-title"
-            hidden
-          >
-            <div class="page-header">
+          <section class="page" id="page-settings" data-route="/settings" aria-labelledby="settings-title" hidden>
+            <div class="page-header settings-page-header">
               <div>
+                <p class="settings-eyebrow">Workspace configuration</p>
                 <h1 class="page-title" id="settings-title">Settings</h1>
                 <p class="page-description">
-                  Configure business details, transaction preferences, and appearance.
+                  Manage your workspace identity, document defaults, tax rules, and display preferences in one place.
                 </p>
               </div>
             </div>
 
-            <div class="grid" data-settings>
-              <section class="card span-2">
-                <div class="card-header">
-                  <div>
-                    <h2 class="card-title">Profile details</h2>
-                    <p class="card-description" data-mode-copy="settings-profile-description">
-                      Personal or business details that appear on printed documents. Everything is stored only in this browser.
-                    </p>
-                  </div>
-                  <svg class="card-icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
+            <div class="settings-layout" data-settings>
+              <aside class="settings-nav" aria-label="Settings sections">
+                <div class="settings-nav-group">
+                  <p class="settings-nav-title">Workspace</p>
+                  <button class="settings-nav-link is-active" type="button" data-settings-nav="settings-profile" aria-controls="settings-profile" aria-current="true">
+                    <span class="settings-nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-settings"></use></svg></span>
+                    <span class="settings-nav-copy">
+                      <span class="settings-nav-label">Profile</span>
+                      <span class="settings-nav-meta">Identity and type</span>
+                    </span>
+                  </button>
+                  <button class="settings-nav-link" type="button" data-settings-nav="settings-contact" aria-controls="settings-contact">
+                    <span class="settings-nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-users"></use></svg></span>
+                    <span class="settings-nav-copy">
+                      <span class="settings-nav-label">Contact</span>
+                      <span class="settings-nav-meta">How customers reach you</span>
+                    </span>
+                  </button>
+                  <button class="settings-nav-link" type="button" data-settings-nav="settings-branding" aria-controls="settings-branding">
+                    <span class="settings-nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-note"></use></svg></span>
+                    <span class="settings-nav-copy">
+                      <span class="settings-nav-label">Branding</span>
+                      <span class="settings-nav-meta">Logo and signature</span>
+                    </span>
+                  </button>
                 </div>
-                <div class="card-content">
-                  <form class="form" data-settings-form novalidate>
-                    <div class="form-grid">
-                      <div class="field span-2">
-                        <span class="field-label">Profile Type</span>
-                        <div class="profile-type-switch" role="group" aria-label="Select profile type">
-                          <input
-                            type="radio"
-                            name="settingsProfileType"
-                            id="settings-profile-type-individual"
-                            value="individual"
-                            data-settings-input="profileType"
-                          />
-                          <label for="settings-profile-type-individual">
-                            <span>Individual</span>
-                          </label>
-                          <input
-                            type="radio"
-                            name="settingsProfileType"
-                            id="settings-profile-type-business"
-                            value="business"
-                            data-settings-input="profileType"
-                            checked
-                          />
-                          <label for="settings-profile-type-business">
-                            <span>Business</span>
-                          </label>
-                          <span class="switch-indicator"></span>
-                        </div>
-                        <p class="field-hint">Individual and Business keep separate records. Switching refreshes the current view in place.</p>
-                        <span class="field-error" data-settings-field-error="profileType" hidden></span>
+                <div class="settings-nav-group">
+                  <p class="settings-nav-title">Documents</p>
+                  <button class="settings-nav-link" type="button" data-settings-nav="settings-transactions" aria-controls="settings-transactions">
+                    <span class="settings-nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-receipt"></use></svg></span>
+                    <span class="settings-nav-copy">
+                      <span class="settings-nav-label">Transactions</span>
+                      <span class="settings-nav-meta">Defaults and numbering</span>
+                    </span>
+                  </button>
+                  <button class="settings-nav-link" type="button" data-settings-nav="settings-tax" aria-controls="settings-tax">
+                    <span class="settings-nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-file-question"></use></svg></span>
+                    <span class="settings-nav-copy">
+                      <span class="settings-nav-label">Tax</span>
+                      <span class="settings-nav-meta">Regional withholding rules</span>
+                    </span>
+                  </button>
+                </div>
+                <div class="settings-nav-group">
+                  <p class="settings-nav-title">Preferences</p>
+                  <button class="settings-nav-link" type="button" data-settings-nav="settings-appearance" aria-controls="settings-appearance">
+                    <span class="settings-nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-dashboard"></use></svg></span>
+                    <span class="settings-nav-copy">
+                      <span class="settings-nav-label">Appearance</span>
+                      <span class="settings-nav-meta">Theme and formats</span>
+                    </span>
+                  </button>
+                </div>
+              </aside>
+
+              <div class="settings-main">
+                <form class="settings-form" data-settings-form novalidate>
+                  <section class="card settings-card" id="settings-profile" data-settings-section aria-labelledby="settings-profile-title">
+                    <div class="card-header">
+                      <div>
+                        <p class="settings-eyebrow">Workspace profile</p>
+                        <h2 class="card-title" id="settings-profile-title">Profile details</h2>
+                        <p class="card-description" data-mode-copy="settings-profile-description">
+                          Personal or business details that appear on printed documents. Everything is stored only in this browser.
+                        </p>
                       </div>
-                      <div class="span-2 settings-section-block" data-settings-individual-field hidden>
-                        <h3 class="section-heading">Personal information</h3>
-                        <p class="field-hint">Personal details that appear on printed documents.</p>
-                      </div>
-                      <label class="field" data-settings-individual-field hidden>
-                        <span class="field-label">Full name</span>
-                        <input class="input" type="text" maxlength="200" data-settings-input="fullName" />
-                        <span class="field-error" data-settings-field-error="fullName" hidden></span>
-                      </label>
-                      <div class="span-2 settings-section-block" data-settings-business-field>
-                        <h3 class="section-heading">Business information</h3>
-                        <p class="field-hint">Commercial details that appear on printed documents.</p>
-                      </div>
-                      <label class="field" data-settings-business-field>
-                        <span class="field-label">Business name</span>
-                        <input class="input" type="text" maxlength="200" data-settings-input="businessName" />
-                        <span class="field-error" data-settings-field-error="businessName" hidden></span>
-                      </label>
-                      <label class="field" data-settings-business-field>
-                        <span class="field-label">Legal business name</span>
-                        <input class="input" type="text" maxlength="200" data-settings-input="legalBusinessName" />
-                        <span class="field-error" data-settings-field-error="legalBusinessName" hidden></span>
-                      </label>
-                      <label class="field" data-settings-business-field>
-                        <span class="field-label">Business type</span>
-                        <select class="input" data-settings-input="businessType">
-                          <option value="">Select type</option>
-                          <option value="sole-proprietorship">Sole proprietorship</option>
-                          <option value="partnership">Partnership</option>
-                          <option value="llp">LLP</option>
-                          <option value="private-limited">Private limited</option>
-                          <option value="public-limited">Public limited</option>
-                          <option value="other">Other</option>
-                        </select>
-                        <span class="field-error" data-settings-field-error="businessType" hidden></span>
-                      </label>
-                      <label class="field" data-settings-business-field>
-                        <span class="field-label">Business registration number</span>
-                        <input class="input" type="text" maxlength="100" data-settings-input="businessRegistrationNumber" />
-                        <span class="field-error" data-settings-field-error="businessRegistrationNumber" hidden></span>
-                      </label>
-                      <label class="field" data-settings-business-field>
-                        <span class="field-label">Tax identification number</span>
-                        <input class="input" type="text" maxlength="100" data-settings-input="taxIdentificationNumber" />
-                        <span class="field-error" data-settings-field-error="taxIdentificationNumber" hidden></span>
-                      </label>
-                      <label class="field span-2" data-settings-business-field>
-                        <span class="field-label">Website</span>
-                        <input class="input" type="url" maxlength="500" placeholder="https://…" data-settings-input="website" />
-                        <span class="field-error" data-settings-field-error="website" hidden></span>
-                      </label>
-                      <label class="field span-2" data-settings-business-field>
-                        <span class="field-label">Logo URL</span>
-                        <input class="input" type="url" maxlength="5000" placeholder="https://… or data:image/…" data-settings-input="businessLogo" />
-                        <span class="field-error" data-settings-field-error="businessLogo" hidden></span>
-                      </label>
-                      <div class="span-2 settings-section-block">
-                        <h3 class="section-heading">Contact details</h3>
-                        <p class="field-hint">How customers can reach you.</p>
-                      </div>
-                      <label class="field">
-                        <span class="field-label">Phone number</span>
-                        <input class="input" type="tel" maxlength="40" data-settings-input="businessPhone" />
-                        <span class="field-error" data-settings-field-error="businessPhone" hidden></span>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Email address</span>
-                        <input class="input" type="email" maxlength="200" data-settings-input="businessEmail" />
-                        <span class="field-error" data-settings-field-error="businessEmail" hidden></span>
-                      </label>
-                      <label class="field span-2">
-                        <span class="field-label">Address</span>
-                        <input class="input" type="text" maxlength="500" data-settings-input="businessAddress" />
-                        <span class="field-error" data-settings-field-error="businessAddress" hidden></span>
-                      </label>
-                      <div class="span-2">
-                        <section class="profile-media-section">
-                          <div class="form-group" data-settings-individual-field hidden>
-                            <div class="section-heading">
-                              <div>
-                                <h3>Profile Photo</h3>
-                                <p>Upload or provide a profile image.</p>
-                              </div>
-                              <span class="optional-label">Optional</span>
-                            </div>
-
-                            <div class="upload-card profile-photo-card">
-                              <div class="image-preview">
-                                <img
-                                  data-settings-profile-photo-preview
-                                  src=""
-                                  alt="Profile photo preview"
-                                  hidden
-                                />
-                                <span data-settings-profile-photo-placeholder>
-                                  No profile photo uploaded
-                                </span>
-                              </div>
-
-                              <div class="upload-actions">
-                                <label class="upload-button" data-settings-photo-upload>
-                                  Upload Photo
-                                </label>
-                                <button type="button" data-settings-photo-clear>
-                                  Remove
-                                </button>
-                              </div>
-
-                              <input
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp"
-                                data-settings-photo-file
-                                hidden
-                              />
-
-                              <input
-                                type="url"
-                                maxlength="5000"
-                                data-settings-input="profilePhoto"
-                                hidden
-                              />
-
-                              <small>PNG, JPG or WebP. Maximum size: 5 MB.</small>
-                              <span class="field-error" data-settings-field-error="profilePhoto" hidden></span>
+                      <svg class="card-icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
+                    </div>
+                    <div class="card-content">
+                      <div class="settings-groups">
+                        <section class="settings-group" aria-labelledby="settings-profile-type-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-profile-type-title">Profile type</h3>
+                              <p class="settings-group-description">Choose how your documents are identified.</p>
                             </div>
                           </div>
-
-                          <div class="form-group">
-                            <div class="section-heading">
-                              <div>
-                                <h3>Digital Signature</h3>
-                                <p>Your signature can appear on printed documents.</p>
+                          <div class="form-grid">
+                            <div class="field span-2">
+                              <span class="field-label">Profile Type</span>
+                              <div class="profile-type-switch" role="group" aria-label="Select profile type">
+                                <input type="radio" name="settingsProfileType" id="settings-profile-type-individual" value="individual" data-settings-input="profileType" />
+                                <label for="settings-profile-type-individual"><span>Individual</span></label>
+                                <input type="radio" name="settingsProfileType" id="settings-profile-type-business" value="business" data-settings-input="profileType" checked />
+                                <label for="settings-profile-type-business"><span>Business</span></label>
+                                <span class="switch-indicator"></span>
                               </div>
-                              <span class="optional-label">Optional</span>
-                            </div>
-
-                            <div class="upload-card signature-card">
-                              <div class="signature-preview">
-                                <img
-                                  data-settings-signature-preview
-                                  src=""
-                                  alt="Signature preview"
-                                  hidden
-                                />
-                                <span data-settings-signature-placeholder>
-                                  Signature preview
-                                </span>
-                              </div>
-
-                              <div class="signature-actions">
-                                <button type="button" data-settings-signature-draw>
-                                  Draw Signature
-                                </button>
-
-                                <button type="button" data-settings-signature-clear>
-                                  Remove
-                                </button>
-                              </div>
-
-                              <input
-                                type="url"
-                                maxlength="300000"
-                                data-settings-input="profileSignature"
-                                hidden
-                              />
-
-                              <small>Draw your signature using a mouse, stylus, or touch.</small>
-                              <span class="field-error" data-settings-field-error="profileSignature" hidden></span>
+                              <p class="field-hint">Individual and Business keep separate records. Switching refreshes the current view in place.</p>
+                              <span class="field-error" data-settings-field-error="profileType" hidden></span>
                             </div>
                           </div>
                         </section>
 
-                        <div class="signature-pad-wrapper" data-settings-signature-pad hidden>
-                          <div class="signature-pad-header">
-                            <span class="signature-pad-title">Draw your signature</span>
-                            <span class="signature-pad-hint">Use mouse, stylus, or touch</span>
+                        <section class="settings-group" data-settings-individual-field hidden aria-labelledby="settings-personal-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-personal-title">Personal information</h3>
+                              <p class="settings-group-description">Personal details that appear on printed documents.</p>
+                            </div>
                           </div>
-                          <canvas class="signature-pad-canvas" data-settings-signature-canvas width="560" height="180" aria-label="Signature pad"></canvas>
-                          <div class="form-actions" style="justify-content: flex-start; gap: 0.5rem; flex-wrap: wrap;">
-                            <button class="button button-secondary" type="button" data-settings-signature-pad-undo>Undo</button>
-                            <button class="button button-secondary" type="button" data-settings-signature-pad-clear>Clear pad</button>
-                            <button class="button button-primary" type="button" data-settings-signature-pad-save>Use drawing</button>
-                            <button class="button button-ghost" type="button" data-settings-signature-pad-cancel>Cancel</button>
+                          <div class="form-grid">
+                            <label class="field span-2">
+                              <span class="field-label">Full name</span>
+                              <input class="input" type="text" maxlength="200" data-settings-input="fullName" />
+                              <span class="field-error" data-settings-field-error="fullName" hidden></span>
+                            </label>
                           </div>
+                        </section>
+
+                        <section class="settings-group" data-settings-business-field aria-labelledby="settings-business-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-business-title">Business information</h3>
+                              <p class="settings-group-description">Commercial details that appear on printed documents.</p>
+                            </div>
+                          </div>
+                          <div class="form-grid">
+                            <label class="field">
+                              <span class="field-label">Business name</span>
+                              <input class="input" type="text" maxlength="200" data-settings-input="businessName" />
+                              <span class="field-error" data-settings-field-error="businessName" hidden></span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Legal business name</span>
+                              <input class="input" type="text" maxlength="200" data-settings-input="legalBusinessName" />
+                              <span class="field-error" data-settings-field-error="legalBusinessName" hidden></span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Business type</span>
+                              <select class="input" data-settings-input="businessType">
+                                <option value="">Select type</option>
+                                <option value="sole-proprietorship">Sole proprietorship</option>
+                                <option value="partnership">Partnership</option>
+                                <option value="llp">LLP</option>
+                                <option value="private-limited">Private limited</option>
+                                <option value="public-limited">Public limited</option>
+                                <option value="other">Other</option>
+                              </select>
+                              <span class="field-error" data-settings-field-error="businessType" hidden></span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Business registration number</span>
+                              <input class="input" type="text" maxlength="100" data-settings-input="businessRegistrationNumber" />
+                              <span class="field-error" data-settings-field-error="businessRegistrationNumber" hidden></span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Tax identification number</span>
+                              <input class="input" type="text" maxlength="100" data-settings-input="taxIdentificationNumber" />
+                              <span class="field-error" data-settings-field-error="taxIdentificationNumber" hidden></span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Website</span>
+                              <input class="input" type="url" maxlength="500" placeholder="https://…" data-settings-input="website" />
+                              <span class="field-error" data-settings-field-error="website" hidden></span>
+                            </label>
+                          </div>
+                        </section>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="card settings-card" hidden id="settings-contact" data-settings-section aria-labelledby="settings-contact-title">
+                    <div class="card-header">
+                      <div>
+                        <p class="settings-eyebrow">Reachability</p>
+                        <h2 class="card-title" id="settings-contact-title">Contact details</h2>
+                        <p class="card-description">Contact information printed on receipts and vouchers.</p>
+                      </div>
+                      <svg class="card-icon" aria-hidden="true"><use href="#icon-users"></use></svg>
+                    </div>
+                    <div class="card-content">
+                      <div class="settings-groups">
+                        <section class="settings-group" aria-labelledby="settings-contact-print-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-contact-print-title">Printed contact</h3>
+                              <p class="settings-group-description">These details are shown on customer-facing documents.</p>
+                            </div>
+                          </div>
+                          <div class="form-grid">
+                            <label class="field">
+                              <span class="field-label">Phone number</span>
+                              <input class="input" type="tel" maxlength="40" data-settings-input="businessPhone" />
+                              <span class="field-error" data-settings-field-error="businessPhone" hidden></span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Email address</span>
+                              <input class="input" type="email" maxlength="200" data-settings-input="businessEmail" />
+                              <span class="field-error" data-settings-field-error="businessEmail" hidden></span>
+                            </label>
+                            <label class="field span-2">
+                              <span class="field-label">Address</span>
+                              <input class="input" type="text" maxlength="500" data-settings-input="businessAddress" />
+                              <span class="field-error" data-settings-field-error="businessAddress" hidden></span>
+                            </label>
+                          </div>
+                        </section>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="card settings-card" hidden id="settings-branding" data-settings-section aria-labelledby="settings-branding-title">
+                    <div class="card-header">
+                      <div>
+                        <p class="settings-eyebrow">Document identity</p>
+                        <h2 class="card-title" id="settings-branding-title">Branding and signature</h2>
+                        <p class="card-description">Assets that identify you on printed documents.</p>
+                      </div>
+                      <svg class="card-icon" aria-hidden="true"><use href="#icon-note"></use></svg>
+                    </div>
+                    <div class="card-content">
+                      <div class="settings-groups">
+                        <section class="settings-group" data-settings-business-field aria-labelledby="settings-logo-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-logo-title">Document logo</h3>
+                              <p class="settings-group-description">Use a hosted image URL or a small data image.</p>
+                            </div>
+                          </div>
+                          <div class="form-grid">
+                            <label class="field span-2">
+                              <span class="field-label">Logo URL</span>
+                              <input class="input" type="url" maxlength="5000" placeholder="https://… or data:image/…" data-settings-input="businessLogo" />
+                              <span class="field-error" data-settings-field-error="businessLogo" hidden></span>
+                            </label>
+                          </div>
+                        </section>
+
+                        <section class="settings-group" aria-labelledby="settings-signature-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-signature-title">Digital signature</h3>
+                              <p class="settings-group-description">Your signature can appear above the authorised signatory line.</p>
+                            </div>
+                            <span class="settings-badge">Optional</span>
+                          </div>
+                          <input type="hidden" data-settings-input="profilePhoto" />
+                          <div class="upload-card signature-card">
+                            <div class="signature-preview">
+                              <img data-settings-signature-preview src="" alt="Signature preview" hidden />
+                              <span data-settings-signature-placeholder>Signature preview</span>
+                            </div>
+                            <div class="signature-actions">
+                              <button type="button" data-settings-signature-draw>Draw Signature</button>
+                              <button type="button" data-settings-signature-clear>Remove</button>
+                            </div>
+                            <input type="url" maxlength="300000" data-settings-input="profileSignature" hidden />
+                            <small>Draw your signature using a mouse, stylus, or touch.</small>
+                            <span class="field-error" data-settings-field-error="profileSignature" hidden></span>
+                          </div>
+                          <div class="signature-pad-wrapper" data-settings-signature-pad hidden>
+                            <div class="signature-pad-header">
+                              <span class="signature-pad-title">Draw your signature</span>
+                              <span class="signature-pad-hint">Use mouse, stylus, or touch</span>
+                            </div>
+                            <canvas class="signature-pad-canvas" data-settings-signature-canvas width="560" height="180" aria-label="Signature pad"></canvas>
+                            <div class="form-actions signature-pad-actions">
+                              <button class="button button-secondary" type="button" data-settings-signature-pad-undo>Undo</button>
+                              <button class="button button-secondary" type="button" data-settings-signature-pad-clear>Clear pad</button>
+                              <button class="button button-primary" type="button" data-settings-signature-pad-save>Use drawing</button>
+                              <button class="button button-ghost" type="button" data-settings-signature-pad-cancel>Cancel</button>
+                            </div>
+                          </div>
+                        </section>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="card settings-card" hidden id="settings-transactions" data-settings-section aria-labelledby="settings-transactions-title">
+                    <div class="card-header">
+                      <div>
+                        <p class="settings-eyebrow">Document defaults</p>
+                        <h2 class="card-title" id="settings-transactions-title">Transaction configuration</h2>
+                        <p class="card-description">Defaults applied to new receipts and payment vouchers.</p>
+                      </div>
+                      <svg class="card-icon" aria-hidden="true"><use href="#icon-receipt"></use></svg>
+                    </div>
+                    <div class="card-content">
+                      <div class="settings-groups">
+                        <section class="settings-group" aria-labelledby="settings-numbering-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-numbering-title">Numbering</h3>
+                              <p class="settings-group-description">Control how new transaction documents are numbered.</p>
+                            </div>
+                          </div>
+                          <div class="form-grid">
+                            <label class="field">
+                              <span class="field-label">Receipt prefix</span>
+                              <input class="input" type="text" maxlength="10" data-settings-input="receiptPrefix" />
+                              <span class="field-hint">Used for Money Received documents.</span>
+                              <span class="field-error" data-settings-field-error="receiptPrefix" hidden></span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Voucher prefix</span>
+                              <input class="input" type="text" maxlength="10" data-settings-input="voucherPrefix" />
+                              <span class="field-hint">Used for Money Paid documents.</span>
+                              <span class="field-error" data-settings-field-error="voucherPrefix" hidden></span>
+                            </label>
+                            <label class="field span-2">
+                              <span class="field-label">Document numbering format</span>
+                              <input class="input" type="text" maxlength="100" placeholder="{PREFIX}-{YYYY}-{0000}" data-settings-input="receiptNumberFormat" />
+                              <span class="field-hint">Use {PREFIX}, {YYYY}, {YY}, and zero-padded {0000}.</span>
+                              <span class="field-error" data-settings-field-error="receiptNumberFormat" hidden></span>
+                            </label>
+                          </div>
+                        </section>
+
+                        <section class="settings-group" aria-labelledby="settings-transaction-defaults-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-transaction-defaults-title">Defaults</h3>
+                              <p class="settings-group-description">Preselected values for new transactions.</p>
+                            </div>
+                          </div>
+                          <div class="form-grid">
+                            <label class="field">
+                              <span class="field-label">Default currency</span>
+                              <select class="input" data-settings-input="receiptCurrency">
+                                <option value="INR">INR — Indian rupee</option>
+                                <option value="USD">USD — US dollar</option>
+                                <option value="EUR">EUR — Euro</option>
+                                <option value="GBP">GBP — Pound sterling</option>
+                                <option value="AED">AED — UAE dirham</option>
+                                <option value="AUD">AUD — Australian dollar</option>
+                                <option value="CAD">CAD — Canadian dollar</option>
+                                <option value="SGD">SGD — Singapore dollar</option>
+                              </select>
+                              <span class="field-error" data-settings-field-error="receiptCurrency" hidden></span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Default tax rate (%)</span>
+                              <input class="input" type="number" min="0" max="100" step="0.01" placeholder="Optional" data-settings-input="receiptTaxRate" />
+                              <span class="field-error" data-settings-field-error="receiptTaxRate" hidden></span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Default payment method</span>
+                              <select class="input" data-settings-input="defaultPaymentMethod">
+                                <option value="cash">Cash</option>
+                                <option value="upi">UPI</option>
+                                <option value="bank-transfer">Bank transfer</option>
+                                <option value="cheque">Cheque</option>
+                                <option value="card">Card</option>
+                                <option value="other">Other</option>
+                              </select>
+                              <span class="field-error" data-settings-field-error="defaultPaymentMethod" hidden></span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Transaction timezone</span>
+                              <input class="input" type="text" maxlength="100" data-settings-input="receiptTimezone" />
+                              <span class="field-error" data-settings-field-error="receiptTimezone" hidden></span>
+                            </label>
+                          </div>
+                        </section>
+
+                        <section class="settings-group" aria-labelledby="settings-footer-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-footer-title">Document footer</h3>
+                              <p class="settings-group-description">A closing message printed below the transaction totals.</p>
+                            </div>
+                          </div>
+                          <div class="form-grid">
+                            <label class="field span-2">
+                              <span class="field-label">Document footer message</span>
+                              <textarea class="input input-textarea" maxlength="500" rows="3" placeholder="Thank you for your payment." data-settings-input="receiptFooterMessage"></textarea>
+                              <span class="field-error" data-settings-field-error="receiptFooterMessage" hidden></span>
+                            </label>
+                          </div>
+                        </section>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="card settings-card" hidden id="settings-tax" data-settings-section aria-labelledby="settings-tax-title">
+                    <div class="card-header">
+                      <div>
+                        <p class="settings-eyebrow">Compliance</p>
+                        <h2 class="card-title" id="settings-tax-title">Regional &amp; tax settings</h2>
+                        <p class="card-description">Country presets seed editable withholding rules. Existing transactions keep the tax snapshot saved with them.</p>
+                      </div>
+                      <svg class="card-icon" aria-hidden="true"><use href="#icon-file-question"></use></svg>
+                    </div>
+                    <div class="card-content">
+                      <div class="settings-groups">
+                        <section class="settings-group" aria-labelledby="settings-tax-preset-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-tax-preset-title">Regional preset</h3>
+                              <p class="settings-group-description">Start from a country preset, then adjust terminology and rules.</p>
+                            </div>
+                          </div>
+                          <div class="form-grid">
+                            <label class="field">
+                              <span class="field-label">Country preset</span>
+                              <select class="input" data-settings-tax-country></select>
+                              <span class="field-hint">Choosing a preset replaces the current tax configuration.</span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Withholding tax</span>
+                              <select class="input" data-settings-tax-enabled>
+                                <option value="true">Enabled</option>
+                                <option value="false">Disabled</option>
+                              </select>
+                            </label>
+                          </div>
+                        </section>
+
+                        <section class="settings-group" aria-labelledby="settings-tax-terminology-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-tax-terminology-title">Labels</h3>
+                              <p class="settings-group-description">Choose the wording shown on transaction forms and documents.</p>
+                            </div>
+                          </div>
+                          <div class="form-grid">
+                            <label class="field">
+                              <span class="field-label">Tax display name</span>
+                              <input class="input" type="text" maxlength="60" data-settings-tax-name />
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Rate field label</span>
+                              <input class="input" type="text" maxlength="60" data-settings-tax-rate-label />
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Amount line label</span>
+                              <input class="input" type="text" maxlength="60" data-settings-tax-amount-label />
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Net total label</span>
+                              <input class="input" type="text" maxlength="60" data-settings-tax-net-label />
+                            </label>
+                          </div>
+                        </section>
+
+                        <section class="settings-group" data-settings-business-field aria-labelledby="settings-tax-registration-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-tax-registration-title">Registration details</h3>
+                              <p class="settings-group-description">Optional registration information printed on documents.</p>
+                            </div>
+                          </div>
+                          <div class="form-grid">
+                            <label class="field span-2">
+                              <span class="field-label">Tax registration details</span>
+                              <textarea class="input input-textarea" maxlength="500" rows="2" placeholder="Optional tax registration information" data-settings-input="taxRegistrationDetails"></textarea>
+                              <span class="field-error" data-settings-field-error="taxRegistrationDetails" hidden></span>
+                            </label>
+                          </div>
+                        </section>
+
+                        <section class="settings-group settings-group--rules" aria-labelledby="settings-tax-rules-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-tax-rules-title">Withholding tax rules</h3>
+                              <p class="settings-group-description">Rules match on direction, category, date, amount threshold, and property type. Disable rather than delete a rule to keep its history clear.</p>
+                            </div>
+                          </div>
+                          <div class="settings-tax-rules" data-settings-tax-rules></div>
+                          <div class="settings-tax-actions">
+                            <button class="button button-secondary" type="button" data-settings-tax-add-rule>Add tax rule</button>
+                            <span class="field-error" data-settings-field-error="taxConfig" hidden></span>
+                          </div>
+                        </section>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="card settings-card" hidden id="settings-appearance" data-settings-section aria-labelledby="settings-appearance-title">
+                    <div class="card-header">
+                      <div>
+                        <p class="settings-eyebrow">Display</p>
+                        <h2 class="card-title" id="settings-appearance-title">Appearance</h2>
+                        <p class="card-description">How dates, numbers, and the interface are displayed.</p>
+                      </div>
+                      <svg class="card-icon" aria-hidden="true"><use href="#icon-dashboard"></use></svg>
+                    </div>
+                    <div class="card-content">
+                      <div class="settings-groups">
+                        <section class="settings-group" aria-labelledby="settings-theme-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-theme-title">Interface theme</h3>
+                              <p class="settings-group-description">Choose how PayNote looks on this device.</p>
+                            </div>
+                          </div>
+                          <div class="form-grid">
+                            <label class="field">
+                              <span class="field-label">Theme</span>
+                              <select class="input" data-settings-theme>
+                                <option value="system">Follow system</option>
+                                <option value="light">Light</option>
+                                <option value="dark">Dark</option>
+                              </select>
+                            </label>
+                          </div>
+                        </section>
+
+                        <section class="settings-group" aria-labelledby="settings-formats-title">
+                          <div class="settings-group-header">
+                            <div>
+                              <h3 class="settings-group-title" id="settings-formats-title">Formats</h3>
+                              <p class="settings-group-description">Used throughout lists, reports, and printed documents.</p>
+                            </div>
+                          </div>
+                          <div class="form-grid">
+                            <label class="field">
+                              <span class="field-label">Date format</span>
+                              <select class="input" data-settings-input="dateFormat">
+                                <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+                                <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                                <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                                <option value="D MMM YYYY">D MMM YYYY</option>
+                              </select>
+                              <span class="field-error" data-settings-field-error="dateFormat" hidden></span>
+                            </label>
+                            <label class="field">
+                              <span class="field-label">Number format</span>
+                              <select class="input" data-settings-input="numberFormat">
+                                <option value="en-IN">Indian (1,23,456.78)</option>
+                                <option value="en-US">US (123,456.78)</option>
+                                <option value="en-GB">UK (123,456.78)</option>
+                                <option value="de-DE">German (123.456,78)</option>
+                                <option value="fr-FR">French (123 456,78)</option>
+                              </select>
+                              <span class="field-error" data-settings-field-error="numberFormat" hidden></span>
+                            </label>
+                          </div>
+                        </section>
+                      </div>
+                    </div>
+                  </section>
+
+                  <div class="settings-savebar">
+                    <div class="settings-savebar-messages">
+                      <p class="settings-save-state" data-settings-save-state data-state="saved" role="status" aria-live="polite">
+                        <span class="settings-save-state-dot" aria-hidden="true"></span>
+                        <span data-settings-save-state-text>All changes saved</span>
+                      </p>
+                      <p class="form-error" data-settings-error role="alert" hidden></p>
+                      <p class="notice" data-settings-notice role="status" aria-live="polite" hidden></p>
+                    </div>
+                    <div class="form-actions">
+                      <button class="button button-primary" type="submit" data-settings-save>Save settings</button>
+                      <button class="button button-secondary" type="button" data-settings-reset>Load defaults</button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+
+              <aside class="settings-preview" aria-labelledby="settings-preview-title">
+                <section class="card settings-preview-card">
+                  <div class="card-header">
+                    <div>
+                      <p class="settings-eyebrow">Live preview</p>
+                      <h2 class="card-title" id="settings-preview-title">Document preview</h2>
+                      <p class="card-description">Your printed header updates as you edit.</p>
+                    </div>
+                    <svg class="card-icon" aria-hidden="true"><use href="#icon-receipt"></use></svg>
+                  </div>
+                  <div class="card-content">
+                    <div class="settings-preview-document">
+                      <div class="settings-preview-brand">
+                        <div class="settings-preview-logo" data-settings-logo-preview>
+                          <img alt="" data-settings-logo-image hidden />
+                          <svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg>
+                        </div>
+                        <div class="settings-preview-identity">
+                          <span class="settings-preview-type" data-settings-preview-type>Business profile</span>
+                          <strong data-settings-preview-name>Your business name</strong>
+                          <span data-settings-preview-address>Business address</span>
                         </div>
                       </div>
-                      <div class="span-2 settings-section-block">
-                        <h3 class="section-heading">Transaction configuration</h3>
-                        <p class="field-hint">Defaults applied to new transactions.</p>
+                      <dl class="settings-preview-details">
+                        <div>
+                          <dt>Phone</dt>
+                          <dd data-settings-preview-phone>Phone number</dd>
+                        </div>
+                        <div>
+                          <dt>Email</dt>
+                          <dd data-settings-preview-email>Email address</dd>
+                        </div>
+                      </dl>
+                      <p class="settings-preview-footer" data-settings-preview-footer>Thank you for your payment.</p>
+                      <div class="settings-preview-signature">
+                        <img alt="Signature preview" data-settings-signature-image hidden />
+                        <span>Authorised signatory</span>
                       </div>
-                      <label class="field">
-                        <span class="field-label">Receipt prefix</span>
-                        <input class="input" type="text" maxlength="10" data-settings-input="receiptPrefix" />
-                        <span class="field-hint">Used for Money Received documents.</span>
-                        <span class="field-error" data-settings-field-error="receiptPrefix" hidden></span>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Voucher prefix</span>
-                        <input class="input" type="text" maxlength="10" data-settings-input="voucherPrefix" />
-                        <span class="field-hint">Used for Money Paid documents.</span>
-                        <span class="field-error" data-settings-field-error="voucherPrefix" hidden></span>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Default currency</span>
-                        <select class="input" data-settings-input="receiptCurrency">
-                          <option value="INR">INR — Indian rupee</option>
-                          <option value="USD">USD — US dollar</option>
-                          <option value="EUR">EUR — Euro</option>
-                          <option value="GBP">GBP — Pound sterling</option>
-                          <option value="AED">AED — UAE dirham</option>
-                          <option value="AUD">AUD — Australian dollar</option>
-                          <option value="CAD">CAD — Canadian dollar</option>
-                          <option value="SGD">SGD — Singapore dollar</option>
-                        </select>
-                        <span class="field-error" data-settings-field-error="receiptCurrency" hidden></span>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Default tax rate (%)</span>
-                        <input class="input" type="number" min="0" max="100" step="0.01" placeholder="Optional" data-settings-input="receiptTaxRate" />
-                        <span class="field-error" data-settings-field-error="receiptTaxRate" hidden></span>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Document numbering format</span>
-                        <input class="input" type="text" maxlength="100" placeholder="{PREFIX}-{YYYY}-{0000}" data-settings-input="receiptNumberFormat" />
-                        <span class="field-hint">Use {PREFIX}, {YYYY}, {YY}, and zero-padded {0000}.</span>
-                        <span class="field-error" data-settings-field-error="receiptNumberFormat" hidden></span>
-                      </label>
-                      <label class="field span-2">
-                        <span class="field-label">Document footer message</span>
-                        <textarea class="input input-textarea" maxlength="500" rows="3" placeholder="Thank you for your payment." data-settings-input="receiptFooterMessage"></textarea>
-                        <span class="field-error" data-settings-field-error="receiptFooterMessage" hidden></span>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Default payment method</span>
-                        <select class="input" data-settings-input="defaultPaymentMethod">
-                          <option value="cash">Cash</option>
-                          <option value="upi">UPI</option>
-                          <option value="bank-transfer">Bank transfer</option>
-                          <option value="cheque">Cheque</option>
-                          <option value="card">Card</option>
-                          <option value="other">Other</option>
-                        </select>
-                        <span class="field-error" data-settings-field-error="defaultPaymentMethod" hidden></span>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Transaction timezone</span>
-                        <input class="input" type="text" maxlength="100" data-settings-input="receiptTimezone" />
-                        <span class="field-error" data-settings-field-error="receiptTimezone" hidden></span>
-                      </label>
-                      <label class="field span-2" data-settings-business-field>
-                        <span class="field-label">Tax registration details</span>
-                        <textarea class="input input-textarea" maxlength="500" rows="2" placeholder="Optional tax registration information" data-settings-input="taxRegistrationDetails"></textarea>
-                        <span class="field-error" data-settings-field-error="taxRegistrationDetails" hidden></span>
-                      </label>
-                      <div class="span-2 settings-section-block">
-                        <h3 class="section-heading">Regional &amp; tax settings</h3>
-                        <p class="field-hint">Country presets seed editable withholding rules. Existing transactions keep the tax snapshot saved with them.</p>
-                      </div>
-                      <label class="field">
-                        <span class="field-label">Country preset</span>
-                        <select class="input" data-settings-tax-country></select>
-                        <span class="field-hint">Choosing a preset replaces the current tax configuration.</span>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Withholding tax</span>
-                        <select class="input" data-settings-tax-enabled>
-                          <option value="true">Enabled</option>
-                          <option value="false">Disabled</option>
-                        </select>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Tax display name</span>
-                        <input class="input" type="text" maxlength="60" data-settings-tax-name />
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Rate field label</span>
-                        <input class="input" type="text" maxlength="60" data-settings-tax-rate-label />
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Amount line label</span>
-                        <input class="input" type="text" maxlength="60" data-settings-tax-amount-label />
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Net total label</span>
-                        <input class="input" type="text" maxlength="60" data-settings-tax-net-label />
-                      </label>
-                      <div class="span-2 settings-section-block">
-                        <h3 class="section-heading">Withholding tax rules</h3>
-                        <p class="field-hint">Rules match on direction, category, date, amount threshold, and property type. Disable rather than delete a rule to keep its history clear.</p>
-                      </div>
-                      <div class="span-2 settings-tax-rules" data-settings-tax-rules></div>
-                      <div class="span-2">
-                        <button class="button button-secondary" type="button" data-settings-tax-add-rule>Add tax rule</button>
-                        <span class="field-error" data-settings-field-error="taxConfig" hidden></span>
-                      </div>
-                      <div class="span-2 settings-section-block">
-                        <h3 class="section-heading">Appearance</h3>
-                        <p class="field-hint">How dates, numbers, and the interface are displayed.</p>
-                      </div>
-                      <label class="field">
-                        <span class="field-label">Theme</span>
-                        <select class="input" data-settings-theme>
-                          <option value="system">Follow system</option>
-                          <option value="light">Light</option>
-                          <option value="dark">Dark</option>
-                        </select>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Date format</span>
-                        <select class="input" data-settings-input="dateFormat">
-                          <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-                          <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-                          <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-                          <option value="D MMM YYYY">D MMM YYYY</option>
-                        </select>
-                        <span class="field-error" data-settings-field-error="dateFormat" hidden></span>
-                      </label>
-                      <label class="field">
-                        <span class="field-label">Number format</span>
-                        <select class="input" data-settings-input="numberFormat">
-                          <option value="en-IN">Indian (1,23,456.78)</option>
-                          <option value="en-US">US (123,456.78)</option>
-                          <option value="en-GB">UK (123,456.78)</option>
-                          <option value="de-DE">German (123.456,78)</option>
-                          <option value="fr-FR">French (123 456,78)</option>
-                        </select>
-                        <span class="field-error" data-settings-field-error="numberFormat" hidden></span>
-                      </label>
                     </div>
-
-                    <p class="form-error" data-settings-error role="alert" hidden></p>
-                    <p class="notice" data-settings-notice role="status" aria-live="polite" hidden></p>
-                    <div class="form-actions">
-                      <button class="button button-primary" type="submit" data-settings-save>
-                        Save settings
-                      </button>
-                      <button class="button button-secondary" type="button" data-settings-reset>
-                        Load defaults
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              </section>
-
-              <section class="card">
-                <div class="card-header">
-                  <div>
-                    <h2 class="card-title">Document preview</h2>
-                    <p class="card-description">A quick preview of your document header.</p>
                   </div>
-                  <svg class="card-icon" aria-hidden="true"><use href="#icon-receipt"></use></svg>
-                </div>
-                <div class="card-content">
-                  <div class="business-preview">
-                    <div class="business-preview-logo" data-settings-logo-preview>
-                      <img alt="" data-settings-logo-image hidden />
-                      <svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg>
-                    </div>
-                    <strong data-settings-preview-name>Your business name</strong>
-                    <span data-settings-preview-address>Business address</span>
-                    <span data-settings-preview-phone>Phone number</span>
-                    <img class="business-preview-signature" alt="Signature preview" data-settings-signature-image hidden />
-                  </div>
-                </div>
-              </section>
+                </section>
+              </aside>
             </div>
           </section>
 
@@ -3234,7 +3434,7 @@
         </nav>
         <div class="sidebar-footer"><svg class="icon" aria-hidden="true"><use href="#icon-shield"></use></svg><p>Admin controls only. Financial workspace data is isolated per user.</p></div>
       </aside>
-      <div class="app-body"><header class="topbar"><div class="topbar-context"><p class="topbar-eyebrow">Administration</p><p class="topbar-section" data-admin-section-title>Admin Dashboard</p></div><div class="topbar-meta"><span class="badge badge-neutral" data-admin-user-badge>Admin</span><button class="button button-secondary button-small" type="button" data-admin-logout><svg class="icon" aria-hidden="true"><use href="#icon-logout"></use></svg><span>Sign out</span></button></div></header><main class="content" id="admin-main-content"><p class="form-hint" data-admin-msg hidden></p><section class="page" data-route="/admin" aria-labelledby="admin-dashboard-title" hidden>
+      <div class="app-body"><header class="topbar"><div class="topbar-context"><p class="topbar-eyebrow">Administration</p><p class="topbar-section" data-admin-section-title>Admin Dashboard</p></div><div class="topbar-meta"><span class="badge badge-neutral" data-admin-user-badge>Admin</span><button class="button button-secondary button-small logout-button" type="button" data-admin-logout aria-label="Sign out"><svg class="icon" aria-hidden="true"><use href="#icon-logout"></use></svg><span class="logout-label">Sign out</span></button></div></header><main class="content" id="admin-main-content"><p class="form-hint" data-admin-msg hidden></p><section class="page" data-route="/admin" aria-labelledby="admin-dashboard-title" hidden>
         <div class="page-header"><div><h1 class="page-title" id="admin-dashboard-title">Admin Dashboard</h1><p class="page-description">Overview of account access and registration controls.</p><p class="field-hint" data-admin-last-activity>No activity yet</p></div><button class="button button-secondary" type="button" data-admin-refresh>Refresh</button></div>
         <div class="stat-grid stat-grid-wide">
           <div class="stat"><span class="stat-value" data-admin-stat-users>0</span><span class="stat-label">Total users</span><span class="stat-detail" data-admin-stat-users-detail>all accounts</span></div>
@@ -3246,7 +3446,7 @@
           <div class="card">
             <div class="card-header"><div><h2 class="card-title">Signup trend</h2><p class="card-description">New accounts over the last 6 months.</p></div></div>
             <div class="card-content">
-              <div class="admin-chart" data-admin-signup-chart></div>
+              <div class="chart chart-grouped admin-chart" data-admin-signup-chart role="img" aria-label="New accounts over the last 6 months"></div>
               <p class="list-status" data-admin-signup-summary>—</p>
             </div>
           </div>
@@ -3632,6 +3832,33 @@
             class="button button-secondary"
             type="button"
             data-settings-profile-dialog-cancel
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog
+      class="app-dialog"
+      data-settings-tax-preset-dialog
+      aria-labelledby="settings-tax-preset-dialog-title"
+    >
+      <div class="app-dialog-panel">
+        <h2 class="card-title" id="settings-tax-preset-dialog-title">Replace tax configuration</h2>
+        <p class="card-description" data-settings-tax-preset-dialog-message></p>
+        <div class="form-actions">
+          <button
+            class="button button-primary"
+            type="button"
+            data-settings-tax-preset-dialog-confirm
+          >
+            Replace configuration
+          </button>
+          <button
+            class="button button-secondary"
+            type="button"
+            data-settings-tax-preset-dialog-cancel
           >
             Cancel
           </button>

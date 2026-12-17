@@ -117,7 +117,7 @@ describe('tax engine', () => {
 
     const below = calculateTax(
       input({
-        grossPaise: 24_000_000,
+        grossPaise: 23_000_000,
         payerType: 'company',
         propertyType: 'house',
       }),

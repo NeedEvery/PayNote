@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   submit while saving, reset state between opens, and show a live preview.
 - Account history opens with loading and in-dialog error states and displays
   signed income and expense amounts.
+- Modals now share a borderless overlay, blurred backdrop, subtle open
+  animation, and a bottom-sheet layout at 700px with safe-area padding, 16px
+  controls, and stacked full-width actions.
+- Dialog overlays scroll when content exceeds the viewport, and panels are
+  clamped so long finance forms stay scrollable on desktop and mobile.
 
 ## [0.1.0] - 2026-11-03
 

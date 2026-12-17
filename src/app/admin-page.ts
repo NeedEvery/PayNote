@@ -522,24 +522,27 @@ export async function createAdminPage(root: Document): Promise<void> {
       if (bucket) bucket.count += 1
     }
     const max = Math.max(1, ...buckets.map((b) => b.count))
-    signupChart.innerHTML = ''
+    signupChart.replaceChildren()
     for (const b of buckets) {
       const col = root.createElement('div')
-      col.className = 'admin-chart-col'
+      col.className = 'chart-row admin-chart-col'
       const value = root.createElement('span')
-      value.className = 'admin-chart-value'
+      value.className = 'chart-value admin-chart-value'
       value.textContent = String(b.count)
-      const track = root.createElement('div')
-      track.className = 'admin-chart-track'
-      const bar = root.createElement('div')
-      bar.className = 'admin-chart-bar'
-      bar.style.height = b.count === 0 ? '0%' : `${Math.max(4, Math.round((b.count / max) * 100))}%`
+      const bars = root.createElement('div')
+      bars.className = 'chart-bars admin-chart-bars'
+      const bar = root.createElement('span')
+      bar.className = 'chart-series-bar chart-series-brand admin-chart-bar'
+      const fill = root.createElement('span')
+      fill.className = 'chart-series-fill'
+      fill.style.height = b.count === 0 ? '0%' : `${Math.max(4, Math.round((b.count / max) * 100))}%`
       bar.title = `${b.label}: ${b.count}`
+      bar.append(fill)
+      bars.append(bar)
       const label = root.createElement('span')
-      label.className = 'admin-chart-label'
+      label.className = 'chart-label admin-chart-label'
       label.textContent = b.label
-      track.append(bar)
-      col.append(value, track, label)
+      col.append(value, bars, label)
       signupChart.append(col)
     }
     const monthCount = buckets[buckets.length - 1]?.count ?? 0

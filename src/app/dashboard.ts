@@ -406,24 +406,24 @@ export function createDashboard(
       const incomePaise = income.get(key) ?? 0
       const expensePaise = expense.get(key) ?? 0
       const column = doc.createElement('div')
-      column.className = 'dashboard-chart-col'
+      column.className = 'chart-row dashboard-chart-col'
       column.setAttribute(
         'aria-label',
         `${formatMonthLabel(key)}: income ${formatCurrency(incomePaise)}, expense ${formatCurrency(expensePaise)}`,
       )
 
       const bars = doc.createElement('div')
-      bars.className = 'dashboard-chart-bars'
+      bars.className = 'chart-bars dashboard-chart-bars'
 
       for (const [kind, amount] of [
         ['income', incomePaise],
         ['expense', expensePaise],
       ] as const) {
         const bar = doc.createElement('span')
-        bar.className = `dashboard-chart-bar dashboard-chart-bar-${kind}`
+        bar.className = `chart-series-bar chart-series-${kind} dashboard-chart-bar dashboard-chart-bar-${kind}`
         bar.setAttribute('title', `${formatMonthLabel(key)} ${kind}: ${formatCurrency(amount)}`)
         const fill = doc.createElement('span')
-        fill.className = 'dashboard-chart-bar-fill'
+        fill.className = 'chart-series-fill dashboard-chart-bar-fill'
         const percent = Math.max(
           amount > 0 ? 4 : 0,
           Math.round((amount / max) * 100),
@@ -438,7 +438,7 @@ export function createDashboard(
       }
 
       const label = doc.createElement('span')
-      label.className = 'dashboard-chart-label'
+      label.className = 'chart-label dashboard-chart-label'
       label.textContent = formatMonthLabel(key)
 
       column.append(bars, label)

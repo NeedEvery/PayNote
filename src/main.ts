@@ -13,6 +13,7 @@ import { applyModeCopy } from './app/mode-copy.ts'
 import { createAdminPage } from './app/admin-page.ts'
 import { getCurrentServerUser, logoutServerSession, setCurrentServerUser, type ServerUser } from './services/server-session.ts'
 import { setWorkspaceVisible } from './app/workspace-visibility.ts'
+import { setupMobileNav } from './app/mobile-nav.ts'
 import {
   clearSharedReceiptUrl,
   markSharedReceiptNoIndex,
@@ -481,6 +482,7 @@ function bootstrapWorkspace() {
 
   if (window.location.hash.startsWith('#/admin')) window.location.hash = '#/'
 
+  setupMobileNav(document)
   void refreshAppPreferences().catch(() => {})
   createApp(document, undefined, 'user')
   createDashboard(document)

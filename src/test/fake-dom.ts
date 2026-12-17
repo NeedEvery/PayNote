@@ -68,6 +68,7 @@ export class FakeElement {
   placeholder = ''
   readOnly = false
   step = ''
+  readonly style: Record<string, string> = {}
   tagName = 'DIV'
   textContent = ''
   type = ''
@@ -118,6 +119,7 @@ export class FakeElement {
       } else {
         node.parent = this
         this.children.push(node)
+        this.textContent += node.textContent
       }
     }
   }

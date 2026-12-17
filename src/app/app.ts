@@ -117,7 +117,10 @@ export function createApp(
       storageStatus.append(createIcon(doc, variant === 'success' ? 'check' : 'alert'))
     }
 
-    storageStatus.append(text)
+    const label = doc.createElement('span')
+    label.className = 'status-label'
+    label.textContent = text
+    storageStatus.append(label)
 
     if (variant === 'success' && typeof schemaVersion === 'number') {
       const schema = doc.createElement('span')

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
 ### Added
 
 - Dashboard period filter (today, this week, this month, this year, all time,
@@ -17,9 +19,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   status, paginated, and includes an Open action per transaction.
 - Finance and account dialogs share a consistent header, footer, and icon
   treatment, with sticky actions and a mobile bottom-sheet layout.
+- Regional tax presets with editable withholding rules, receipt tax snapshots,
+  and a dedicated tax settings section.
+- Reports page with KPI cards, multiple chart cards (cashflow, collections,
+  categories, payment methods, contacts, properties, and balances), detailed
+  breakdown tables, CSV export, and print output.
+- Mobile stacked-card tables for transactions, contacts, properties, finance,
+  loans, reports, receipt details, receipt payments, and admin audit logs. Cell
+  labels are derived from table headers at runtime, including dynamic rows.
+- Offline GitHub Pages deployment workflow and `start:full` build compatibility
+  checks for self-hosted deployments.
 
 ### Changed
 
+- Settings are organized into navigable sections for profile, contact details,
+  branding, transaction defaults, tax, and appearance.
 - Report summaries include monthly income and expense breakdowns.
 - Income, expense, account, and transfer dialogs validate fields inline, disable
   submit while saving, reset state between opens, and show a live preview.
@@ -30,6 +44,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   controls, and stacked full-width actions.
 - Dialog overlays scroll when content exceeds the viewport, and panels are
   clamped so long finance forms stay scrollable on desktop and mobile.
+- Mobile tables keep transaction dates and currency amounts on a single line.
+
+### Fixed
+
+- Restored settings and backup route sections after the reports redesign, so
+  self-hosted sign-in and bootstrap continue into the workspace correctly.
+- Deleting an already-removed admin user now succeeds as an idempotent request
+  instead of returning a not-found error.
+- Report markup keeps every data hook used by the report controller, including
+  chart cards, filters, KPIs, and breakdown tables.
+
+### Removed
+
+- Unfinished Google Drive integration scaffolding, server endpoints, encrypted
+  config storage, attachment UI, and setup documentation.
 
 ## [0.1.0] - 2026-11-03
 

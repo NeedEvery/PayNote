@@ -8,8 +8,6 @@ import {
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { build } from 'guchho'
-
 const packageJson = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 )
@@ -110,6 +108,67 @@ function copyPwaFiles(outdir) {
   writeFileSync(join(outdir, 'sw.js'), serviceWorker)
 }
 
+async function runNativeBuild(buildOptions) {
+  const { build } = await import('guchho')
+  const result = await build({
+    ...buildOptions,
+    metafile: true,
+  })
+
+  for (const warning of result.warnings) {
+    console.warn(warning.text)
+  }
+
+  for (const output of result.outputs ?? []) {
+    console.log(`${output.path} ${output.size} B`)
+  }
+  console.log(`Built in ${result.duration ?? 0}ms`)
+}
+
+async function runWasmBuild(buildOptions) {
+  const { runCli } = await import('@guchho/wasm')
+  const args = ['build']
+  for (const entry of buildOptions.entrypoints) {
+    if (typeof entry === 'string') args.push(entry)
+    else args.push(entry.in)
+  }
+  args.push(`--outdir=${buildOptions.outdir}`)
+  args.push('--minify')
+  for (const [ext, loader] of Object.entries(buildOptions.loader ?? {})) {
+    args.push(`--loader:${ext}=${loader}`)
+  }
+  for (const [key, value] of Object.entries(buildOptions.define ?? {})) {
+    args.push(`--define:${key}=${value}`)
+  }
+
+  // wasm CLI tries to eval guchho.config.js by spawning node and fails in its sandbox;
+  // hide config for the duration of the build.
+  const configPath = new URL('../guchho.config.js', import.meta.url)
+  const backupPath = new URL('../guchho.config.js.bak-build', import.meta.url)
+  const { renameSync, existsSync, rmSync } = await import('node:fs')
+  let moved = false
+  if (existsSync(configPath)) {
+    renameSync(configPath, backupPath)
+    moved = true
+  }
+  try {
+    const code = await runCli(args)
+    if (code !== 0) throw new Error(`guchho wasm build failed with exit code ${code}`)
+  } finally {
+    if (moved) renameSync(backupPath, configPath)
+  }
+
+  // wasm CLI preserves entry path (dist/src/db/sqlite.worker.js); native uses {out}.
+  const nestedWorker = join(buildOptions.outdir, 'src', 'db', 'sqlite.worker.js')
+  const flatWorker = join(buildOptions.outdir, 'sqlite.worker.js')
+  if (existsSync(nestedWorker) && !existsSync(flatWorker)) {
+    renameSync(nestedWorker, flatWorker)
+  }
+  if (existsSync(join(buildOptions.outdir, 'src'))) {
+    rmSync(join(buildOptions.outdir, 'src'), { recursive: true, force: true })
+  }
+}
+
 async function runBuild() {
   if (process.argv.includes('--full')) {
     process.env.PAYNOTE_MODE = 'selfhosted'
@@ -117,16 +176,11 @@ async function runBuild() {
   }
 
   const buildOptions = createBuildOptions()
+  const useWasm = process.argv.includes('--wasm')
 
   try {
-    const result = await build({
-      ...buildOptions,
-      metafile: true,
-    })
-
-    for (const warning of result.warnings) {
-      console.warn(warning.text)
-    }
+    if (useWasm) await runWasmBuild(buildOptions)
+    else await runNativeBuild(buildOptions)
 
     copyPwaFiles(buildOptions.outdir)
 
@@ -135,12 +189,6 @@ async function runBuild() {
       join(buildOptions.outdir, 'paynote-build.json'),
       `${JSON.stringify({ ...info, builtAt: new Date().toISOString() }, null, 2)}\n`,
     )
-
-    for (const output of result.outputs ?? []) {
-      console.log(`${output.path} ${output.size} B`)
-    }
-
-    console.log(`Built in ${result.duration ?? 0}ms`)
   } catch (error) {
     if (error && typeof error === 'object' && Array.isArray(error.errors)) {
       for (const message of error.errors) {

@@ -10,6 +10,7 @@
 
     "build": "npm run typecheck && node scripts/clean.mjs && node scripts/build.mjs",
     "build:full": "npm run typecheck && node scripts/clean.mjs && node scripts/build.mjs --full",
+    "build:deploy": "node scripts/clean.mjs && node scripts/build.mjs --full --wasm",
 
     "start": "node scripts/serve.mjs",
     "start:server": "node --experimental-strip-types server/src/index.ts",

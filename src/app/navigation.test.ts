@@ -47,6 +47,7 @@ describe('navigation', () => {
       'Registration Settings',
       'Audit Logs',
       'System Settings',
+      'Google Drive',
     ])
   })
 

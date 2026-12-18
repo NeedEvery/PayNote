@@ -11,6 +11,7 @@ import * as customerService from '../services/customers.ts'
 import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
 
 import { createCustomerList } from './customers.ts'
+import { createDriveAttachments, type DriveAttachmentsController } from './drive-attachments.ts'
 import { statusVariant } from './receipts.ts'
 import {
   clearFormErrors,
@@ -35,6 +36,8 @@ export interface CustomerPageDeps {
   create?: (input: CustomerInput) => Promise<Customer>
   update?: (id: string, input: CustomerInput) => Promise<Customer>
   remove?: (id: string) => Promise<void>
+  driveForm?: Pick<DriveAttachmentsController, 'prepare' | 'uploadPending' | 'show' | 'clearPending' | 'destroy'>
+  driveDetail?: Pick<DriveAttachmentsController, 'prepare' | 'uploadPending' | 'show' | 'clearPending' | 'destroy'>
 }
 
 export interface CustomerPageController {
@@ -186,6 +189,14 @@ export function createCustomerPage(
 ): CustomerPageController {
   const view = doc.defaultView
   const elements = queryElements(doc)
+  const driveForm = deps.driveForm ?? createDriveAttachments(doc, {
+    root: elements.formPanel.querySelector<HTMLElement>('[data-drive-attachments]'),
+    recordType: 'contact',
+  })
+  const driveDetail = deps.driveDetail ?? createDriveAttachments(doc, {
+    root: elements.detailPanel.querySelector<HTMLElement>('[data-drive-attachments]'),
+    recordType: 'contact',
+  })
   const get = deps.get ?? customerService.getCustomer
   const getDetail = deps.getDetail ?? customerService.getCustomerDetail
   const nameTaken = deps.nameTaken ?? customerService.isCustomerNameTaken
@@ -242,6 +253,8 @@ export function createCustomerPage(
       notes: '',
     })
     clearFormErrors(doc, 'customer')
+    driveForm.clearPending()
+    void driveForm.prepare()
     showView('form')
     focusFirstField(doc, 'fullName', 'customer')
   }
@@ -260,6 +273,7 @@ export function createCustomerPage(
       notes: customer.notes ?? '',
     })
     clearFormErrors(doc, 'customer')
+    void driveForm.show(customer.id)
     showView('form')
     focusFirstField(doc, 'fullName', 'customer')
   }
@@ -364,6 +378,7 @@ export function createCustomerPage(
       renderDetailStats(detail)
       renderDetailReceipts(detail)
       showView('detail')
+      void driveDetail.show(detail.customer.id)
       focusElement(elements.detailName)
     } catch (error) {
       setNotice(errorMessage(error))
@@ -485,11 +500,13 @@ export function createCustomerPage(
         }
 
         if (editingId) {
-          await update(editingId, input)
-          setNotice('Contact updated.')
+          const saved = await update(editingId, input)
+          const upload = await driveForm.uploadPending(saved?.id ?? editingId)
+          setNotice(`Contact updated.${uploadNotice(upload)}`)
         } else {
-          await create(input)
-          setNotice('Contact created.')
+          const saved = await create(input)
+          const upload = await driveForm.uploadPending(saved?.id ?? '')
+          setNotice(`Contact created.${uploadNotice(upload)}`)
         }
 
         editingId = null
@@ -502,6 +519,12 @@ export function createCustomerPage(
         elements.saveButton.disabled = false
       }
     })()
+  }
+
+  function uploadNotice(upload: { uploaded: number; failed: string[] } | null | undefined) {
+    if (!upload || (upload.uploaded === 0 && upload.failed.length === 0)) return ''
+    if (upload.failed.length === 0) return ` ${upload.uploaded} document(s) uploaded.`
+    return ` ${upload.uploaded} document(s) uploaded, ${upload.failed.length} failed. ${upload.failed[0]}`
   }
 
   function handleProfileChanged() {
@@ -547,6 +570,8 @@ export function createCustomerPage(
     openDetail,
     destroy() {
       list.destroy()
+      driveForm.destroy()
+      driveDetail.destroy()
       view?.removeEventListener('paynote:profile-changed', handleProfileChanged)
       elements.addButton.removeEventListener('click', openAdd)
       elements.emptyAdd?.removeEventListener('click', openAdd)

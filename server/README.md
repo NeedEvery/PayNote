@@ -18,6 +18,14 @@ npm run server:dev # API only (http://127.0.0.1:8787)
 npm run dev:full   # UI + API together (UI on 5173, API on 8787)
 ```
 
+## Bootstrap admin
+
+```sh
+npm run admin:bootstrap
+```
+
+Creates an admin if none exists (default `admin@paynote.local`, random password printed once). Override with `--email=... --name=... --password=...`; use `--force` to create another admin.
+
 ## Docker
 
 ```sh
@@ -102,6 +110,30 @@ There is no offline↔self-hosted sync. `/api/sync/pull` and the unused
 - SQLite DB: `PAYNOTE_DB_PATH` (default `./data/paynote.sqlite`).
 - Automatic backups: set `PAYNOTE_BACKUP_DIR` and `PAYNOTE_BACKUP_KEY`. Backups are written as AES-256-GCM encrypted (`.json.enc`) files, one per workspace/profile, on startup and on the configured interval. Without `PAYNOTE_BACKUP_KEY` the scheduler refuses to write (never writes plaintext PII). Manual DB-native snapshot: `POST /api/admin/backup` (admin only).
 - Admin allowlist: `PAYNOTE_ADMIN_EMAILS=you@example.com,ops@example.com` (comma-separated). Leave unset to disable admin endpoints.
+
+## Google Drive integration (optional)
+
+Full setup and usage guide: [Google Drive integration setup](../docs/google-drive-setup.md).
+
+PayNote can store document bytes in each signed-in user's own Google Drive. It
+uses OAuth 2.0 with PKCE and the minimum `drive.file` scope, keeps client secrets
+and tokens server-side, and encrypts refresh/access tokens at rest with
+`PAYNOTE_INTEGRATION_KEY`.
+
+Google Cloud setup:
+1. Enable the Google Drive API for a Cloud project.
+2. Configure the OAuth consent screen (Internal, or test users for testing).
+3. Create an OAuth client ID of type **Web application**.
+4. Add the exact callback URL, for example `https://paynote.example.com/api/integrations/google/callback`.
+5. Set `PAYNOTE_GOOGLE_CLIENT_ID`, `PAYNOTE_GOOGLE_CLIENT_SECRET`,
+   `PAYNOTE_GOOGLE_REDIRECT_URI`, and `PAYNOTE_INTEGRATION_KEY` on the API server.
+6. Restart the server. Migration v9 creates `google_drive_connections` and
+   `documents` automatically at startup; no separate migration command is needed.
+
+Users connect from **Settings → Integrations → Google Drive**. PayNote creates
+`PayNote/Business/...` and `PayNote/Individual/...` folders in the connected
+Drive. OAuth tokens are never exposed to browser JavaScript, and document files
+are never made public. Backups include document metadata but never OAuth tokens.
 
 ## GitHub Pages frontend (split-origin)
 

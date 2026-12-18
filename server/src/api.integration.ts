@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import { createPaynoteServer } from './index.ts'
 
 const dbPath = './.tmp-api-integration.sqlite'
@@ -7,11 +8,66 @@ for (const f of [dbPath, dbPath + '-wal', dbPath + '-shm']) {
   try { fs.rmSync(f, { force: true }) } catch {}
 }
 
+let folderSeq = 0
+let fileSeq = 0
+const fakeGoogle = createServer(async (req, res) => {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  const send = (status: number, body: unknown, type = 'application/json') => {
+    res.writeHead(status, { 'content-type': type })
+    res.end(typeof body === 'string' ? body : JSON.stringify(body))
+  }
+  if (url.pathname === '/token') {
+    send(200, { access_token: 'fake-access', refresh_token: 'fake-refresh', expires_in: 3600, scope: 'https://www.googleapis.com/auth/drive.file openid email profile' })
+    return
+  }
+  if (url.pathname === '/userinfo') {
+    send(200, { sub: 'google-sub-1', email: 'drive-owner@example.com' })
+    return
+  }
+  if (url.pathname === '/drive/v3/files' && req.method === 'GET') {
+    send(200, { files: [] })
+    return
+  }
+  if (url.pathname === '/drive/v3/files' && req.method === 'POST') {
+    folderSeq += 1
+    send(200, { id: `folder-${folderSeq}`, name: 'folder', mimeType: 'application/vnd.google-apps.folder' })
+    return
+  }
+  if (url.pathname === '/upload/drive/v3/files' && req.method === 'POST') {
+    for await (const _chunk of req) { /* drain */ }
+    fileSeq += 1
+    send(200, { id: `file-${fileSeq}`, name: 'uploaded', mimeType: 'text/plain', size: '10' })
+    return
+  }
+  const fileMatch = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/)
+  if (fileMatch && req.method === 'GET') {
+    send(200, 'hello drive', 'text/plain')
+    return
+  }
+  if (fileMatch && req.method === 'DELETE') {
+    res.writeHead(204)
+    res.end()
+    return
+  }
+  send(404, { error: 'not found' })
+})
+await new Promise<void>((resolve) => fakeGoogle.listen(0, '127.0.0.1', () => resolve()))
+const googleAddr = fakeGoogle.address()
+const googlePort = typeof googleAddr === 'object' && googleAddr ? googleAddr.port : 0
+const googleBase = `http://127.0.0.1:${googlePort}`
+process.env.PAYNOTE_GOOGLE_CLIENT_ID = 'test-client'
+process.env.PAYNOTE_GOOGLE_CLIENT_SECRET = 'test-secret'
+process.env.PAYNOTE_GOOGLE_TOKEN_BASE = googleBase
+process.env.PAYNOTE_GOOGLE_API_BASE = googleBase
+process.env.PAYNOTE_GOOGLE_USERINFO_URL = `${googleBase}/userinfo`
+process.env.PAYNOTE_INTEGRATION_KEY = 'integration-test-key-change-me'
+
 const app = createPaynoteServer({ port: 0, dbPath })
 await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', () => resolve()))
 const addr = app.server.address()
 const port = typeof addr === 'object' && addr ? addr.port : 0
 const base = `http://127.0.0.1:${port}`
+process.env.PAYNOTE_GOOGLE_REDIRECT_URI = `${base}/api/integrations/google/callback`
 
 let cookie = ''
 function captureCookie(res: Response) {
@@ -332,9 +388,107 @@ try {
   assert.match(crossOriginCookie, /Secure/)
   delete process.env.PAYNOTE_CORS_ORIGIN
 
+  const driveStatusBefore = await get('/api/integrations/google/status')
+  const driveStatusBeforeText = await driveStatusBefore.text()
+  const driveStatusBeforePayload = JSON.parse(driveStatusBeforeText) as any
+  assert.equal(driveStatusBefore.status, 200)
+  assert.equal(driveStatusBeforePayload.configured, true)
+  assert.equal(driveStatusBeforePayload.connection.connected, false)
+
+  const startRes = await post('/api/integrations/google/connect/start', { profile: 'business', redirect: '/#/settings' })
+  assert.equal(startRes.status, 200)
+  const startUrl = new URL(((await startRes.json()) as any).url)
+  const oauthState = startUrl.searchParams.get('state') ?? ''
+  assert.ok(oauthState)
+  assert.equal(startUrl.searchParams.get('scope'), 'https://www.googleapis.com/auth/drive.file openid email profile')
+
+  const callbackRes = await fetch(`${base}/api/integrations/google/callback?code=fake-code&state=${encodeURIComponent(oauthState)}`, {
+    headers: { cookie: ownerCookie },
+    redirect: 'manual',
+  })
+  assert.equal(callbackRes.status, 302)
+
+  const driveStatusAfter = await get('/api/integrations/google/status')
+  const driveStatusAfterPayload = await driveStatusAfter.json() as any
+  assert.equal(driveStatusAfterPayload.connection.connected, true)
+  assert.equal(driveStatusAfterPayload.connection.email, 'drive-owner@example.com')
+  assert.ok(driveStatusAfterPayload.connection.rootFolderId)
+
+  const ownerMe = await fetch(`${base}/api/auth/me`, { headers: { cookie: ownerCookie } }).then((r) => r.json()) as any
+  const encrypted = app.db.prepare('SELECT refresh_token_encrypted, access_token_encrypted FROM google_drive_connections WHERE workspace_id=?').get(ownerMe.user.id) as any
+  assert.ok(encrypted?.refresh_token_encrypted)
+  assert.ok(!JSON.stringify(encrypted).includes('fake-refresh'))
+  assert.ok(!JSON.stringify(encrypted).includes('fake-access'))
+
+  const upload = new FormData()
+  upload.set('profile', 'business')
+  upload.set('relatedRecordType', 'receipt')
+  upload.set('relatedRecordId', customerId)
+  upload.set('file', new Blob(['hello drive'], { type: 'text/plain' }), 'receipt.txt')
+  const uploadRes = await fetch(`${base}/api/documents/upload`, { method: 'POST', headers: { cookie: ownerCookie }, body: upload })
+  assert.equal(uploadRes.status, 200)
+  const uploaded = (await uploadRes.json()) as any
+  assert.equal(uploaded.document.status, 'ready')
+  assert.ok(uploaded.document.driveFileId)
+  const documentId = uploaded.document.id
+
+  const listRes = await fetch(`${base}/api/documents?profile=business&relatedRecordType=receipt`, { headers: { cookie: ownerCookie } })
+  assert.equal(listRes.status, 200)
+  assert.equal(((await listRes.json()) as any).documents.length, 1)
+
+  const contentRes = await fetch(`${base}/api/documents/${documentId}/content?profile=business`, { headers: { cookie: ownerCookie } })
+  assert.equal(contentRes.status, 200)
+  assert.equal(await contentRes.text(), 'hello drive')
+  assert.match(contentRes.headers.get('content-disposition') ?? '', /attachment/)
+
+  const badProfileRes = await fetch(`${base}/api/documents/${documentId}?profile=individual`, { headers: { cookie: ownerCookie } })
+  assert.equal(badProfileRes.ok, false)
+
+  const replace = new FormData()
+  replace.set('profile', 'business')
+  replace.set('file', new Blob(['replaced drive'], { type: 'text/plain' }), 'updated.txt')
+  const replaceRes = await fetch(`${base}/api/documents/${documentId}`, { method: 'POST', headers: { cookie: ownerCookie }, body: replace })
+  assert.equal(replaceRes.status, 200)
+  const replaced = (await replaceRes.json()) as any
+  assert.equal(replaced.document.fileName, 'updated.txt')
+
+  const noConfirmRes = await fetch(`${base}/api/documents/${documentId}?profile=business`, { method: 'DELETE', headers: { cookie: ownerCookie } })
+  assert.equal(noConfirmRes.ok, false)
+  const deleteRes = await fetch(`${base}/api/documents/${documentId}?profile=business&confirm=1`, { method: 'DELETE', headers: { cookie: ownerCookie } })
+  assert.equal(deleteRes.status, 200)
+  const afterDelete = await fetch(`${base}/api/documents?profile=business`, { headers: { cookie: ownerCookie } }).then((r) => r.json()) as any
+  assert.equal(afterDelete.documents.length, 0)
+
+  const secondUserRes = await fetch(`${base}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'drive-other@example.com', password: 'pass12345' }),
+  })
+  assert.equal(secondUserRes.status, 201)
+  const secondCookie = (secondUserRes.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+  const crossUserDoc = await fetch(`${base}/api/documents?profile=business`, { headers: { cookie: secondCookie } }).then((r) => r.json()) as any
+  assert.equal(crossUserDoc.documents.length, 0)
+
+  const badMime = new FormData()
+  badMime.set('profile', 'business')
+  badMime.set('file', new Blob(['<script>alert(1)</script>'], { type: 'text/html' }), 'bad.html')
+  const badMimeRes = await fetch(`${base}/api/documents/upload`, { method: 'POST', headers: { cookie: ownerCookie }, body: badMime })
+  assert.equal(badMimeRes.ok, false)
+
+  const disconnectRes = await fetch(`${base}/api/integrations/google/disconnect`, { method: 'POST', headers: { cookie: ownerCookie } })
+  assert.equal(disconnectRes.status, 200)
+  const disconnectedUpload = new FormData()
+  disconnectedUpload.set('profile', 'business')
+  disconnectedUpload.set('file', new Blob(['offline'], { type: 'text/plain' }), 'offline.txt')
+  const disconnectedRes = await fetch(`${base}/api/documents/upload`, { method: 'POST', headers: { cookie: ownerCookie }, body: disconnectedUpload })
+  assert.equal(disconnectedRes.status, 409)
+  const failedDocs = await fetch(`${base}/api/documents?profile=business`, { headers: { cookie: ownerCookie } }).then((r) => r.json()) as any
+  assert.ok(failedDocs.documents.some((doc: any) => doc.status === 'failed'))
+
   console.log('api integration ok')
 } finally {
   await new Promise<void>((resolve) => app.server.close(() => resolve()))
+  await new Promise<void>((resolve) => fakeGoogle.close(() => resolve()))
   app.db.close()
   for (const f of [dbPath, dbPath + '-wal', dbPath + '-shm']) {
     try { fs.rmSync(f, { force: true }) } catch {}

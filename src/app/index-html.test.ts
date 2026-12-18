@@ -106,6 +106,7 @@ describe('index.html shell', () => {
       'settings-branding',
       'settings-transactions',
       'settings-tax',
+      'settings-integrations',
       'settings-appearance',
     ]
 
@@ -220,6 +221,10 @@ describe('index.html shell', () => {
       'nav-backdrop',
       'nav-drawer-close',
       'icon-menu',
+      'id="admin-nav"',
+      'data-admin-nav-toggle',
+      'aria-controls="admin-nav"',
+      'data-admin-nav-close',
     ]) {
       expect(indexHtml).toContain(marker)
     }

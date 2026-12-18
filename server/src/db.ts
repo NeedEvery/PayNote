@@ -395,6 +395,68 @@ function migrate(db: DatabaseSync): void {
           )`,
       ],
     },
+    {
+      version: 9,
+      name: 'google_drive_documents',
+      sql: [
+        `CREATE TABLE IF NOT EXISTS google_drive_connections (
+          workspace_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          provider TEXT NOT NULL DEFAULT 'google_drive',
+          google_subject TEXT,
+          google_email TEXT,
+          scopes TEXT NOT NULL DEFAULT '',
+          refresh_token_encrypted TEXT,
+          access_token_encrypted TEXT,
+          access_token_expires_at TEXT,
+          root_folder_id TEXT,
+          folder_map_json TEXT NOT NULL DEFAULT '{}',
+          status TEXT NOT NULL DEFAULT 'disconnected',
+          last_error TEXT,
+          connected_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`,
+        `CREATE TABLE IF NOT EXISTS documents (
+          id TEXT PRIMARY KEY,
+          workspace_id TEXT NOT NULL DEFAULT 'default',
+          profile TEXT NOT NULL DEFAULT 'business',
+          related_record_type TEXT NOT NULL DEFAULT 'other',
+          related_record_id TEXT,
+          provider TEXT NOT NULL DEFAULT 'google_drive',
+          drive_file_id TEXT,
+          drive_folder_id TEXT,
+          file_name TEXT NOT NULL,
+          mime_type TEXT NOT NULL,
+          file_size INTEGER NOT NULL DEFAULT 0,
+          checksum_sha256 TEXT,
+          status TEXT NOT NULL DEFAULT 'uploading',
+          error_message TEXT,
+          uploaded_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+          uploaded_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT
+        )`,
+        'CREATE INDEX IF NOT EXISTS idx_documents_workspace_profile_related ON documents(workspace_id, profile, related_record_type, related_record_id)',
+        'CREATE INDEX IF NOT EXISTS idx_documents_workspace_drive_file ON documents(workspace_id, drive_file_id)',
+        'CREATE INDEX IF NOT EXISTS idx_documents_workspace_status ON documents(workspace_id, profile, status, created_at)',
+      ],
+    },
+    {
+      version: 10,
+      name: 'google_drive_admin_config',
+      sql: [
+        `CREATE TABLE IF NOT EXISTS google_drive_config (
+          provider TEXT PRIMARY KEY,
+          client_id TEXT NOT NULL,
+          client_secret_encrypted TEXT NOT NULL,
+          redirect_uri TEXT NOT NULL,
+          scope TEXT NOT NULL DEFAULT 'https://www.googleapis.com/auth/drive.file',
+          updated_at TEXT NOT NULL,
+          updated_by_user_id TEXT
+        )`,
+      ],
+    },
   ]
 
   for (const migration of migrations) {

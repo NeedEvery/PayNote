@@ -45,6 +45,7 @@ import {
   RECEIPT_DOCUMENT_LABELS,
 } from '../domain/receipt-direction.ts'
 import { canonicalPath } from './navigation.ts'
+import { createDriveAttachments } from './drive-attachments.ts'
 import { createReceiptForm, type ReceiptFormController } from './receipt-form.ts'
 import {
   renderReceiptSheet,
@@ -225,6 +226,14 @@ export function createReceiptPage(
 ): ReceiptPageController {
   const view = doc.defaultView
   const elements = queryElements(doc)
+  const driveForm = createDriveAttachments(doc, {
+    root: elements.formPanel.querySelector<HTMLElement>('[data-drive-attachments]'),
+    recordType: 'receipt',
+  })
+  const driveDetail = createDriveAttachments(doc, {
+    root: elements.detailPanel.querySelector<HTMLElement>('[data-drive-attachments]'),
+    recordType: 'receipt',
+  })
   const get = deps.get ?? receiptService.getReceipt
   const create = deps.create ?? receiptService.createReceipt
   const update = deps.update ?? receiptService.updateReceipt
@@ -268,6 +277,7 @@ export function createReceiptPage(
     createCustomer: deps.createCustomer ?? customerService.createCustomer,
     createProperty: deps.createProperty ?? propertyService.createProperty,
     loadTaxConfig,
+    driveAttachments: driveForm,
     onCreate: create,
     onUpdate: update,
     onSaved: (message) => {
@@ -672,6 +682,7 @@ export function createReceiptPage(
       detailId = receipt.id
       detailReceipt = receipt
       renderDetail(receipt)
+      void driveDetail.show(receipt.id)
       showView('detail')
       elements.detailNumber.focus?.()
     } catch (error) {
@@ -898,6 +909,8 @@ export function createReceiptPage(
     destroy() {
       list.destroy()
       form.destroy()
+      driveForm.destroy()
+      driveDetail.destroy()
       view?.removeEventListener('hashchange', handleRouteChange)
       view?.removeEventListener('paynote:data-changed', handleDataChanged)
       view?.removeEventListener('paynote:profile-changed', handleProfileChanged)

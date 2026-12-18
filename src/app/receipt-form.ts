@@ -45,6 +45,8 @@ import { amountInWords } from '../domain/words.ts'
 import type { CustomerLoader } from '../services/customers.ts'
 import type { PropertyLoader } from '../services/properties.ts'
 import { getAppPreferences } from '../services/preferences.ts'
+
+import type { DriveAttachmentsController } from './drive-attachments.ts'
 import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
 
 import {
@@ -77,6 +79,7 @@ export interface ReceiptFormDeps {
   onSaved?: (message: string) => void
   onCancel?: () => void
   loadTaxConfig?: () => Promise<CountryTaxConfig>
+  driveAttachments?: Pick<DriveAttachmentsController, 'prepare' | 'uploadPending' | 'show' | 'clearPending'>
 }
 
 export interface ReceiptFormController {
@@ -1066,6 +1069,7 @@ export function createReceiptForm(
     }
 
     dirty = false
+    void deps.driveAttachments?.prepare()
     focusFirstField(doc, 'receiptType', 'receipt')
   }
 
@@ -1152,6 +1156,7 @@ export function createReceiptForm(
     elements.customer.value = receipt.customerId ?? ''
     elements.property.value = receipt.propertyId ?? ''
     dirty = false
+    void deps.driveAttachments?.show(receipt.id)
     focusFirstField(doc, 'receiptType', 'receipt')
   }
 
@@ -1274,7 +1279,11 @@ export function createReceiptForm(
             throw new Error('The transaction could not be saved.')
           }
 
-          deps.onSaved?.(`Transaction ${updated.receiptNumber} updated.`)
+          const upload = await deps.driveAttachments?.uploadPending(updated.id)
+          const suffix = upload && upload.failed.length > 0
+            ? ` ${upload.uploaded} document(s) uploaded, ${upload.failed.length} failed.`
+            : ''
+          deps.onSaved?.(`Transaction ${updated.receiptNumber} updated.${suffix ?? ''}`)
         } else {
           const created = await deps.onCreate?.(input)
 
@@ -1282,7 +1291,11 @@ export function createReceiptForm(
             throw new Error('The transaction could not be saved.')
           }
 
-          deps.onSaved?.(`Transaction ${created.receiptNumber} created.`)
+          const upload = await deps.driveAttachments?.uploadPending(created.id)
+          const suffix = upload && upload.failed.length > 0
+            ? ` ${upload.uploaded} document(s) uploaded, ${upload.failed.length} failed.`
+            : ''
+          deps.onSaved?.(`Transaction ${created.receiptNumber} created.${suffix ?? ''}`)
         }
 
         clearReceiptDraft()

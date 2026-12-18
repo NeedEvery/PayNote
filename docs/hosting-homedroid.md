@@ -115,6 +115,7 @@ responses are never served from the app cache.
 
 ## Notes
 
+- Google Drive integration setup and usage: [Google Drive integration setup](google-drive-setup.md).
 - Offline mode keeps data in each browser. Self-hosted mode stores it in the
   server SQLite database, scoped to each signed-in user.
 - `scripts/serve.mjs` falls back to `index.html` for extensionless routes, so

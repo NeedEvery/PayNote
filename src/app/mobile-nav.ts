@@ -1,7 +1,14 @@
-export function setupMobileNav(doc: Document = document): () => void {
-  const root = doc.querySelector<HTMLElement>('[data-user-shell]')
-  const toggle = doc.querySelector<HTMLButtonElement>('[data-nav-toggle]')
-  const nav = doc.querySelector<HTMLElement>('#primary-nav')
+type MobileNavOptions = {
+  rootSelector: string
+  toggleSelector: string
+  closeSelector: string
+  navSelector: string
+}
+
+function setupShellMobileNav(doc: Document, options: MobileNavOptions): () => void {
+  const root = doc.querySelector<HTMLElement>(options.rootSelector)
+  const toggle = doc.querySelector<HTMLButtonElement>(options.toggleSelector)
+  const nav = doc.querySelector<HTMLElement>(options.navSelector)
 
   if (!root || !toggle) {
     return () => {}
@@ -9,7 +16,7 @@ export function setupMobileNav(doc: Document = document): () => void {
 
   const shell: HTMLElement = root
   const menuToggle: HTMLButtonElement = toggle
-  const closeTargets = [...doc.querySelectorAll<HTMLElement>('[data-nav-close]')]
+  const closeTargets = [...doc.querySelectorAll<HTMLElement>(options.closeSelector)]
   const closeButton = shell.querySelector<HTMLElement>('.nav-drawer-close')
 
   const isOpen = () => shell.hasAttribute('data-nav-open')
@@ -64,5 +71,25 @@ export function setupMobileNav(doc: Document = document): () => void {
     }
     nav?.removeEventListener('click', handleNavClick)
     doc.removeEventListener('keydown', handleKeydown)
+  }
+}
+
+export function setupMobileNav(doc: Document = document): () => void {
+  const cleanups = [
+    setupShellMobileNav(doc, {
+      rootSelector: '[data-user-shell]',
+      toggleSelector: '[data-nav-toggle]',
+      closeSelector: '[data-nav-close]',
+      navSelector: '#primary-nav',
+    }),
+    setupShellMobileNav(doc, {
+      rootSelector: '[data-admin-shell]',
+      toggleSelector: '[data-admin-nav-toggle]',
+      closeSelector: '[data-admin-nav-close]',
+      navSelector: '#admin-nav',
+    }),
+  ]
+  return () => {
+    for (const cleanup of cleanups) cleanup()
   }
 }

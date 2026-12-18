@@ -84,14 +84,16 @@ function fnv1aHex(value: string): string {
 }
 
 function backupChecksum(data: any): string {
-  return fnv1aHex(JSON.stringify({
+  const payload: any = {
     customers: data.customers,
     properties: data.properties,
     receipts: data.receipts,
     receiptCsv: data.receiptCsv,
     settings: data.settings,
     sequences: data.sequences,
-  }))
+  }
+  if (Array.isArray(data.documents) && data.documents.length > 0) payload.documents = data.documents
+  return fnv1aHex(JSON.stringify(payload))
 }
 
 const LEGACY_WORKSPACE = 'default'
@@ -1183,6 +1185,8 @@ export class ServerStore {
 
   deleteWorkspaceData(userId: string) {
     return this.db.transaction('IMMEDIATE', () => {
+      this.db.exec(`DELETE FROM documents WHERE workspace_id=?`, [userId])
+      this.db.exec(`DELETE FROM google_drive_connections WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM loan_payments WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM loans WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM transactions WHERE workspace_id=?`, [userId])
@@ -1200,6 +1204,7 @@ export class ServerStore {
 
   deleteAllData(ctx: StoreContext) {
     return this.db.transaction('IMMEDIATE', () => {
+      this.db.exec(`DELETE FROM documents WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM loan_payments WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM loans WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
@@ -1284,15 +1289,25 @@ export class ServerStore {
     }
     const settings = this.listSettings(ctx)
     const sequences = this.db.selectObjects(`SELECT year, direction, prefix, next_number as nextNumber, updated_at as updatedAt FROM receipt_sequences WHERE workspace_id=? AND profile=? ORDER BY year ASC, direction ASC`, [ctx.userId, ctx.profile])
-    const data = { customers, properties, receipts, receiptCsv: '', settings, sequences }
+    const documents = this.db.selectObjects(
+      `SELECT id, related_record_type as relatedRecordType, related_record_id as relatedRecordId, provider,
+              drive_file_id as driveFileId, drive_folder_id as driveFolderId, file_name as fileName,
+              mime_type as mimeType, file_size as fileSize, checksum_sha256 as checksumSha256, status,
+              error_message as errorMessage, uploaded_at as uploadedAt, created_at as createdAt,
+              updated_at as updatedAt, deleted_at as deletedAt
+       FROM documents WHERE workspace_id=? AND profile=? AND deleted_at IS NULL ORDER BY created_at DESC`,
+      [ctx.userId, ctx.profile],
+    )
+    const data: Record<string, unknown> = { customers, properties, receipts, receiptCsv: '', settings, sequences }
+    if (documents.length > 0) data.documents = documents
     return {
       manifest: {
         app: 'paynote',
         formatVersion: 1,
-        schemaVersion: 8,
+        schemaVersion: 9,
         createdAt: nowIso(),
         checksum: backupChecksum(data),
-        counts: { customers: customers.length, properties: properties.length, receipts: receipts.length, settings: settings.length },
+        counts: { customers: customers.length, properties: properties.length, receipts: receipts.length, settings: settings.length, documents: documents.length },
       },
       ...data,
     }
@@ -1361,6 +1376,7 @@ export class ServerStore {
       receiptCsv: typeof backup.receiptCsv === 'string' ? backup.receiptCsv : '',
       settings: Array.isArray(backup.settings) ? backup.settings : [],
       sequences: Array.isArray(backup.sequences) ? backup.sequences : [],
+      documents: Array.isArray(backup.documents) ? backup.documents : [],
     }
     if (backup.manifest?.checksum && String(backup.manifest.checksum) !== backupChecksum(data)) {
       throw new Error('This backup file appears damaged or altered (checksum mismatch).')
@@ -1377,6 +1393,7 @@ export class ServerStore {
         this.db.exec(`DELETE FROM customers WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
         this.db.exec(`DELETE FROM properties WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
         this.db.exec(`DELETE FROM settings WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+        this.db.exec(`DELETE FROM documents WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
         this.ensureSettings(ctx)
       }
       for (const c of data.customers) {
@@ -1432,7 +1449,17 @@ export class ServerStore {
           { bind: [ctx.userId, ctx.profile, Number(seq.year), direction, String(seq.prefix ?? (direction === 'paid' ? 'PV' : 'REC')), Math.max(1, Number(seq.nextNumber ?? 1)), String(seq.updatedAt ?? now)] },
         )
       }
-      return { customers: data.customers.length, properties: data.properties.length, receipts: data.receipts.length, settings: data.settings.length, mode }
+      for (const d of data.documents) {
+        if (!d?.id || !d?.fileName || !d?.mimeType) continue
+        const status = ['uploading','ready','failed','missing'].includes(String(d.status)) ? String(d.status) : 'missing'
+        this.db.exec(
+          `INSERT INTO documents (id,workspace_id,profile,related_record_type,related_record_id,provider,drive_file_id,drive_folder_id,file_name,mime_type,file_size,checksum_sha256,status,error_message,uploaded_at,created_at,updated_at,deleted_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(id) DO ${mode === 'merge' ? `UPDATE SET status=excluded.status,file_name=excluded.file_name,mime_type=excluded.mime_type,file_size=excluded.file_size,drive_file_id=excluded.drive_file_id,drive_folder_id=excluded.drive_folder_id,error_message=excluded.error_message,updated_at=excluded.updated_at WHERE documents.workspace_id=excluded.workspace_id AND documents.profile=excluded.profile` : 'NOTHING'}`,
+          { bind: [String(d.id), ctx.userId, ctx.profile, String(d.relatedRecordType ?? 'other'), d.relatedRecordId ?? null, String(d.provider ?? 'google_drive'), d.driveFileId ?? null, d.driveFolderId ?? null, String(d.fileName), String(d.mimeType), Math.max(0, Math.trunc(Number(d.fileSize ?? 0))), d.checksumSha256 ?? null, status, d.errorMessage ?? null, d.uploadedAt ?? null, String(d.createdAt ?? now), String(d.updatedAt ?? now), d.deletedAt ?? null] },
+        )
+      }
+      return { customers: data.customers.length, properties: data.properties.length, receipts: data.receipts.length, settings: data.settings.length, documents: data.documents.length, mode }
     })
   }
 }

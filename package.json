@@ -19,7 +19,7 @@
     "server:dev": "node --watch --experimental-strip-types server/src/index.ts",
     "server:smoke": "node --experimental-strip-types server/src/smoke.ts",
     "server:test": "node --experimental-strip-types server/src/api.integration.ts",
-    "admin:bootstrap": "node --experimental-strip-types scripts/admin-bootstrap.mjs",
+    "admin:bootstrap": "node --experimental-strip-types scripts/admin.mjs",
     "db:reset": "node scripts/db-reset.mjs",
 
     "typecheck": "tsc -b",

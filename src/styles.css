@@ -1056,6 +1056,102 @@ button {
   }
 }
 
+.drive-connection {
+  margin-bottom: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-subtle);
+  padding: 0.875rem 1rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.drive-connection strong {
+  color: var(--text);
+}
+
+.drive-permissions {
+  margin-bottom: 1rem;
+  border-left: 3px solid var(--brand-500);
+  padding-left: 0.875rem;
+}
+
+.drive-permissions strong {
+  font-size: 0.875rem;
+}
+
+.drive-permissions p {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.drive-actions,
+.drive-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.drive-actions {
+  margin-bottom: 1rem;
+}
+
+.drive-upload {
+  margin-bottom: 1.25rem;
+}
+
+.drive-upload .field {
+  min-width: 12rem;
+  flex: 1 1 14rem;
+}
+
+.drive-documents {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.drive-doc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.875rem;
+}
+
+.drive-doc-main {
+  min-width: 0;
+}
+
+.drive-doc-name {
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drive-doc-meta {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.drive-doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.drive-empty {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
 .spinner {
   display: inline-block;
   width: 0.875rem;
@@ -2768,6 +2864,42 @@ button {
 .admin-copy-row .input {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.field-hint-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-600);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-500) 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.button-link:hover {
+  color: var(--brand-700);
+  text-decoration-color: currentColor;
+}
+
+.button-link:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
 }
 
 .admin-signup-preview {
@@ -4841,6 +4973,25 @@ dialog.modal::backdrop {
   line-height: 1.5;
 }
 
+.admin-gdrive-guide-card {
+  width: min(42rem, 100%);
+  gap: 0.875rem;
+}
+
+.admin-gdrive-guide-card .admin-setup-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.admin-gdrive-guide-card .admin-setup-steps code {
+  overflow-wrap: anywhere;
+}
+
 .admin-reset-hint .icon {
   width: 1rem;
   height: 1rem;
@@ -4980,11 +5131,30 @@ dialog.modal::backdrop {
     padding: 0;
   }
 
-  .app[data-user-shell][data-nav-open] .nav-backdrop {
+  .app[data-user-shell][data-nav-open] .nav-backdrop,
+  .admin-app[data-nav-open] .nav-backdrop {
     display: block;
   }
 
-  .app[data-user-shell][data-nav-open] .sidebar {
+  .admin-app .sidebar {
+    display: none;
+    top: 0;
+    right: auto;
+    bottom: 0;
+    left: 0;
+    width: min(20rem, 85vw);
+    height: 100dvh;
+    border-top: 0;
+    border-right: 1px solid var(--border);
+    box-shadow: 8px 0 24px rgb(15 23 42 / 16%);
+    z-index: 60;
+    overflow-y: auto;
+    padding-bottom: 0;
+  }
+
+  .app[data-user-shell][data-nav-open] .sidebar,
+  .admin-app[data-nav-open] .sidebar {
+    display: block;
     top: 0;
     right: auto;
     bottom: 0;
@@ -4999,12 +5169,14 @@ dialog.modal::backdrop {
     animation: nav-drawer-in 160ms ease-out;
   }
 
-  .app[data-user-shell][data-nav-open] .sidebar .brand {
+  .app[data-user-shell][data-nav-open] .sidebar .brand,
+  .admin-app[data-nav-open] .sidebar .brand {
     display: flex;
     padding-right: 3.5rem;
   }
 
-  .app[data-user-shell][data-nav-open] .nav-drawer-close {
+  .app[data-user-shell][data-nav-open] .nav-drawer-close,
+  .admin-app[data-nav-open] .nav-drawer-close {
     position: absolute;
     top: 0.875rem;
     right: 0.875rem;
@@ -5012,7 +5184,8 @@ dialog.modal::backdrop {
     display: inline-flex;
   }
 
-  .app[data-user-shell][data-nav-open] .nav {
+  .app[data-user-shell][data-nav-open] .nav,
+  .admin-app[data-nav-open] .nav {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -5020,7 +5193,8 @@ dialog.modal::backdrop {
     padding: 0.5rem 0.75rem;
   }
 
-  .app[data-user-shell][data-nav-open] .nav-link {
+  .app[data-user-shell][data-nav-open] .nav-link,
+  .admin-app[data-nav-open] .nav-link {
     min-height: 2.75rem;
     flex-direction: row;
     justify-content: flex-start;
@@ -5032,16 +5206,19 @@ dialog.modal::backdrop {
     text-align: left;
   }
 
-  .app[data-user-shell][data-nav-open] .nav-link:not([data-nav-primary]) {
+  .app[data-user-shell][data-nav-open] .nav-link:not([data-nav-primary]),
+  .admin-app[data-nav-open] .nav-link:not([data-nav-primary]) {
     display: flex;
   }
 
-  .app[data-user-shell][data-nav-open] .nav-link .icon {
+  .app[data-user-shell][data-nav-open] .nav-link .icon,
+  .admin-app[data-nav-open] .nav-link .icon {
     width: 1.25rem;
     height: 1.25rem;
   }
 
-  .app[data-user-shell][data-nav-open] .nav-link span {
+  .app[data-user-shell][data-nav-open] .nav-link span,
+  .admin-app[data-nav-open] .nav-link span {
     white-space: nowrap;
   }
 
@@ -5056,6 +5233,10 @@ dialog.modal::backdrop {
 
   .app[data-user-shell] .content {
     padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+
+  .admin-app .content {
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
 
   .page {
@@ -5147,6 +5328,13 @@ dialog.modal::backdrop {
 
   .table-scroll::-webkit-scrollbar {
     display: none;
+  }
+
+  .card.table-scroll {
+    margin-inline: 0;
+    padding-inline: 1rem;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
   }
 
   .table {

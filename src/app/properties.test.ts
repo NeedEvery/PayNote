@@ -173,6 +173,13 @@ describe('Property list', () => {
       'Market Road',
       '03 Nov 2026',
     ])
+    expect(fixture.rows.children[0]?.children.map((cell) => cell.dataset.label)).toEqual([
+      'Property',
+      'Type',
+      'Number',
+      'Address',
+      'Updated',
+    ])
   })
 
   it('filters by type and sorts through the loader', async () => {
@@ -260,6 +267,7 @@ describe('Property list', () => {
     await controller.refresh()
 
     const actions = fixture.rows.children[0]?.children[5]
+    expect(actions?.dataset.label).toBe('Actions')
     expect(actions?.children).toHaveLength(1)
 
     actions?.children[0]?.click()

@@ -85,6 +85,7 @@ interface ReportElements {
   income: HTMLElement
   expense: HTMLElement
   net: HTMLElement
+  netCard: HTMLElement | null
   receivable: HTMLElement
   payable: HTMLElement
   charts: ChartCardElements[]
@@ -160,6 +161,7 @@ function queryElements(doc: Document): ReportElements {
     income: doc.querySelector<HTMLElement>('[data-report-income]')!,
     expense: doc.querySelector<HTMLElement>('[data-report-expense]')!,
     net: doc.querySelector<HTMLElement>('[data-report-net]')!,
+    netCard: doc.querySelector<HTMLElement>('[data-report-net-card]'),
     receivable: doc.querySelector<HTMLElement>('[data-report-receivable]')!,
     payable: doc.querySelector<HTMLElement>('[data-report-payable]')!,
     charts,
@@ -170,6 +172,7 @@ function queryElements(doc: Document): ReportElements {
   }
 
   for (const [name, value] of Object.entries(elements)) {
+    if (name === 'netCard') continue
     if (!value) {
       throw new Error(`Reports markup is incomplete: ${name}.`)
     }
@@ -531,13 +534,25 @@ export function createReports(
     elements.net.textContent = formatCurrency(value.netPaise)
     elements.receivable.textContent = formatCurrency(value.receivablePaise)
     elements.payable.textContent = formatCurrency(value.payablePaise)
+    if (elements.netCard) {
+      elements.netCard.classList.toggle('is-positive', value.netPaise > 0)
+      elements.netCard.classList.toggle('is-negative', value.netPaise < 0)
+    }
     renderBreakdowns(value)
 
     const range = describeRange(currentFilters)
+    const filterCount = [
+      currentFilters.receiptType,
+      currentFilters.status,
+      currentFilters.customerId,
+      currentFilters.propertyId,
+      currentFilters.search,
+    ].filter(Boolean).length
+    const filterLabel = filterCount > 0 ? ` · ${filterCount} filter${filterCount === 1 ? '' : 's'} applied` : ''
     elements.statusLine.textContent =
       value.receiptCount === 0
-        ? `No active transactions ${range}.`
-        : `${value.receiptCount} active transaction${value.receiptCount === 1 ? '' : 's'} ${range}.`
+        ? `No active transactions ${range}${filterLabel}.`
+        : `${value.receiptCount} active transaction${value.receiptCount === 1 ? '' : 's'} ${range}${filterLabel}.`
   }
 
   async function refresh(): Promise<void> {

@@ -130,6 +130,7 @@ export function createPropertyList(
   function createActions(property: Property): HTMLTableCellElement {
     const cell = doc.createElement('td')
     cell.className = 'table-cell-actions'
+    cell.dataset.label = 'Actions'
 
     function addAction(
       label: string,
@@ -172,22 +173,27 @@ export function createPropertyList(
 
       const name = doc.createElement('td')
       name.className = 'table-cell-primary'
+      name.dataset.label = 'Property'
       name.textContent = property.name
 
       const type = doc.createElement('td')
       type.className = 'table-cell-muted'
+      type.dataset.label = 'Type'
       type.textContent = formatLabel(property.propertyType)
 
       const number = doc.createElement('td')
       number.className = 'table-cell-muted'
+      number.dataset.label = 'Number'
       number.textContent = property.propertyNumber || '—'
 
       const address = doc.createElement('td')
       address.className = 'table-cell-muted'
+      address.dataset.label = 'Address'
       address.textContent = property.address || '—'
 
       const updated = doc.createElement('td')
       updated.className = 'table-cell-muted'
+      updated.dataset.label = 'Updated'
       updated.textContent = formatDate(property.updatedAt)
 
       row.append(name, type, number, address, updated)

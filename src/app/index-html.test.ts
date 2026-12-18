@@ -106,6 +106,7 @@ describe('index.html shell', () => {
       'settings-branding',
       'settings-transactions',
       'settings-tax',
+      'settings-integrations',
       'settings-appearance',
     ]
 

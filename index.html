@@ -1159,7 +1159,7 @@
 
                 <div data-receipt-payments-section>
                   <h3 class="section-heading">Payments</h3>
-                  <div class="table-scroll" data-receipt-payments-table>
+                  <div class="table-scroll" data-mobile-table data-receipt-payments-table>
                     <table class="table">
                       <caption class="sr-only">Transaction payments</caption>
                       <thead>
@@ -1217,7 +1217,7 @@
 
                 <div>
                   <h3 class="section-heading">Line items</h3>
-                  <div class="table-scroll" data-receipt-detail-items-table>
+                  <div class="table-scroll" data-mobile-table data-receipt-detail-items-table>
                     <table class="table">
                       <caption class="sr-only">Transaction line items</caption>
                       <thead>
@@ -1355,7 +1355,7 @@
                 Loading transactions…
               </p>
 
-              <div class="card table-scroll" data-receipt-table hidden>
+              <div class="card table-scroll" data-mobile-table data-receipt-table hidden>
                 <table class="table">
                   <caption class="sr-only">Transaction history</caption>
                   <thead>
@@ -1447,7 +1447,7 @@
                   <label class="field finance-filter"><span class="field-label">Account</span><input class="input" type="text" placeholder="Any account" data-income-account-filter list="account-options"></label>
                 </div>
                 <p class="form-error" data-income-msg hidden></p>
-                <div class="table-wrap">
+                <div class="table-wrap" data-mobile-table>
                   <table class="data-table finance-table">
                     <thead><tr><th>Date</th><th>Category</th><th>Contact</th><th>Account</th><th class="align-right">Amount</th><th>Method</th><th>Source</th><th class="align-right">Actions</th></tr></thead>
                     <tbody data-income-rows><tr class="table-empty-row"><td colspan="8">No income records yet.</td></tr></tbody>
@@ -1544,7 +1544,7 @@
                   <label class="field finance-filter"><span class="field-label">Account</span><input class="input" type="text" placeholder="Any account" data-expense-account-filter list="account-options"></label>
                 </div>
                 <p class="form-error" data-expense-msg hidden></p>
-                <div class="table-wrap">
+                <div class="table-wrap" data-mobile-table>
                   <table class="data-table finance-table">
                     <thead><tr><th>Date</th><th>Category</th><th>Contact</th><th>Account</th><th class="align-right">Amount</th><th>Method</th><th>Source</th><th class="align-right">Actions</th></tr></thead>
                     <tbody data-expense-rows><tr class="table-empty-row"><td colspan="8">No expense records yet.</td></tr></tbody>
@@ -1813,7 +1813,7 @@
                   <button class="dialog-close" type="button" data-account-history-close aria-label="Close account history"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <p class="form-error" data-account-history-msg role="alert" hidden></p>
-                <div class="table-wrap">
+                <div class="table-wrap" data-mobile-table>
                   <table class="data-table finance-table">
                     <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Details</th><th class="align-right">Amount</th></tr></thead>
                     <tbody data-account-history-rows><tr class="table-empty-row"><td colspan="5">No transactions for this account.</td></tr></tbody>
@@ -1825,7 +1825,7 @@
 
 <section class="page" id="page-loans" data-route="/loans" aria-labelledby="loans-title" hidden>
             <div class="page-header page-header-row"><div><p class="page-overline">Receivables &amp; Payables</p><h1 class="page-title" id="loans-title">Loans</h1><p class="page-description">Track money lent, borrowed, and repayments.</p></div><div class="page-actions"><button class="button button-primary" type="button" data-loan-new><span>Add loan</span></button></div></div>
-            <div class="card"><div class="card-content"><p class="form-hint" data-loan-msg hidden></p><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Type</th><th>Contact</th><th>Principal</th><th>Outstanding</th><th>Status</th><th></th></tr></thead><tbody data-loan-rows><tr class="table-empty-row"><td colspan="7">No loan records yet.</td></tr></tbody></table></div></div></div>
+            <div class="card"><div class="card-content"><p class="form-hint" data-loan-msg hidden></p><div class="table-wrap" data-mobile-table><table class="data-table"><thead><tr><th>Date</th><th>Type</th><th>Contact</th><th>Principal</th><th>Outstanding</th><th>Status</th><th></th></tr></thead><tbody data-loan-rows><tr class="table-empty-row"><td colspan="7">No loan records yet.</td></tr></tbody></table></div></div></div>
             <dialog class="modal" data-loan-dialog><form class="form" data-loan-form method="dialog"><h2 class="card-title">Loan</h2><div class="form-grid"><label class="field"><span class="field-label">Direction</span><select class="input" name="direction"><option value="lent">Lent (receivable)</option><option value="borrowed">Borrowed (payable)</option></select></label><label class="field"><span class="field-label">Contact</span><select class="input" name="contactId" data-loan-contact><option value="">None</option></select></label><label class="field"><span class="field-label">Principal amount</span><input class="input" name="amount" type="number" min="0" step="0.01" required></label><label class="field"><span class="field-label">Start date</span><input class="input" name="startDate" type="date" required data-loan-date></label><label class="field"><span class="field-label">Due date</span><input class="input" name="dueDate" type="date"></label><label class="field"><span class="field-label">Status</span><select class="input" name="status"><option value="active">Active</option><option value="repaid">Repaid</option><option value="defaulted">Defaulted</option></select></label></div><label class="field"><span class="field-label">Notes</span><textarea class="input" name="notes" rows="2"></textarea></label><div class="form-actions"><button class="button button-primary" type="submit">Save</button><button class="button button-secondary" type="button" data-loan-cancel>Cancel</button></div></form></dialog>
           </section>
 <section
@@ -1998,7 +1998,7 @@
                       </div>
                 <div>
                   <h3 class="section-heading">Recent transactions</h3>
-                  <div class="table-scroll">
+                  <div class="table-scroll" data-mobile-table>
                     <table class="table">
                       <caption class="sr-only">Recent transactions for this contact</caption>
                       <thead>
@@ -2095,7 +2095,7 @@
                 Loading contacts…
               </p>
 
-              <div class="card table-scroll" data-customer-table hidden>
+              <div class="card table-scroll" data-mobile-table data-customer-table hidden>
                 <table class="table">
                   <caption class="sr-only">Contacts</caption>
                   <thead>
@@ -2333,7 +2333,7 @@
                       </div>
                 <div>
                   <h3 class="section-heading">Recent transactions</h3>
-                  <div class="table-scroll">
+                  <div class="table-scroll" data-mobile-table>
                     <table class="table">
                       <caption class="sr-only">Recent transactions for this property</caption>
                       <thead>
@@ -2427,7 +2427,7 @@
                 Loading properties…
               </p>
 
-              <div class="card table-scroll" data-property-table hidden>
+              <div class="card table-scroll" data-mobile-table data-property-table hidden>
                 <table class="table">
                   <caption class="sr-only">Properties</caption>
                   <thead>
@@ -2489,221 +2489,110 @@
             aria-labelledby="reports-title"
             hidden
           >
-            <div class="page-header">
-              <div>
-                <h1 class="page-title" id="reports-title">Reports</h1>
-                <p class="page-description">
-                  Review transactions by period, category, contact, and property.
-                </p>
-              </div>
-              <div class="page-actions">
-                <button class="button button-secondary" type="button" data-report-export>
-                  Export CSV
-                </button>
-                <button class="button button-secondary" type="button" data-report-print>
-                  Print / PDF
-                </button>
-              </div>
-            </div>
-
-            <div class="card form-card reports-card" data-reports>
-              <div class="list-toolbar list-toolbar-wrap" role="search">
-                <label class="field">
-                  <span class="field-label">Period</span>
-                  <select class="input" data-report-preset>
-                    <option value="today">Today</option>
-                    <option value="week">This week</option>
-                    <option value="month" selected>This month</option>
-                    <option value="year">This year</option>
-                    <option value="all">All time</option>
-                    <option value="custom">Custom range</option>
-                  </select>
-                </label>
-                <label class="field">
-                  <span class="field-label">From</span>
-                  <input class="input" type="date" data-report-from />
-                </label>
-                <label class="field">
-                  <span class="field-label">To</span>
-                  <input class="input" type="date" data-report-to />
-                </label>
-                <label class="field">
-                  <span class="field-label">Category</span>
-                  <select class="input" data-report-category></select>
-                </label>
-                <label class="field">
-                  <span class="field-label">Status</span>
-                  <select class="input" data-report-status></select>
-                </label>
-                <label class="field">
-                  <span class="field-label">Contact</span>
-                  <select class="input" data-report-customer></select>
-                </label>
-                <label class="field">
-                  <span class="field-label">Property</span>
-                  <select class="input" data-report-property></select>
-                </label>
-                <label class="field field-grow">
-                  <span class="field-label">Search</span>
-                  <input class="input" type="search" placeholder="Number, notes, contact" data-report-search />
-                </label>
-                <div class="field field-actions">
-                  <button class="button button-small button-primary" type="button" data-report-apply>
-                    Apply
-                  </button>
-                  <button class="button button-small button-secondary" type="button" data-report-clear>
-                    Reset
-                  </button>
-                </div>
-              </div>
-
-              <p class="list-status" data-report-status-line aria-live="polite">Loading report…</p>
-
-              <div class="stat-grid">
-                <div class="stat">
-                  <span class="stat-value" data-report-total>₹0.00</span>
-                  <span class="stat-label">Total collected</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-value" data-report-count>0</span>
-                  <span class="stat-label">Transactions</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-value" data-report-average>₹0.00</span>
-                  <span class="stat-label">Average transaction</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-value" data-report-cancelled>0</span>
-                  <span class="stat-label">Cancelled transactions</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-value" data-report-income>₹0.00</span>
-                  <span class="stat-label">Income received</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-value" data-report-expense>₹0.00</span>
-                  <span class="stat-label">Expenses paid</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-value" data-report-net>₹0.00</span>
-                  <span class="stat-label">Net</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-value" data-report-receivable>₹0.00</span>
-                  <span class="stat-label">Receivable</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-value" data-report-payable>₹0.00</span>
-                  <span class="stat-label">Payable</span>
-                </div>
-              </div>
-
-              <div class="report-chart-card">
-                <div class="report-chart-header">
-                  <div>
-                    <h2 class="section-heading" data-report-chart-title>Income vs expense</h2>
-                    <p class="field-hint" data-report-chart-description>Monthly income received and expenses paid.</p>
-                  </div>
-                  <label class="field report-chart-control">
-                    <span class="field-label">Chart</span>
-                    <select class="input" data-report-chart-type>
-                      <option value="cashflow">Income vs expense</option>
-                      <option value="collections">Collections by month</option>
-                      <option value="category">By category</option>
-                      <option value="payment">By payment method</option>
-                    </select>
-                  </label>
-                </div>
-                <div class="chart-legend" data-report-chart-legend hidden></div>
-                <div class="chart chart-grouped" data-report-chart role="img" aria-label="Monthly income and expense chart"></div>
-                <p class="list-status" data-report-chart-empty hidden>No income or expense activity in this range.</p>
-              </div>
-
-              <div class="report-grid">
-                <div class="report-block">
-                  <h2 class="section-heading">By day</h2>
-                  <div class="table-scroll" data-report-table="day">
-                    <table class="table">
-                      <thead><tr><th scope="col">Day</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
-                      <tbody data-report-rows="day"></tbody>
-                    </table>
-                  </div>
-                  <p class="list-status" data-report-empty="day" hidden>No daily activity.</p>
-                </div>
-                <div class="report-block">
-                  <h2 class="section-heading">By month</h2>
-                  <div class="table-scroll" data-report-table="month">
-                    <table class="table">
-                      <thead><tr><th scope="col">Month</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
-                      <tbody data-report-rows="month"></tbody>
-                    </table>
-                  </div>
-                  <p class="list-status" data-report-empty="month" hidden>No monthly activity.</p>
-                </div>
-                <div class="report-block">
-                  <h2 class="section-heading">By year</h2>
-                  <div class="table-scroll" data-report-table="year">
-                    <table class="table">
-                      <thead><tr><th scope="col">Year</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
-                      <tbody data-report-rows="year"></tbody>
-                    </table>
-                  </div>
-                  <p class="list-status" data-report-empty="year" hidden>No yearly activity.</p>
-                </div>
-                <div class="report-block">
-                  <h2 class="section-heading">By category</h2>
-                  <div class="table-scroll" data-report-table="category">
-                    <table class="table">
-                      <thead><tr><th scope="col">Category</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
-                      <tbody data-report-rows="category"></tbody>
-                    </table>
-                  </div>
-                  <p class="list-status" data-report-empty="category" hidden>No category activity.</p>
-                </div>
-                <div class="report-block">
-                  <h2 class="section-heading">By payment method</h2>
-                  <div class="table-scroll" data-report-table="payment">
-                    <table class="table">
-                      <thead><tr><th scope="col">Method</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
-                      <tbody data-report-rows="payment"></tbody>
-                    </table>
-                  </div>
-                  <p class="list-status" data-report-empty="payment" hidden>No payment activity.</p>
-                </div>
-                <div class="report-block">
-                  <h2 class="section-heading">By contact</h2>
-                  <div class="table-scroll" data-report-table="customer">
-                    <table class="table">
-                      <thead><tr><th scope="col">Contact</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
-                      <tbody data-report-rows="customer"></tbody>
-                    </table>
-                  </div>
-                  <p class="list-status" data-report-empty="customer" hidden>No contact activity.</p>
-                </div>
-                <div class="report-block">
-                  <h2 class="section-heading">By property</h2>
-                  <div class="table-scroll" data-report-table="property">
-                    <table class="table">
-                      <thead><tr><th scope="col">Property</th><th scope="col">Transactions</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
-                      <tbody data-report-rows="property"></tbody>
-                    </table>
-                  </div>
-                  <p class="list-status" data-report-empty="property" hidden>No property activity.</p>
-                </div>
-              </div>
-
-              <div class="card error-card" data-report-error role="alert" hidden>
-                <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
+            <div data-reports class="reports-shell">
+              <div class="page-header reports-page-header">
                 <div>
-                  <h2 class="card-title">Could not load report</h2>
-                  <p class="card-description" data-report-error-message></p>
-                  <button class="button button-secondary" type="button" data-report-retry>Try again</button>
+                  <p class="eyebrow">Insights</p>
+                  <h1 class="page-title" id="reports-title">Reports</h1>
+                  <p class="page-description">Track cashflow, collections, and where money is moving.</p>
+                  <p class="list-status report-status-line" data-report-status-line aria-live="polite">Loading report…</p>
+                </div>
+                <div class="page-actions report-page-actions">
+                  <button class="button button-secondary" type="button" data-report-export>Export CSV</button>
+                  <button class="button button-primary" type="button" data-report-print>Print</button>
                 </div>
               </div>
 
-            </div>
+              <div class="card report-filter-card">
+                <div class="card-header report-filter-header">
+                  <div>
+                    <h2 class="card-title">Filters</h2>
+                    <p class="card-description">Refine the report by period, category, status, contact, and property.</p>
+                  </div>
+                </div>
+                <div class="card-content">
+                  <div class="list-toolbar list-toolbar-wrap report-filter-grid" role="search" aria-label="Report filters">
+                    <label class="field"><span class="field-label">Period</span><select class="input" data-report-preset><option value="today">Today</option><option value="week">This week</option><option value="month" selected>This month</option><option value="year">This year</option><option value="all">All time</option><option value="custom">Custom range</option></select></label>
+                    <label class="field"><span class="field-label">From</span><input class="input" type="date" data-report-from /></label>
+                    <label class="field"><span class="field-label">To</span><input class="input" type="date" data-report-to /></label>
+                    <label class="field"><span class="field-label">Category</span><select class="input" data-report-category></select></label>
+                    <label class="field"><span class="field-label">Status</span><select class="input" data-report-status></select></label>
+                    <label class="field"><span class="field-label">Customer</span><select class="input" data-report-customer></select></label>
+                    <label class="field"><span class="field-label">Property</span><select class="input" data-report-property></select></label>
+                    <label class="field field-grow"><span class="field-label">Search</span><input class="input" type="search" placeholder="Number, contact, description" data-report-search /></label>
+                    <div class="field field-actions report-filter-actions">
+                      <button class="button button-small button-primary" type="button" data-report-apply>Apply</button>
+                      <button class="button button-small button-secondary" type="button" data-report-clear>Reset</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
 
-            <div class="print-only" data-print-report aria-hidden="true"></div>
+              <div class="inline-error" data-report-error hidden><span data-report-error-message>Report could not be loaded.</span><button class="button button-small button-secondary" type="button" data-report-retry>Retry</button></div>
+
+              <section class="dashboard-section report-section" aria-labelledby="report-overview-title">
+                <div class="report-section-head">
+                  <div>
+                    <p class="settings-eyebrow">Overview</p>
+                    <h2 class="section-heading" id="report-overview-title">Key metrics</h2>
+                    <p class="field-hint dashboard-section-hint">A snapshot of performance for the selected filters.</p>
+                  </div>
+                </div>
+                <div class="stat-grid report-kpi-grid">
+                  <div class="stat report-kpi-card"><span class="stat-label">Total collected</span><span class="stat-value" data-report-total>₹0.00</span><span class="stat-detail">Active transaction value</span></div>
+                  <div class="stat report-kpi-card"><span class="stat-label">Income received</span><span class="stat-value" data-report-income>₹0.00</span><span class="stat-detail">Money in</span></div>
+                  <div class="stat report-kpi-card"><span class="stat-label">Expenses paid</span><span class="stat-value" data-report-expense>₹0.00</span><span class="stat-detail">Money out</span></div>
+                  <div class="stat report-kpi-card" data-report-net-card><span class="stat-label">Net</span><span class="stat-value" data-report-net>₹0.00</span><span class="stat-detail">Income minus expense</span></div>
+                  <div class="stat report-kpi-card"><span class="stat-label">Receivable</span><span class="stat-value" data-report-receivable>₹0.00</span><span class="stat-detail">Outstanding in</span></div>
+                  <div class="stat report-kpi-card"><span class="stat-label">Payable</span><span class="stat-value" data-report-payable>₹0.00</span><span class="stat-detail">Outstanding out</span></div>
+                  <div class="stat report-kpi-card report-kpi-card-muted"><span class="stat-label">Transactions</span><span class="stat-value" data-report-count>0</span><span class="stat-detail">Active records</span></div>
+                  <div class="stat report-kpi-card report-kpi-card-muted"><span class="stat-label">Average</span><span class="stat-value" data-report-average>₹0.00</span><span class="stat-detail">Per active transaction</span></div>
+                  <div class="stat report-kpi-card report-kpi-card-muted"><span class="stat-label">Cancelled</span><span class="stat-value" data-report-cancelled>0</span><span class="stat-detail">Excluded from totals</span></div>
+                </div>
+              </section>
+
+              <section class="dashboard-section report-section" aria-labelledby="report-charts-title">
+                <div class="report-section-head">
+                  <div>
+                    <p class="settings-eyebrow">Analytics</p>
+                    <h2 class="section-heading" id="report-charts-title">Charts</h2>
+                    <p class="field-hint dashboard-section-hint">Visual breakdowns for the selected filters.</p>
+                  </div>
+                </div>
+                <div class="report-charts-grid">
+                  <div class="card report-chart-card report-chart-span-2" data-report-chart-card="cashflow"><div class="report-chart-header"><div><p class="report-chart-kicker">Cashflow</p><h3 class="section-heading" data-report-chart-title>Income vs expense</h3><p class="field-hint" data-report-chart-description>Monthly income received and expenses paid.</p></div><div class="chart-legend" data-report-chart-legend></div></div><div class="chart chart-grouped" data-report-chart role="img" aria-label="Income vs expense chart"></div><p class="list-status report-chart-empty" data-report-chart-empty hidden>No data.</p></div>
+                  <div class="card report-chart-card report-chart-span-2" data-report-chart-card="collections"><div class="report-chart-header"><div><p class="report-chart-kicker">Collections</p><h3 class="section-heading" data-report-chart-title>Collections by month</h3><p class="field-hint" data-report-chart-description>Transaction face value by month.</p></div><div class="chart-legend" data-report-chart-legend></div></div><div class="chart chart-grouped" data-report-chart role="img" aria-label="Collections by month chart"></div><p class="list-status report-chart-empty" data-report-chart-empty hidden>No data.</p></div>
+                  <div class="card report-chart-card" data-report-chart-card="category"><div class="report-chart-header"><div><p class="report-chart-kicker">Categories</p><h3 class="section-heading" data-report-chart-title>By category</h3><p class="field-hint" data-report-chart-description>Transaction totals ranked by category.</p></div><div class="chart-legend" data-report-chart-legend></div></div><div class="chart chart-ranked" data-report-chart role="img" aria-label="Transactions by category chart"></div><p class="list-status report-chart-empty" data-report-chart-empty hidden>No data.</p></div>
+                  <div class="card report-chart-card" data-report-chart-card="income-category"><div class="report-chart-header"><div><p class="report-chart-kicker">Income</p><h3 class="section-heading" data-report-chart-title>Income by category</h3><p class="field-hint" data-report-chart-description>Money received ranked by category.</p></div><div class="chart-legend" data-report-chart-legend></div></div><div class="chart chart-ranked" data-report-chart role="img" aria-label="Income by category chart"></div><p class="list-status report-chart-empty" data-report-chart-empty hidden>No data.</p></div>
+                  <div class="card report-chart-card" data-report-chart-card="expense-category"><div class="report-chart-header"><div><p class="report-chart-kicker">Expense</p><h3 class="section-heading" data-report-chart-title>Expense by category</h3><p class="field-hint" data-report-chart-description>Money paid ranked by category.</p></div><div class="chart-legend" data-report-chart-legend></div></div><div class="chart chart-ranked" data-report-chart role="img" aria-label="Expense by category chart"></div><p class="list-status report-chart-empty" data-report-chart-empty hidden>No data.</p></div>
+                  <div class="card report-chart-card" data-report-chart-card="payment"><div class="report-chart-header"><div><p class="report-chart-kicker">Payments</p><h3 class="section-heading" data-report-chart-title>By payment method</h3><p class="field-hint" data-report-chart-description>Transaction totals ranked by payment method.</p></div><div class="chart-legend" data-report-chart-legend></div></div><div class="chart chart-ranked" data-report-chart role="img" aria-label="Payment method chart"></div><p class="list-status report-chart-empty" data-report-chart-empty hidden>No data.</p></div>
+                  <div class="card report-chart-card" data-report-chart-card="customer"><div class="report-chart-header"><div><p class="report-chart-kicker">Customers</p><h3 class="section-heading" data-report-chart-title>Top customers</h3><p class="field-hint" data-report-chart-description>Transaction totals ranked by customer.</p></div><div class="chart-legend" data-report-chart-legend></div></div><div class="chart chart-ranked" data-report-chart role="img" aria-label="Top customers chart"></div><p class="list-status report-chart-empty" data-report-chart-empty hidden>No data.</p></div>
+                  <div class="card report-chart-card" data-report-chart-card="property"><div class="report-chart-header"><div><p class="report-chart-kicker">Properties</p><h3 class="section-heading" data-report-chart-title>Top properties</h3><p class="field-hint" data-report-chart-description>Transaction totals ranked by property.</p></div><div class="chart-legend" data-report-chart-legend></div></div><div class="chart chart-ranked" data-report-chart role="img" aria-label="Top properties chart"></div><p class="list-status report-chart-empty" data-report-chart-empty hidden>No data.</p></div>
+                  <div class="card report-chart-card" data-report-chart-card="balance"><div class="report-chart-header"><div><p class="report-chart-kicker">Balances</p><h3 class="section-heading" data-report-chart-title>Outstanding balances</h3><p class="field-hint" data-report-chart-description>Receivable, payable, and net cashflow snapshot.</p></div><div class="chart-legend" data-report-chart-legend></div></div><div class="chart chart-ranked" data-report-chart role="img" aria-label="Outstanding balances chart"></div><p class="list-status report-chart-empty" data-report-chart-empty hidden>No data.</p></div>
+                </div>
+              </section>
+
+              <section class="dashboard-section report-section" aria-labelledby="report-breakdowns-title">
+                <div class="report-section-head">
+                  <div>
+                    <p class="settings-eyebrow">Details</p>
+                    <h2 class="section-heading" id="report-breakdowns-title">Breakdowns</h2>
+                    <p class="field-hint dashboard-section-hint">Detailed tables behind the charts.</p>
+                  </div>
+                </div>
+                <div class="report-breakdowns-grid">
+                  <div class="card report-table-card"><div class="card-header"><div><h3 class="card-title">Daily totals</h3><p class="card-description">Activity by day.</p></div></div><div class="card-content"><p class="list-status" data-report-empty="day">No activity.</p><div class="table-wrap" data-mobile-table data-report-table="day"><table class="table"><thead><tr><th>Period</th><th>Count</th><th>Amount</th><th>Share</th></tr></thead><tbody data-report-rows="day"></tbody></table></div></div></div>
+                  <div class="card report-table-card"><div class="card-header"><div><h3 class="card-title">Monthly totals</h3><p class="card-description">Activity by month.</p></div></div><div class="card-content"><p class="list-status" data-report-empty="month">No activity.</p><div class="table-wrap" data-mobile-table data-report-table="month"><table class="table"><thead><tr><th>Period</th><th>Count</th><th>Amount</th><th>Share</th></tr></thead><tbody data-report-rows="month"></tbody></table></div></div></div>
+                  <div class="card report-table-card"><div class="card-header"><div><h3 class="card-title">Yearly totals</h3><p class="card-description">Activity by year.</p></div></div><div class="card-content"><p class="list-status" data-report-empty="year">No activity.</p><div class="table-wrap" data-mobile-table data-report-table="year"><table class="table"><thead><tr><th>Period</th><th>Count</th><th>Amount</th><th>Share</th></tr></thead><tbody data-report-rows="year"></tbody></table></div></div></div>
+                  <div class="card report-table-card"><div class="card-header"><div><h3 class="card-title">By category</h3><p class="card-description">Totals grouped by category.</p></div></div><div class="card-content"><p class="list-status" data-report-empty="category">No activity.</p><div class="table-wrap" data-mobile-table data-report-table="category"><table class="table"><thead><tr><th>Category</th><th>Count</th><th>Amount</th><th>Share</th></tr></thead><tbody data-report-rows="category"></tbody></table></div></div></div>
+                  <div class="card report-table-card"><div class="card-header"><div><h3 class="card-title">By payment method</h3><p class="card-description">Totals grouped by payment method.</p></div></div><div class="card-content"><p class="list-status" data-report-empty="payment">No activity.</p><div class="table-wrap" data-mobile-table data-report-table="payment"><table class="table"><thead><tr><th>Method</th><th>Count</th><th>Amount</th><th>Share</th></tr></thead><tbody data-report-rows="payment"></tbody></table></div></div></div>
+                  <div class="card report-table-card"><div class="card-header"><div><h3 class="card-title">By customer</h3><p class="card-description">Totals grouped by customer.</p></div></div><div class="card-content"><p class="list-status" data-report-empty="customer">No activity.</p><div class="table-wrap" data-mobile-table data-report-table="customer"><table class="table"><thead><tr><th>Customer</th><th>Count</th><th>Amount</th><th>Share</th></tr></thead><tbody data-report-rows="customer"></tbody></table></div></div></div>
+                  <div class="card report-table-card"><div class="card-header"><div><h3 class="card-title">By property</h3><p class="card-description">Totals grouped by property.</p></div></div><div class="card-content"><p class="list-status" data-report-empty="property">No activity.</p><div class="table-wrap" data-mobile-table data-report-table="property"><table class="table"><thead><tr><th>Property</th><th>Count</th><th>Amount</th><th>Share</th></tr></thead><tbody data-report-rows="property"></tbody></table></div></div></div>
+                </div>
+              </section>
+
+              <div data-print-report hidden></div>
+            </div>
           </section>
 
           <section
@@ -3734,7 +3623,7 @@
         <label class="field"><span class="field-label">Actor</span><input class="input" type="text" placeholder="Actor user ID" autocomplete="off" spellcheck="false" data-admin-audit-actor /></label>
       </div>
       <p class="field-hint" data-admin-audit-count>—</p>
-      <div class="table-scroll"><table class="table"><thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Target</th><th>Details</th></tr></thead><tbody data-admin-audit-body></tbody></table></div>
+      <div class="table-scroll" data-mobile-table><table class="table"><thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Target</th><th>Details</th></tr></thead><tbody data-admin-audit-body></tbody></table></div>
       <p class="list-status" data-admin-audit-empty hidden>No audit events yet.</p>
       <div class="admin-audit-more"><button class="button button-secondary" type="button" data-admin-audit-loadmore hidden>Load more</button></div>
     </div>

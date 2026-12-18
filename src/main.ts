@@ -29,6 +29,7 @@ import { readReceiptShareToken } from './services/receipt-share.ts'
 applyTheme(document, readTheme(document))
 installGlobalErrorHandling(document)
 applyModeCopy(document, getAppMode())
+installMobileTableLabels(document)
 registerServiceWorker()
 
 let bootstrapped = false
@@ -496,6 +497,33 @@ function bootstrapWorkspace() {
   createTransactionsPage(document, 'expense')
   createAccountsPage(document)
   createLoansPage(document)
+}
+
+function installMobileTableLabels(root: Document): void {
+  const labelTables = () => {
+    for (const table of root.querySelectorAll<HTMLTableElement>('[data-mobile-table] table')) {
+      const headers = Array.from(
+        table.querySelectorAll<HTMLTableCellElement>('thead th'),
+      ).map((header, index, all) => {
+        const text = header.textContent?.trim() ?? ''
+        return text || (index === all.length - 1 ? 'Actions' : '')
+      })
+
+      for (const cell of table.querySelectorAll<HTMLTableCellElement>('tbody td')) {
+        const label = headers[cell.cellIndex]
+        if (label) cell.dataset.label = label
+      }
+    }
+  }
+
+  labelTables()
+
+  if (typeof MutationObserver === 'undefined') return
+
+  const observer = new MutationObserver(labelTables)
+  for (const table of root.querySelectorAll('[data-mobile-table] table')) {
+    observer.observe(table, { childList: true, subtree: true })
+  }
 }
 
 function registerServiceWorker() {

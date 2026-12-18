@@ -103,13 +103,17 @@ describe('receipt sheet', () => {
     expect(collectText(sheet)).toContain('Authorised Signatory')
   })
 
-  it('shows monthly rent and TDS without net, category, or property rows', () => {
+  it('shows rent particulars in priority order with TDS and max six rows', () => {
     const document = new FakeDocument(new FakeWindow())
     const sheet = renderReceiptSheet(
       document as unknown as Document,
       {
         ...printable(),
         propertyName: 'Main Shop',
+        paymentMethod: 'Bank Transfer',
+        referenceLabel: 'UTR No.',
+        referenceNumber: 'UTR123',
+        outstandingPaise: 50000,
         subtotalPaise: 3870000,
         totalPaise: 3870000,
         rentBilling: {
@@ -123,25 +127,39 @@ describe('receipt sheet', () => {
         },
       },
     ) as unknown as FakeElement
-    const tableText = collectText(paymentTable(sheet))
+    const rows = paymentTable(sheet).children[1]?.children ?? []
+    const labels = rows.map((row) => row.children[0]?.textContent)
+    const text = collectText(paymentTable(sheet))
 
-    expect(tableText).toContain('Monthly Rent')
-    expect(tableText).toContain('TDS Deducted @ 10%')
-    expect(tableText).not.toContain('Net Amount Received')
-    expect(tableText).not.toContain('Category')
-    expect(tableText).not.toContain('Property')
-    expect(collectText(sheet)).toContain('Net Amount Received')
+    expect(labels).toEqual([
+      'Monthly Rent',
+      'TDS Deducted @ 10%',
+      'Payment Mode',
+      'UTR No.',
+      'Outstanding',
+      'Amount in Words',
+    ])
+    expect(text).toContain('₹43,000.00')
+    expect(text).toContain('₹4,300.00')
+    expect(text).not.toContain('Net Amount Received')
+    expect(text).not.toContain('Category')
+    expect(text).not.toContain('Property')
   })
 
-  it('shows the billing period and total rent for multi-month receipts', () => {
+  it('shows period rent label and skips missing optional/TDS rows', () => {
     const document = new FakeDocument(new FakeWindow())
     const sheet = renderReceiptSheet(
       document as unknown as Document,
       {
         ...printable(),
-        propertyName: 'Main Shop',
+        receiptNumber: 'PN-2026-0002',
+        paymentMethod: '',
+        referenceNumber: '',
+        outstandingPaise: 0,
+        details: [{ label: 'Payment period', value: 'Apr-Jun 2026' }],
         subtotalPaise: 3000000,
         totalPaise: 3000000,
+        amountWords: 'Thirty Thousand Rupees Only',
         rentBilling: {
           monthlyPaise: 1000000,
           billingPeriod: 'Quarterly',
@@ -153,15 +171,16 @@ describe('receipt sheet', () => {
         },
       },
     ) as unknown as FakeElement
-    const tableText = collectText(paymentTable(sheet))
+    const rows = paymentTable(sheet).children[1]?.children ?? []
+    const labels = rows.map((row) => row.children[0]?.textContent)
+    const text = collectText(paymentTable(sheet))
 
-    expect(tableText).toContain('Monthly Rent')
-    expect(tableText).toContain('Billing Period')
-    expect(tableText).toContain('Quarterly (3 months)')
-    expect(tableText).toContain('Total Rent')
-    expect(tableText).not.toContain('Net Amount Received')
-    expect(tableText).not.toContain('Category')
-    expect(tableText).not.toContain('Property')
+    expect(labels).toEqual(['Quarterly Rent', 'Payment Period', 'Amount in Words', 'Net Amount Received'])
+    expect(text).toContain('₹30,000.00')
+    expect(text).toContain('Apr-Jun 2026')
+    expect(text).not.toContain('TDS Deducted')
+    expect(text).not.toContain('Outstanding')
+    expect(text).not.toContain('Reference')
   })
 
   it('shows the net amount for a stored rent TDS receipt', () => {
@@ -267,7 +286,7 @@ describe('receipt sheet', () => {
     expect(collectText(sheet)).toContain('₹38,700.00')
   })
 
-  it('keeps category and property rows for non-rent receipts', () => {
+  it('keeps non-rent particulars limited to important valued rows', () => {
     const receipt: Receipt = {
       id: 'r3',
       receiptNumber: 'PN-2026-0008',
@@ -304,11 +323,15 @@ describe('receipt sheet', () => {
         logo: '',
       }),
     ) as unknown as FakeElement
+    const rows = paymentTable(sheet).children[1]?.children ?? []
+    const labels = rows.map((row) => row.children[0]?.textContent)
     const tableText = collectText(paymentTable(sheet))
 
-    expect(tableText).toContain('Amount Received')
-    expect(tableText).toContain('Category')
-    expect(tableText).toContain('Property')
+    expect(labels).toEqual(['Amount Received', 'Amount in Words', 'Payment Mode'])
+    expect(tableText).not.toContain('Category')
+    expect(tableText).not.toContain('Property')
+    expect(tableText).not.toContain('Monthly Rent')
+    expect(tableText).not.toContain('Outstanding')
   })
 
   it('renders a payment voucher for paid transactions', () => {

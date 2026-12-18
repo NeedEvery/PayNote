@@ -4,6 +4,7 @@ import {
   RECEIPT_DOCUMENT_LABELS,
   RECEIPT_DOCUMENT_NUMBER_LABELS,
 } from '../domain/receipt-direction.ts'
+import { formatTaxRate } from '../domain/tax.ts'
 import { getAppPreferences } from '../services/preferences.ts'
 import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
 
@@ -180,22 +181,56 @@ export function renderReceiptSheet(
   const paymentPeriod =
     printable.details.find((detail) => detail.label.toLowerCase() === 'payment period')?.value?.trim() ?? ''
 
-  const particulars: Array<{ label: string; value: string }> = [
-    { label: RECEIPT_AMOUNT_LABELS[direction], value: formatCurrency(printable.totalPaise) },
-    { label: 'Amount in Words', value: printable.amountWords.trim() },
-    { label: 'Payment Mode', value: printable.paymentMethod.trim() },
-    { label: printable.referenceLabel || 'Reference No.', value: printable.referenceNumber.trim() },
-    { label: 'Payment Period', value: paymentPeriod },
-    {
-      label: 'Outstanding',
-      value: printable.outstandingPaise > 0 ? formatCurrency(printable.outstandingPaise) : '',
-    },
-  ]
-
-  for (const item of particulars) {
-    if (item.value) {
-      appendPaymentRow(item.label, item.value)
+  function rentPeriodLabel(): string {
+    const billing = printable.rentBilling
+    if (!billing) {
+      return 'Rent'
     }
+
+    const normalized = billing.billingPeriod.trim().toLowerCase()
+    if (normalized === 'monthly') return 'Monthly Rent'
+    if (normalized === 'quarterly') return 'Quarterly Rent'
+    if (normalized === 'half-yearly' || normalized === 'half yearly') return 'Half-Yearly Rent'
+    if (normalized === 'yearly') return 'Yearly Rent'
+    if (normalized === 'custom' || normalized.startsWith('custom')) {
+      return `Rent for ${billing.billingMonths} month${billing.billingMonths === 1 ? '' : 's'}`
+    }
+    return billing.billingPeriod ? `${billing.billingPeriod} Rent` : 'Rent'
+  }
+
+  const particulars: Array<{ label: string; value: string }> = printable.rentBilling
+    ? (() => {
+        const billing = printable.rentBilling
+        const taxPaise = billing.taxPaise ?? billing.tdsPaise
+        const taxName = billing.taxName?.trim() || 'TDS'
+        const section = billing.taxSection?.trim() ? ` (${billing.taxSection.trim()})` : ''
+        const rate = billing.ratePercent !== null ? ` @ ${formatTaxRate(billing.ratePercent)}%` : ''
+        const tdsLabel = `${taxName} Deducted${rate}${section}`
+        return [
+          { label: rentPeriodLabel(), value: formatCurrency(billing.grossPaise) },
+          { label: tdsLabel, value: taxPaise > 0 ? formatCurrency(taxPaise) : '' },
+          { label: 'Payment Mode', value: printable.paymentMethod.trim() },
+          { label: printable.referenceLabel || 'Reference No.', value: printable.referenceNumber.trim() },
+          { label: 'Outstanding', value: printable.outstandingPaise > 0 ? formatCurrency(printable.outstandingPaise) : '' },
+          { label: 'Payment Period', value: paymentPeriod },
+          { label: 'Amount in Words', value: printable.amountWords.trim() },
+          { label: `Net ${RECEIPT_AMOUNT_LABELS[direction]}`, value: formatCurrency(printable.totalPaise) },
+        ]
+      })()
+    : [
+        { label: RECEIPT_AMOUNT_LABELS[direction], value: formatCurrency(printable.totalPaise) },
+        { label: 'Amount in Words', value: printable.amountWords.trim() },
+        { label: 'Payment Mode', value: printable.paymentMethod.trim() },
+        { label: printable.referenceLabel || 'Reference No.', value: printable.referenceNumber.trim() },
+        { label: 'Payment Period', value: paymentPeriod },
+        {
+          label: 'Outstanding',
+          value: printable.outstandingPaise > 0 ? formatCurrency(printable.outstandingPaise) : '',
+        },
+      ]
+
+  for (const item of particulars.filter((item) => item.value).slice(0, 6)) {
+    appendPaymentRow(item.label, item.value)
   }
 
   table.append(head, body)

@@ -106,7 +106,6 @@ describe('index.html shell', () => {
       'settings-branding',
       'settings-transactions',
       'settings-tax',
-      'settings-integrations',
       'settings-appearance',
     ]
 
@@ -338,7 +337,13 @@ describe('index.html shell', () => {
 
   it('declares the reports chart controls', () => {
     for (const marker of [
-      'data-report-chart-type',
+      'data-route="/reports"',
+      'data-report-chart-card="cashflow"',
+      'data-report-chart-card="income-category"',
+      'data-report-chart-card="expense-category"',
+      'data-report-chart-card="customer"',
+      'data-report-chart-card="property"',
+      'data-report-chart-card="balance"',
       'data-report-chart-title',
       'data-report-chart-description',
       'data-report-chart-legend',
@@ -348,6 +353,8 @@ describe('index.html shell', () => {
       'Collections by month',
       'By category',
       'By payment method',
+      'Top customers',
+      'Outstanding balances',
     ]) {
       expect(indexHtml).toContain(marker)
     }

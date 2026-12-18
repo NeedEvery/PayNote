@@ -99,10 +99,17 @@ describe('report charts', () => {
         row('utilities', 80000, 1),
         row('maintenance', 20000, 3),
       ],
+      byIncomeCategory: [row('rent', 90000, 2)],
+      byExpenseCategory: [row('maintenance', 15000, 1)],
+      byCustomer: [row('c1', 70000, 1), row('c2', 10000, 1)],
+      byProperty: [row('p1', 30000, 1)],
       byPaymentMethod: [
         row('cash', 30000, 2),
         row('upi', 90000, 5),
       ],
+      receivablePaise: 4000,
+      payablePaise: 2000,
+      netPaise: 5000,
     })
 
     const category = getReportChartModel(base, 'category')
@@ -115,6 +122,24 @@ describe('report charts', () => {
         'maintenance',
       ])
       expect(category.maxPaise).toBe(80000)
+    }
+
+    const incomeCategory = getReportChartModel(base, 'income-category')
+    const expenseCategory = getReportChartModel(base, 'expense-category')
+    const customer = getReportChartModel(base, 'customer')
+    const property = getReportChartModel(base, 'property')
+    expect(incomeCategory.kind).toBe('ranked-bars')
+    expect(expenseCategory.kind).toBe('ranked-bars')
+    expect(customer.kind).toBe('ranked-bars')
+    expect(property.kind).toBe('ranked-bars')
+    if (incomeCategory.kind === 'ranked-bars') expect(incomeCategory.rows[0]?.key).toBe('rent')
+    if (expenseCategory.kind === 'ranked-bars') expect(expenseCategory.rows[0]?.key).toBe('maintenance')
+    if (customer.kind === 'ranked-bars') expect(customer.rows[0]?.key).toBe('c1')
+    if (property.kind === 'ranked-bars') expect(property.rows[0]?.key).toBe('p1')
+    const balance = getReportChartModel(base, 'balance')
+    expect(balance.kind).toBe('ranked-bars')
+    if (balance.kind === 'ranked-bars') {
+      expect(balance.rows.map((r) => r.key)).toEqual(['receivable', 'payable', 'net'])
     }
 
     const payment = getReportChartModel(base, 'payment')

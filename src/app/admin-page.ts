@@ -285,7 +285,6 @@ export async function createAdminPage(root: Document): Promise<void> {
   for (const btn of deleteCancelButtons) btn.addEventListener('click', closeDeleteModal)
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return
-    const gdriveGuideModal = root.querySelector<HTMLElement>('[data-admin-gdrive-guide-modal]')
     if (resetModal && !resetModal.hidden) {
       e.preventDefault()
       closeResetModal()
@@ -295,9 +294,6 @@ export async function createAdminPage(root: Document): Promise<void> {
     } else if (deleteModal && !deleteModal.hidden) {
       e.preventDefault()
       closeDeleteModal()
-    } else if (gdriveGuideModal && !gdriveGuideModal.hidden) {
-      e.preventDefault()
-      gdriveGuideModal.hidden = true
     }
   })
 
@@ -892,93 +888,6 @@ export async function createAdminPage(root: Document): Promise<void> {
     if (el) el.textContent = text
   }
 
-  // Google Drive integration admin
-  const gOverall = root.querySelector<HTMLElement>('[data-admin-gdrive-overall]')
-  const gRefresh = root.querySelector<HTMLButtonElement>('[data-admin-gdrive-refresh]')
-  const gForm = root.querySelector<HTMLFormElement>('[data-admin-gdrive-form]')
-  const gClientId = root.querySelector<HTMLInputElement>('[data-admin-gdrive-client-id]')
-  const gClientSecret = root.querySelector<HTMLInputElement>('[data-admin-gdrive-client-secret]')
-  const gRedirect = root.querySelector<HTMLInputElement>('[data-admin-gdrive-redirect-uri]')
-  const gScope = root.querySelector<HTMLInputElement>('[data-admin-gdrive-scope]')
-  const gClientIdMask = root.querySelector<HTMLElement>('[data-admin-gdrive-client-id-mask]')
-  const gSecretMask = root.querySelector<HTMLElement>('[data-admin-gdrive-client-secret-mask]')
-  const gError = root.querySelector<HTMLElement>('[data-admin-gdrive-error]')
-  const gMsg = root.querySelector<HTMLElement>('[data-admin-gdrive-msg]')
-  const gSave = root.querySelector<HTMLButtonElement>('[data-admin-gdrive-save]')
-  const gValidate = root.querySelector<HTMLButtonElement>('[data-admin-gdrive-validate]')
-  const gTest = root.querySelector<HTMLButtonElement>('[data-admin-gdrive-test]')
-  const gClear = root.querySelector<HTMLButtonElement>('[data-admin-gdrive-clear]')
-  const gCopy = root.querySelector<HTMLButtonElement>('[data-admin-gdrive-copy-uri]')
-  const gCopy2 = root.querySelector<HTMLButtonElement>('[data-admin-gdrive-copy-uri-2]')
-  const gUseSuggested = root.querySelector<HTMLButtonElement>('[data-admin-gdrive-use-suggested]')
-  const gStatConfig = root.querySelector<HTMLElement>('[data-admin-gdrive-stat-config]')
-  const gStatKey = root.querySelector<HTMLElement>('[data-admin-gdrive-stat-key]')
-  const gStatCallback = root.querySelector<HTMLElement>('[data-admin-gdrive-stat-callback]')
-  const gStatConnections = root.querySelector<HTMLElement>('[data-admin-gdrive-stat-connections]')
-  const gSource = root.querySelector<HTMLElement>('[data-admin-gdrive-source]')
-  const gStatusClientId = root.querySelector<HTMLElement>('[data-admin-gdrive-status-client-id]')
-  const gStatusSecret = root.querySelector<HTMLElement>('[data-admin-gdrive-status-secret]')
-  const gStatusRedirect = root.querySelector<HTMLElement>('[data-admin-gdrive-status-redirect]')
-  const gStatusKey = root.querySelector<HTMLElement>('[data-admin-gdrive-status-key]')
-  const gUpdated = root.querySelector<HTMLElement>('[data-admin-gdrive-updated]')
-  const gGuideUri = root.querySelector<HTMLElement>('[data-admin-gdrive-guide-uri]')
-  const gConnectedCount = root.querySelector<HTMLElement>('[data-admin-gdrive-connected-count]')
-  const gGuideModal = root.querySelector<HTMLElement>('[data-admin-gdrive-guide-modal]')
-  const gGuideOpenButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-admin-gdrive-setup-guide]'))
-  const gGuideCloseButtons = Array.from(root.querySelectorAll<HTMLElement>('[data-admin-gdrive-guide-close]'))
-
-  const gSuggestedRedirect = () => `${window.location.origin}/api/integrations/google/callback`
-  const gSetMsg = (text: string, ok = true) => {
-    if (gMsg) { gMsg.textContent = text; gMsg.className = ok ? 'field-hint' : 'form-error'; gMsg.hidden = !text }
-    if (gError) { gError.hidden = ok || !text; gError.textContent = ok ? '' : text }
-  }
-  const gPayload = () => ({ clientId: gClientId?.value.trim() ?? '', clientSecret: gClientSecret?.value ?? '', redirectUri: gRedirect?.value.trim() ?? '', scope: gScope?.value.trim() ?? '' })
-
-  const renderGDrive = (status: any, connections?: any) => {
-    const configured = Boolean(status?.configured)
-    const keyOk = Boolean(status?.encryptionKeyConfigured)
-    setBadge(gOverall, configured ? 'Configured' : 'Not configured', configured ? 'success' : 'neutral')
-    setText(gStatConfig, configured ? 'Ready' : 'Incomplete')
-    setText(gStatKey, keyOk ? 'Set' : 'Missing')
-    setText(gStatCallback, status?.redirectUri ? 'Set' : 'Missing')
-    setText(gStatConnections, String(connections?.connected ?? '—'))
-    setText(gSource, status?.source === 'db' ? 'Admin config (database)' : status?.source === 'env' ? 'Environment variables' : 'Not configured')
-    setText(gStatusClientId, status?.clientIdMasked ?? 'Not set')
-    setText(gStatusSecret, status?.clientSecretConfigured ? 'Configured (hidden)' : 'Not set')
-    setText(gStatusRedirect, status?.redirectUri ?? 'Not set')
-    setText(gStatusKey, keyOk ? 'Configured on server' : 'Missing (PAYNOTE_INTEGRATION_KEY)')
-    setText(gUpdated, status?.updatedAt ? String(status.updatedAt).replace('T', ' ').slice(0, 19) : '—')
-    setText(gClientIdMask, status?.clientIdMasked ? `Current: ${status.clientIdMasked}` : 'Not configured.')
-    setText(gSecretMask, status?.clientSecretConfigured ? 'A client secret is stored (hidden). Leave blank to keep it.' : 'No client secret stored.')
-    if (gClientId && !gClientId.dataset.touched) gClientId.value = status?.clientId ?? ''
-    if (gRedirect && !gRedirect.dataset.touched) gRedirect.value = status?.redirectUri ?? gSuggestedRedirect()
-    if (gScope && !gScope.dataset.touched) gScope.value = status?.scope ?? 'https://www.googleapis.com/auth/drive.file'
-    if (gGuideUri) gGuideUri.textContent = gRedirect?.value || gSuggestedRedirect()
-    if (gConnectedCount) gConnectedCount.textContent = String(connections?.connected ?? 0)
-  }
-
-  const loadGDrive = async () => {
-    try { const payload = await api('/api/admin/integrations/google'); renderGDrive(payload.status, payload.connections); gSetMsg('', true) }
-    catch (error) { gSetMsg(error instanceof Error ? error.message : 'Failed to load Google Drive configuration.', false) }
-  }
-
-  gRedirect?.addEventListener('input', () => { gRedirect.dataset.touched = '1'; if (gGuideUri) gGuideUri.textContent = gRedirect.value || gSuggestedRedirect() })
-  gScope?.addEventListener('input', () => { gScope.dataset.touched = '1' })
-  gClientId?.addEventListener('input', () => { gClientId.dataset.touched = '1' })
-  gUseSuggested?.addEventListener('click', () => { if (gRedirect) { gRedirect.value = gSuggestedRedirect(); gRedirect.dataset.touched = '1'; if (gGuideUri) gGuideUri.textContent = gRedirect.value } })
-  const copyText = async (value: string) => { try { await navigator.clipboard.writeText(value); gSetMsg('Copied redirect URI.', true) } catch { gSetMsg('Could not copy. Copy the URI manually.', false) } }
-  gCopy?.addEventListener('click', () => { void copyText(gRedirect?.value || gSuggestedRedirect()) })
-  gCopy2?.addEventListener('click', () => { void copyText(gRedirect?.value || gSuggestedRedirect()) })
-  const openGGuideModal = () => { if (gGuideModal) gGuideModal.hidden = false }
-  const closeGGuideModal = () => { if (gGuideModal) gGuideModal.hidden = true }
-  for (const btn of gGuideOpenButtons) btn.addEventListener('click', openGGuideModal)
-  for (const btn of gGuideCloseButtons) btn.addEventListener('click', closeGGuideModal)
-  gRefresh?.addEventListener('click', () => { void loadGDrive() })
-  gForm?.addEventListener('submit', (e) => { e.preventDefault(); void (async () => { gSetMsg(''); if (gSave) gSave.disabled = true; try { const payload = await api('/api/admin/integrations/google', { method: 'PUT', body: JSON.stringify(gPayload()) }); if (gClientSecret) gClientSecret.value = ''; renderGDrive(payload.status); gSetMsg('Google Drive configuration saved.', true) } catch (error) { gSetMsg(error instanceof Error ? error.message : 'Failed to save configuration.', false) } finally { if (gSave) gSave.disabled = false } })() })
-  gValidate?.addEventListener('click', () => { void (async () => { gSetMsg(''); try { const payload = await api('/api/admin/integrations/google/validate', { method: 'POST', body: JSON.stringify(gPayload()) }); gSetMsg(payload.ok ? 'Configuration looks valid.' : (payload.issues?.[0] ?? 'Configuration is invalid.'), Boolean(payload.ok)) } catch (error) { gSetMsg(error instanceof Error ? error.message : 'Validation failed.', false) } })() })
-  gTest?.addEventListener('click', () => { void (async () => { gSetMsg(''); try { const payload = await api('/api/admin/integrations/google/test', { method: 'POST', body: JSON.stringify(gPayload()) }); const r = payload.result ?? {}; const ok = Boolean(r.configValid && r.oauthUrlBuildOk); gSetMsg(ok ? `Configuration test passed. ${r.note ?? ''}` : (r.issues?.[0] || r.oauthUrlError || 'Configuration test failed.'), ok) } catch (error) { gSetMsg(error instanceof Error ? error.message : 'Test failed.', false) } })() })
-  gClear?.addEventListener('click', () => { void (async () => { if (!window.confirm('Clear stored Google OAuth configuration? Existing user Google Drive connections will remain, but new connections will fail until reconfigured.')) return; gSetMsg(''); try { const payload = await api('/api/admin/integrations/google', { method: 'DELETE' }); if (gClientSecret) gClientSecret.value = ''; if (gClientId) { gClientId.value = ''; delete gClientId.dataset.touched } if (gRedirect) { gRedirect.value = gSuggestedRedirect(); delete gRedirect.dataset.touched } if (gScope) { gScope.value = 'https://www.googleapis.com/auth/drive.file'; delete gScope.dataset.touched } renderGDrive(payload.status); gSetMsg('Stored configuration cleared. Environment fallback (if any) is now used.', true) } catch (error) { gSetMsg(error instanceof Error ? error.message : 'Failed to clear configuration.', false) } })() })
-
   const loadSystem = async () => {
     try {
       const payload = await api('/api/admin/system')
@@ -1242,7 +1151,6 @@ export async function createAdminPage(root: Document): Promise<void> {
     if (path === '/admin/audit') void loadAudit()
     if (path === '/admin/signup') void loadSignupActivity()
     if (path === '/admin/system') void loadSystem()
-    if (path === '/admin/google-drive') void loadGDrive()
   }
   window.addEventListener('hashchange', syncRoute)
 

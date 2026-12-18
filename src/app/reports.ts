@@ -50,6 +50,16 @@ type BreakdownKey =
   | 'customer'
   | 'property'
 
+interface ChartCardElements {
+  type: ReportChartType
+  card: HTMLElement
+  title: HTMLElement
+  description: HTMLElement
+  legend: HTMLElement
+  chart: HTMLElement
+  empty: HTMLElement
+}
+
 interface ReportElements {
   root: HTMLElement
   preset: HTMLSelectElement
@@ -77,12 +87,7 @@ interface ReportElements {
   net: HTMLElement
   receivable: HTMLElement
   payable: HTMLElement
-  chartType: HTMLSelectElement
-  chartTitle: HTMLElement
-  chartDescription: HTMLElement
-  chartLegend: HTMLElement
-  chart: HTMLElement
-  chartEmpty: HTMLElement
+  charts: ChartCardElements[]
   printArea: HTMLElement
   rows: Record<BreakdownKey, HTMLTableSectionElement>
   empties: Record<BreakdownKey, HTMLElement>
@@ -120,6 +125,16 @@ function queryElements(doc: Document): ReportElements {
     )!
   }
 
+  const charts = [...doc.querySelectorAll<HTMLElement>('[data-report-chart-card]')].map((card) => {
+    const type = normalizeReportChartType(card.dataset.reportChartCard)
+    const title = card.querySelector<HTMLElement>('[data-report-chart-title]')!
+    const description = card.querySelector<HTMLElement>('[data-report-chart-description]')!
+    const legend = card.querySelector<HTMLElement>('[data-report-chart-legend]')!
+    const chart = card.querySelector<HTMLElement>('[data-report-chart]')!
+    const empty = card.querySelector<HTMLElement>('[data-report-chart-empty]')!
+    return { card, type, title, description, legend, chart, empty }
+  })
+
   const elements: ReportElements = {
     root: doc.querySelector<HTMLElement>('[data-reports]')!,
     preset: doc.querySelector<HTMLSelectElement>('[data-report-preset]')!,
@@ -147,14 +162,7 @@ function queryElements(doc: Document): ReportElements {
     net: doc.querySelector<HTMLElement>('[data-report-net]')!,
     receivable: doc.querySelector<HTMLElement>('[data-report-receivable]')!,
     payable: doc.querySelector<HTMLElement>('[data-report-payable]')!,
-    chartType: doc.querySelector<HTMLSelectElement>('[data-report-chart-type]')!,
-    chartTitle: doc.querySelector<HTMLElement>('[data-report-chart-title]')!,
-    chartDescription: doc.querySelector<HTMLElement>(
-      '[data-report-chart-description]',
-    )!,
-    chartLegend: doc.querySelector<HTMLElement>('[data-report-chart-legend]')!,
-    chart: doc.querySelector<HTMLElement>('[data-report-chart]')!,
-    chartEmpty: doc.querySelector<HTMLElement>('[data-report-chart-empty]')!,
+    charts,
     printArea: doc.querySelector<HTMLElement>('[data-print-report]')!,
     rows,
     empties,
@@ -187,9 +195,7 @@ export function createReports(
     status: null,
     search: null,
   }
-  let chartType: ReportChartType = normalizeReportChartType(
-    elements.chartType.value,
-  )
+
   let requestId = 0
   let destroyed = false
 
@@ -394,36 +400,31 @@ export function createReports(
     renderChart(value)
   }
 
-  function renderChartLegend(model: ReportChartModel) {
-    elements.chartLegend.replaceChildren()
+  function renderChartLegend(target: ChartCardElements, model: ReportChartModel) {
+    target.legend.replaceChildren()
 
     if (model.kind !== 'grouped-bars' || model.series.length < 2) {
-      elements.chartLegend.hidden = true
+      target.legend.hidden = true
       return
     }
 
-    elements.chartLegend.hidden = false
+    target.legend.hidden = false
 
     for (const series of model.series) {
       const item = doc.createElement('span')
       item.className = `chart-legend-item chart-series-${series.tone}`
       item.textContent = series.label
-      elements.chartLegend.append(item)
+      target.legend.append(item)
     }
   }
 
-  function renderGroupedChart(
-    model: Extract<ReportChartModel, { kind: 'grouped-bars' }>,
-  ) {
+  function renderGroupedChart(target: ChartCardElements, model: Extract<ReportChartModel, { kind: 'grouped-bars' }>) {
     for (const point of model.points) {
       const item = doc.createElement('div')
       item.className = 'chart-row'
       const shortLabel = formatPeriod('month', point.key)
       const details = model.series
-        .map(
-          (series) =>
-            `${series.label}: ${formatCurrency(point.values[series.id] ?? 0)}`,
-        )
+        .map((series) => `${series.label}: ${formatCurrency(point.values[series.id] ?? 0)}`)
         .join(', ')
       item.setAttribute('aria-label', `${shortLabel}: ${details}`)
 
@@ -434,17 +435,10 @@ export function createReports(
         const amount = point.values[series.id] ?? 0
         const bar = doc.createElement('span')
         bar.className = `chart-series-bar chart-series-${series.tone}`
-        bar.setAttribute(
-          'title',
-          `${shortLabel} ${series.label}: ${formatCurrency(amount)}`,
-        )
-
+        bar.setAttribute('title', `${shortLabel} ${series.label}: ${formatCurrency(amount)}`)
         const fill = doc.createElement('span')
         fill.className = 'chart-series-fill'
-        fill.style.height = `${Math.max(
-          amount > 0 ? 4 : 0,
-          Math.round((amount / model.maxPaise) * 100),
-        )}%`
+        fill.style.height = `${Math.max(amount > 0 ? 4 : 0, Math.round((amount / model.maxPaise) * 100))}%`
         bar.append(fill)
         bars.append(bar)
       }
@@ -452,38 +446,30 @@ export function createReports(
       const label = doc.createElement('span')
       label.className = 'chart-label'
       label.textContent = shortLabel
-
       const amount = doc.createElement('span')
       amount.className = 'chart-value'
       amount.textContent = formatCurrency(point.totalPaise)
-
       item.append(bars, label, amount)
-      elements.chart.append(item)
+      target.chart.append(item)
     }
   }
 
-  function renderRankedChart(
-    model: Extract<ReportChartModel, { kind: 'ranked-bars' }>,
-  ) {
+  function renderRankedChart(target: ChartCardElements, model: Extract<ReportChartModel, { kind: 'ranked-bars' }>) {
     const list = doc.createElement('div')
     list.className = 'chart-rank-list'
 
     for (const row of model.rows) {
-      const rowLabel = labelForBreakdown(model.type, row)
+      const rowLabel =
+        model.type === 'category' || model.type === 'income-category' || model.type === 'expense-category' || model.type === 'payment'
+          ? labelForBreakdown(model.type === 'payment' ? 'payment' : 'category', row)
+          : row.label
       const item = doc.createElement('div')
       item.className = 'chart-rank-row'
-      item.setAttribute(
-        'aria-label',
-        `${rowLabel}: ${formatCurrency(row.totalPaise)} across ${row.count} transaction${row.count === 1 ? '' : 's'}`,
-      )
-      item.setAttribute(
-        'title',
-        `${rowLabel}: ${formatCurrency(row.totalPaise)} across ${row.count} transaction${row.count === 1 ? '' : 's'}`,
-      )
+      item.setAttribute('aria-label', `${rowLabel}: ${formatCurrency(row.totalPaise)}`)
+      item.setAttribute('title', `${rowLabel}: ${formatCurrency(row.totalPaise)}`)
 
       const head = doc.createElement('div')
       head.className = 'chart-rank-head'
-
       const name = doc.createElement('span')
       name.className = 'chart-rank-name'
       const label = doc.createElement('span')
@@ -491,9 +477,9 @@ export function createReports(
       label.textContent = rowLabel
       const meta = doc.createElement('span')
       meta.className = 'chart-rank-meta'
-      meta.textContent = `${row.count} transaction${row.count === 1 ? '' : 's'}`
+      const isBalance = (model.type as string) === 'balance'
+      meta.textContent = isBalance ? 'Amount' : `${row.count} transaction${row.count === 1 ? '' : 's'}`
       name.append(label, meta)
-
       const value = doc.createElement('span')
       value.className = 'chart-rank-value'
       value.textContent = formatCurrency(row.totalPaise)
@@ -503,46 +489,34 @@ export function createReports(
       track.className = 'chart-rank-track'
       const fill = doc.createElement('span')
       fill.className = 'chart-rank-fill'
-      fill.style.width = `${Math.max(
-        row.totalPaise > 0 ? 2 : 0,
-        Math.round((row.totalPaise / model.maxPaise) * 100),
-      )}%`
+      fill.style.width = `${Math.max(row.totalPaise > 0 ? 2 : 0, Math.round((row.totalPaise / model.maxPaise) * 100))}%`
       track.append(fill)
-
       item.append(head, track)
       list.append(item)
     }
 
-    elements.chart.append(list)
+    target.chart.append(list)
   }
 
   function renderChart(value: ReportSummary) {
-    const model = getReportChartModel(value, chartType)
-    elements.chart.replaceChildren()
-    elements.chart.className = `chart ${
-      model.kind === 'grouped-bars' ? 'chart-grouped' : 'chart-ranked'
-    }`
-    elements.chart.dataset.chartType = model.type
-    elements.chart.setAttribute('aria-label', model.ariaLabel)
-    elements.chartTitle.textContent = model.title
-    elements.chartDescription.textContent = model.description
-    elements.chartEmpty.textContent = model.emptyMessage
-    renderChartLegend(model)
+    for (const target of elements.charts) {
+      const model = getReportChartModel(value, target.type)
+      target.chart.replaceChildren()
+      target.chart.className = `chart ${model.kind === 'grouped-bars' ? 'chart-grouped' : 'chart-ranked'}`
+      target.chart.dataset.chartType = model.type
+      target.chart.setAttribute('aria-label', model.ariaLabel)
+      target.title.textContent = model.title
+      target.description.textContent = model.description
+      target.empty.textContent = model.emptyMessage
+      renderChartLegend(target, model)
 
-    if (model.kind === 'grouped-bars') {
-      elements.chartEmpty.hidden = model.points.length > 0
-
-      if (model.points.length > 0) {
-        renderGroupedChart(model)
+      if (model.kind === 'grouped-bars') {
+        target.empty.hidden = model.points.length > 0
+        if (model.points.length > 0) renderGroupedChart(target, model)
+      } else {
+        target.empty.hidden = model.rows.length > 0
+        if (model.rows.length > 0) renderRankedChart(target, model)
       }
-
-      return
-    }
-
-    elements.chartEmpty.hidden = model.rows.length > 0
-
-    if (model.rows.length > 0) {
-      renderRankedChart(model)
     }
   }
 
@@ -750,14 +724,6 @@ export function createReports(
     void refresh()
   }
 
-  function handleChartTypeChange() {
-    chartType = normalizeReportChartType(elements.chartType.value)
-
-    if (currentSummary) {
-      renderChart(currentSummary)
-    }
-  }
-
   function handleRetry() {
     void refresh()
   }
@@ -765,7 +731,6 @@ export function createReports(
   elements.apply.addEventListener('click', handleApply)
   elements.preset.addEventListener('change', handlePresetChange)
   elements.clear.addEventListener('click', handleClear)
-  elements.chartType.addEventListener('change', handleChartTypeChange)
   elements.exportCsv.addEventListener('click', exportCsv)
   elements.print.addEventListener('click', printReport)
   elements.retry.addEventListener('click', handleRetry)
@@ -775,7 +740,6 @@ export function createReports(
   fillCategoryOptions()
   fillStatusOptions()
   elements.preset.value = 'month'
-  elements.chartType.value = chartType
   applyPreset('month')
   currentFilters = {
     ...normalizeFilters({
@@ -816,7 +780,6 @@ export function createReports(
     destroy() {
       destroyed = true
       requestId += 1
-      elements.chartType.removeEventListener('change', handleChartTypeChange)
       view?.removeEventListener('hashchange', onRouteChange)
       view?.removeEventListener('paynote:profile-changed', onProfileChanged)
     },

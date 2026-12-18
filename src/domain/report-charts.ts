@@ -4,7 +4,12 @@ export const REPORT_CHART_TYPES = [
   'cashflow',
   'collections',
   'category',
+  'income-category',
+  'expense-category',
   'payment',
+  'customer',
+  'property',
+  'balance',
 ] as const
 
 export type ReportChartType = (typeof REPORT_CHART_TYPES)[number]
@@ -27,7 +32,7 @@ export interface ReportChartPoint {
 
 export interface ReportGroupedChartModel {
   kind: 'grouped-bars'
-  type: 'cashflow' | 'collections'
+  type: 'cashflow' | 'collections' | 'balance'
   title: string
   description: string
   ariaLabel: string
@@ -39,7 +44,7 @@ export interface ReportGroupedChartModel {
 
 export interface ReportRankedChartModel {
   kind: 'ranked-bars'
-  type: 'category' | 'payment'
+  type: 'category' | 'income-category' | 'expense-category' | 'payment' | 'customer' | 'property' | 'balance'
   title: string
   description: string
   ariaLabel: string
@@ -127,7 +132,7 @@ function buildGroupedModel(
 function buildRankedModel(
   rows: ReportBreakdownRow[],
   options: {
-    type: 'category' | 'payment'
+    type: ReportRankedChartModel['type']
     title: string
     description: string
     ariaLabel: string
@@ -150,6 +155,12 @@ function buildRankedModel(
     rows: sorted,
     maxPaise: Math.max(1, ...sorted.map((row) => row.totalPaise)),
   }
+}
+
+function toFixedRows(
+  rows: Array<{ key: string; label: string; totalPaise: number }>,
+): ReportBreakdownRow[] {
+  return rows.map((row) => ({ key: row.key, label: row.label, count: 1, totalPaise: row.totalPaise }))
 }
 
 export function getReportChartModel(
@@ -181,6 +192,38 @@ export function getReportChartModel(
         ariaLabel: 'Transactions by category chart',
         emptyMessage: 'No category activity.',
       })
+    case 'income-category':
+      return buildRankedModel(summary.byIncomeCategory, {
+        type,
+        title: 'Income by category',
+        description: 'Money received ranked by category.',
+        ariaLabel: 'Income by category chart',
+        emptyMessage: 'No income category activity.',
+      })
+    case 'expense-category':
+      return buildRankedModel(summary.byExpenseCategory, {
+        type,
+        title: 'Expense by category',
+        description: 'Money paid ranked by category.',
+        ariaLabel: 'Expense by category chart',
+        emptyMessage: 'No expense category activity.',
+      })
+    case 'customer':
+      return buildRankedModel(summary.byCustomer, {
+        type,
+        title: 'Top customers',
+        description: 'Transaction totals ranked by customer.',
+        ariaLabel: 'Transactions by customer chart',
+        emptyMessage: 'No customer activity.',
+      })
+    case 'property':
+      return buildRankedModel(summary.byProperty, {
+        type,
+        title: 'Top properties',
+        description: 'Transaction totals ranked by property.',
+        ariaLabel: 'Transactions by property chart',
+        emptyMessage: 'No property activity.',
+      })
     case 'payment':
       return buildRankedModel(summary.byPaymentMethod, {
         type,
@@ -189,6 +232,21 @@ export function getReportChartModel(
         ariaLabel: 'Transactions by payment method chart',
         emptyMessage: 'No payment activity.',
       })
+    case 'balance':
+      return {
+        kind: 'ranked-bars',
+        type: 'balance',
+        title: 'Outstanding balances',
+        description: 'Receivable, payable, and net cashflow snapshot.',
+        ariaLabel: 'Outstanding balances chart',
+        emptyMessage: 'No outstanding balance or net cashflow.',
+        rows: toFixedRows([
+          { key: 'receivable', label: 'Receivable', totalPaise: summary.receivablePaise },
+          { key: 'payable', label: 'Payable', totalPaise: summary.payablePaise },
+          { key: 'net', label: 'Net cashflow', totalPaise: Math.max(0, summary.netPaise) },
+        ]).filter((row) => row.totalPaise > 0 || row.key !== 'net'),
+        maxPaise: Math.max(1, summary.receivablePaise, summary.payablePaise, Math.max(0, summary.netPaise)),
+      }
     case 'cashflow':
     default:
       return buildGroupedModel({

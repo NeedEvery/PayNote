@@ -25,7 +25,6 @@ export const adminNavigation: readonly NavItem[] = [
   { label: 'Registration Settings', path: '/admin/signup' },
   { label: 'Audit Logs', path: '/admin/audit' },
   { label: 'System Settings', path: '/admin/system' },
-  { label: 'Google Drive', path: '/admin/google-drive' },
 ]
 
 export const navigation: readonly NavItem[] = [...userNavigation, ...adminNavigation]

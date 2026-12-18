@@ -20,11 +20,19 @@ const breakdownKeys = [
   'property',
 ] as const
 
-function row(
-  key: string,
-  totalPaise: number,
-  count = 1,
-): ReportBreakdownRow {
+const chartTypes = [
+  'cashflow',
+  'collections',
+  'category',
+  'income-category',
+  'expense-category',
+  'payment',
+  'customer',
+  'property',
+  'balance',
+] as const
+
+function row(key: string, totalPaise: number, count = 1): ReportBreakdownRow {
   return { key, label: key, count, totalPaise }
 }
 
@@ -32,9 +40,7 @@ function summary(overrides: Partial<ReportSummary> = {}): ReportSummary {
   return { ...emptyReportSummary(), ...overrides }
 }
 
-function createFixture(
-  loadSummary: (options?: ReportOptions) => Promise<ReportSummary>,
-) {
+function createFixture(loadSummary: (options?: ReportOptions) => Promise<ReportSummary>) {
   const doc = new FakeDocument(new FakeWindow())
   const add = <T extends FakeElement>(element: T): T => {
     doc.add(element)
@@ -68,22 +74,28 @@ function createFixture(
     net: add(new FakeElement({ reportNet: '' })),
     receivable: add(new FakeElement({ reportReceivable: '' })),
     payable: add(new FakeElement({ reportPayable: '' })),
-    chartType: add(new FakeElement({ reportChartType: '' })),
-    chartTitle: add(new FakeElement({ reportChartTitle: '' })),
-    chartDescription: add(new FakeElement({ reportChartDescription: '' })),
-    chartLegend: add(new FakeElement({ reportChartLegend: '' })),
-    chart: add(new FakeElement({ reportChart: '' })),
-    chartEmpty: add(new FakeElement({ reportChartEmpty: '' })),
     printArea: add(new FakeElement({ printReport: '' })),
     rows: {} as Record<(typeof breakdownKeys)[number], FakeElement>,
     empties: {} as Record<(typeof breakdownKeys)[number], FakeElement>,
     tables: {} as Record<(typeof breakdownKeys)[number], FakeElement>,
+    charts: {} as Record<(typeof chartTypes)[number], { card: FakeElement; title: FakeElement; description: FakeElement; legend: FakeElement; chart: FakeElement; empty: FakeElement }>,
   }
 
   for (const key of breakdownKeys) {
     elements.rows[key] = add(new FakeElement({ reportRows: key }))
     elements.empties[key] = add(new FakeElement({ reportEmpty: key }))
     elements.tables[key] = add(new FakeElement({ reportTable: key }))
+  }
+
+  for (const type of chartTypes) {
+    const card = add(new FakeElement({ reportChartCard: type }))
+    const title = add(new FakeElement({ reportChartTitle: '' }))
+    const description = add(new FakeElement({ reportChartDescription: '' }))
+    const legend = add(new FakeElement({ reportChartLegend: '' }))
+    const chart = add(new FakeElement({ reportChart: '' }))
+    const empty = add(new FakeElement({ reportChartEmpty: '' }))
+    card.append(title, description, legend, chart, empty)
+    elements.charts[type] = { card, title, description, legend, chart, empty }
   }
 
   Object.assign(elements.root, { closest: () => ({ hidden: true }) })
@@ -100,7 +112,7 @@ async function settle() {
 }
 
 describe('reports page', () => {
-  it('renders a grouped cashflow chart with a legend', async () => {
+  it('renders all chart cards with cashflow legend and data', async () => {
     const calls: Array<ReportOptions | undefined> = []
     const { controller, elements } = createFixture(async (options) => {
       calls.push(options)
@@ -111,52 +123,34 @@ describe('reports page', () => {
         incomePaise: 150000,
         expensePaise: 50000,
         netPaise: 100000,
+        receivablePaise: 25000,
+        payablePaise: 10000,
+        byMonth: [row('2026-11', 120000), row('2026-12', 80000)],
         byMonthIncome: [row('2026-11', 100000), row('2026-12', 50000)],
         byMonthExpense: [row('2026-11', 20000), row('2026-12', 30000)],
+        byCategory: [row('rent', 120000, 2)],
+        byIncomeCategory: [row('rent', 150000, 2)],
+        byExpenseCategory: [row('maintenance', 50000, 1)],
+        byPaymentMethod: [row('cash', 200000, 2)],
+        byCustomer: [row('c1', 200000, 2)],
+        byProperty: [row('p1', 200000, 2)],
       })
     })
 
     await controller.refresh()
 
     expect(calls.at(-1)?.search).toBeNull()
-    expect(elements.chartTitle.textContent).toBe('Income vs expense')
-    expect(elements.chartLegend.hidden).toBe(false)
-    expect(elements.chartLegend.children).toHaveLength(2)
-    expect(elements.chart.className).toContain('chart-grouped')
-    expect(elements.chart.children).toHaveLength(2)
-    expect(elements.chart.children[0]?.children[0]?.children).toHaveLength(2)
-    expect(elements.chartEmpty.hidden).toBe(true)
-
-    controller.destroy()
-  })
-
-  it('switches to ranked charts without reloading the report', async () => {
-    const { controller, elements } = createFixture(async () =>
-      summary({
-        receiptCount: 3,
-        totalPaise: 150000,
-        byCategory: [
-          row('rent', 50000, 2),
-          row('utilities', 100000, 1),
-        ],
-      }),
-    )
-
-    await controller.refresh()
-    elements.chartType.value = 'category'
-    elements.chartType.dispatch('change')
-
-    expect(elements.chartTitle.textContent).toBe('By category')
-    expect(elements.chartDescription.textContent).toBe(
-      'Transaction totals ranked by category.',
-    )
-    expect(elements.chartLegend.hidden).toBe(true)
-    expect(elements.chart.className).toContain('chart-ranked')
-    expect(elements.chart.children[0]?.className).toBe('chart-rank-list')
-    expect(elements.chart.children[0]?.children).toHaveLength(2)
-    expect(elements.chart.children[0]?.children[0]?.children[0]?.textContent).toContain(
-      'Utilities',
-    )
+    expect(elements.charts.cashflow.title.textContent).toBe('Income vs expense')
+    expect(elements.charts.cashflow.legend.hidden).toBe(false)
+    expect(elements.charts.cashflow.legend.children).toHaveLength(2)
+    expect(elements.charts.cashflow.chart.children).toHaveLength(2)
+    expect(elements.charts.collections.title.textContent).toBe('Collections by month')
+    expect(elements.charts['income-category'].title.textContent).toBe('Income by category')
+    expect(elements.charts['expense-category'].title.textContent).toBe('Expense by category')
+    expect(elements.charts.customer.title.textContent).toBe('Top customers')
+    expect(elements.charts.property.title.textContent).toBe('Top properties')
+    expect(elements.charts.balance.title.textContent).toBe('Outstanding balances')
+    expect(elements.charts.payment.chart.children[0]?.children.length).toBe(1)
 
     controller.destroy()
   })
@@ -169,21 +163,16 @@ describe('reports page', () => {
     })
 
     await controller.refresh()
-    expect(elements.chartEmpty.hidden).toBe(false)
-    expect(elements.chartEmpty.textContent).toBe(
-      'No income or expense activity in this range.',
-    )
+    expect(elements.charts.cashflow.empty.hidden).toBe(false)
+    expect(elements.charts.cashflow.empty.textContent).toBe('No income or expense activity in this range.')
+    expect(elements.charts.payment.empty.textContent).toBe('No payment activity.')
+    expect(elements.charts.customer.empty.textContent).toBe('No customer activity.')
 
     elements.search.value = '  rent  '
     elements.apply.dispatch('click')
     await settle()
 
     expect(calls.at(-1)?.search).toBe('rent')
-
-    elements.chartType.value = 'payment'
-    elements.chartType.dispatch('change')
-    expect(elements.chartEmpty.textContent).toBe('No payment activity.')
-
     controller.destroy()
   })
 })

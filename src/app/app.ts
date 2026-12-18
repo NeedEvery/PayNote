@@ -78,7 +78,10 @@ export function createApp(
 
     for (const link of navLinks) {
       const linkPath = canonicalPath(link.getAttribute('href') ?? '')
-      const current = linkPath === path || (linkPath === '/admin' && role === 'admin' && isAdminPath(path) && path !== '/admin' && link.dataset.navGroup === 'admin')
+      const current =
+        linkPath === path ||
+        (linkPath !== '/' && path.startsWith(`${linkPath}/`)) ||
+        (linkPath === '/admin' && role === 'admin' && isAdminPath(path) && path !== '/admin' && link.dataset.navGroup === 'admin')
       if (current) {
         link.setAttribute('aria-current', 'page')
       } else {

@@ -4,6 +4,7 @@ import { createCustomerPage } from './app/customer-page.ts'
 import { createDashboard } from './app/dashboard.ts'
 
 import { createPropertyPage } from './app/property-page.ts'
+import { createUtilitiesPage } from './app/utilities-page.ts'
 import { createReceiptPage } from './app/receipt-page.ts'
 import { createReports } from './app/reports.ts'
 import { createTransactionsPage, createLoansPage, createAccountsPage } from './app/finance-page.ts'
@@ -490,6 +491,7 @@ function bootstrapWorkspace() {
   createReceiptPage(document)
   createCustomerPage(document)
   createPropertyPage(document)
+  createUtilitiesPage(document)
   createReports(document)
   createBackupPage(document)
   createSettingsPage(document)

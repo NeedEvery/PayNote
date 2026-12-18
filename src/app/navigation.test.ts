@@ -32,6 +32,7 @@ describe('navigation', () => {
       'Loans',
       'Contacts',
       'Properties',
+      'Utilities',
       'Reports',
       'Backup & Restore',
       'Settings',

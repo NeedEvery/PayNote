@@ -227,6 +227,7 @@
           <a class="nav-link" href="#/loans" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-bank"></use></svg><span>Loans</span></a>
           <a class="nav-link" href="#/contacts" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-users"></use></svg><span>Contacts</span></a>
           <a class="nav-link" href="#/properties" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg><span>Properties</span></a>
+          <a class="nav-link" href="#/utilities" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-layers"></use></svg><span>Utilities</span></a>
           <a class="nav-link" href="#/reports" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg><span>Reports</span></a>
           <a class="nav-link" href="#/backup" data-nav data-nav-role="user"><svg class="icon" aria-hidden="true"><use href="#icon-database"></use></svg><span>Backup &amp; Restore</span></a>
           <a class="nav-link" href="#/settings" data-nav data-nav-role="user" data-nav-primary><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span>Settings</span></a>
@@ -2479,6 +2480,208 @@
                   Next
                 </button>
               </nav>
+            </div>
+          </section>
+
+          <section
+            class="page"
+            id="page-utilities"
+            data-route="/utilities"
+            aria-labelledby="utilities-title"
+            hidden
+          >
+            <div class="utilities-shell" data-utilities-page>
+              <div class="page-header">
+                <div>
+                  <p class="eyebrow">Operations</p>
+                  <h1 class="page-title" id="utilities-title">Utilities</h1>
+                  <p class="page-description">Manage meters, readings, supplier bills, tenant charges, payments, and consumption reports.</p>
+                </div>
+                <div class="page-actions">
+                  <button class="button button-primary" type="button" data-utilities-action="meter-new">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                    Add meter
+                  </button>
+                </div>
+              </div>
+              <nav class="utility-tabs" data-utilities-tabs aria-label="Utilities sections">
+                <a class="utility-tab" href="#/utilities" data-utilities-tab="overview">Overview</a>
+                <a class="utility-tab" href="#/utilities/meters" data-utilities-tab="meters">Meters</a>
+                <a class="utility-tab" href="#/utilities/readings" data-utilities-tab="readings">Readings</a>
+                <a class="utility-tab" href="#/utilities/billing" data-utilities-tab="billing">Billing</a>
+                <a class="utility-tab" href="#/utilities/payments" data-utilities-tab="payments">Payments</a>
+                <a class="utility-tab" href="#/utilities/reports" data-utilities-tab="reports">Reports</a>
+              </nav>
+              <p class="notice" data-utilities-notice role="status" aria-live="polite" hidden></p>
+              <div class="utilities-content" data-utilities-content></div>
+            </div>
+          </section>
+
+          <section
+            class="page"
+            id="page-utilities-meters"
+            data-route="/utilities/meters"
+            aria-labelledby="utilities-meters-title"
+            hidden
+          >
+            <div class="utilities-shell" data-utilities-page>
+              <div class="page-header">
+                <div>
+                  <p class="eyebrow">Utilities</p>
+                  <h1 class="page-title" id="utilities-meters-title">Meters</h1>
+                  <p class="page-description">Track electricity, water, gas, and custom meters across every property.</p>
+                </div>
+                <div class="page-actions">
+                  <button class="button button-primary" type="button" data-utilities-action="meter-new">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                    Add meter
+                  </button>
+                </div>
+              </div>
+              <nav class="utility-tabs" data-utilities-tabs aria-label="Utilities sections">
+                <a class="utility-tab" href="#/utilities" data-utilities-tab="overview">Overview</a>
+                <a class="utility-tab" href="#/utilities/meters" data-utilities-tab="meters">Meters</a>
+                <a class="utility-tab" href="#/utilities/readings" data-utilities-tab="readings">Readings</a>
+                <a class="utility-tab" href="#/utilities/billing" data-utilities-tab="billing">Billing</a>
+                <a class="utility-tab" href="#/utilities/payments" data-utilities-tab="payments">Payments</a>
+                <a class="utility-tab" href="#/utilities/reports" data-utilities-tab="reports">Reports</a>
+              </nav>
+              <p class="notice" data-utilities-notice role="status" aria-live="polite" hidden></p>
+              <div class="utilities-content" data-utilities-content></div>
+            </div>
+          </section>
+
+          <section
+            class="page"
+            id="page-utilities-readings"
+            data-route="/utilities/readings"
+            aria-labelledby="utilities-readings-title"
+            hidden
+          >
+            <div class="utilities-shell" data-utilities-page>
+              <div class="page-header">
+                <div>
+                  <p class="eyebrow">Utilities</p>
+                  <h1 class="page-title" id="utilities-readings-title">Readings</h1>
+                  <p class="page-description">Record meter readings and keep consumption history accurate.</p>
+                </div>
+                <div class="page-actions">
+                  <button class="button button-primary" type="button" data-utilities-action="reading-new">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                    Add reading
+                  </button>
+                </div>
+              </div>
+              <nav class="utility-tabs" data-utilities-tabs aria-label="Utilities sections">
+                <a class="utility-tab" href="#/utilities" data-utilities-tab="overview">Overview</a>
+                <a class="utility-tab" href="#/utilities/meters" data-utilities-tab="meters">Meters</a>
+                <a class="utility-tab" href="#/utilities/readings" data-utilities-tab="readings">Readings</a>
+                <a class="utility-tab" href="#/utilities/billing" data-utilities-tab="billing">Billing</a>
+                <a class="utility-tab" href="#/utilities/payments" data-utilities-tab="payments">Payments</a>
+                <a class="utility-tab" href="#/utilities/reports" data-utilities-tab="reports">Reports</a>
+              </nav>
+              <p class="notice" data-utilities-notice role="status" aria-live="polite" hidden></p>
+              <div class="utilities-content" data-utilities-content></div>
+            </div>
+          </section>
+
+          <section
+            class="page"
+            id="page-utilities-billing"
+            data-route="/utilities/billing"
+            aria-labelledby="utilities-billing-title"
+            hidden
+          >
+            <div class="utilities-shell" data-utilities-page>
+              <div class="page-header">
+                <div>
+                  <p class="eyebrow">Utilities</p>
+                  <h1 class="page-title" id="utilities-billing-title">Billing</h1>
+                  <p class="page-description">Manage supplier utility bills and tenant utility charges in one place.</p>
+                </div>
+                <div class="page-actions">
+                  <button class="button button-primary" type="button" data-utilities-action="bill-new">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                    Add bill
+                  </button>
+                </div>
+              </div>
+              <nav class="utility-tabs" data-utilities-tabs aria-label="Utilities sections">
+                <a class="utility-tab" href="#/utilities" data-utilities-tab="overview">Overview</a>
+                <a class="utility-tab" href="#/utilities/meters" data-utilities-tab="meters">Meters</a>
+                <a class="utility-tab" href="#/utilities/readings" data-utilities-tab="readings">Readings</a>
+                <a class="utility-tab" href="#/utilities/billing" data-utilities-tab="billing">Billing</a>
+                <a class="utility-tab" href="#/utilities/payments" data-utilities-tab="payments">Payments</a>
+                <a class="utility-tab" href="#/utilities/reports" data-utilities-tab="reports">Reports</a>
+              </nav>
+              <p class="notice" data-utilities-notice role="status" aria-live="polite" hidden></p>
+              <div class="utilities-content" data-utilities-content></div>
+            </div>
+          </section>
+
+          <section
+            class="page"
+            id="page-utilities-payments"
+            data-route="/utilities/payments"
+            aria-labelledby="utilities-payments-title"
+            hidden
+          >
+            <div class="utilities-shell" data-utilities-page>
+              <div class="page-header">
+                <div>
+                  <p class="eyebrow">Utilities</p>
+                  <h1 class="page-title" id="utilities-payments-title">Payments</h1>
+                  <p class="page-description">Record supplier payments and tenant collections linked to utility bills.</p>
+                </div>
+                <div class="page-actions">
+                  <button class="button button-primary" type="button" data-utilities-action="payment-new">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                    Record payment
+                  </button>
+                </div>
+              </div>
+              <nav class="utility-tabs" data-utilities-tabs aria-label="Utilities sections">
+                <a class="utility-tab" href="#/utilities" data-utilities-tab="overview">Overview</a>
+                <a class="utility-tab" href="#/utilities/meters" data-utilities-tab="meters">Meters</a>
+                <a class="utility-tab" href="#/utilities/readings" data-utilities-tab="readings">Readings</a>
+                <a class="utility-tab" href="#/utilities/billing" data-utilities-tab="billing">Billing</a>
+                <a class="utility-tab" href="#/utilities/payments" data-utilities-tab="payments">Payments</a>
+                <a class="utility-tab" href="#/utilities/reports" data-utilities-tab="reports">Reports</a>
+              </nav>
+              <p class="notice" data-utilities-notice role="status" aria-live="polite" hidden></p>
+              <div class="utilities-content" data-utilities-content></div>
+            </div>
+          </section>
+
+          <section
+            class="page"
+            id="page-utilities-reports"
+            data-route="/utilities/reports"
+            aria-labelledby="utilities-reports-title"
+            hidden
+          >
+            <div class="utilities-shell" data-utilities-page>
+              <div class="page-header">
+                <div>
+                  <p class="eyebrow">Utilities</p>
+                  <h1 class="page-title" id="utilities-reports-title">Reports</h1>
+                  <p class="page-description">Review consumption, billing, collections, and outstanding utility amounts.</p>
+                </div>
+                <div class="page-actions">
+                  <button class="button button-secondary" type="button" data-utilities-action="report-export">Export CSV</button>
+                  <button class="button button-primary" type="button" data-utilities-action="report-print">Print</button>
+                </div>
+              </div>
+              <nav class="utility-tabs" data-utilities-tabs aria-label="Utilities sections">
+                <a class="utility-tab" href="#/utilities" data-utilities-tab="overview">Overview</a>
+                <a class="utility-tab" href="#/utilities/meters" data-utilities-tab="meters">Meters</a>
+                <a class="utility-tab" href="#/utilities/readings" data-utilities-tab="readings">Readings</a>
+                <a class="utility-tab" href="#/utilities/billing" data-utilities-tab="billing">Billing</a>
+                <a class="utility-tab" href="#/utilities/payments" data-utilities-tab="payments">Payments</a>
+                <a class="utility-tab" href="#/utilities/reports" data-utilities-tab="reports">Reports</a>
+              </nav>
+              <p class="notice" data-utilities-notice role="status" aria-live="polite" hidden></p>
+              <div class="utilities-content" data-utilities-content></div>
             </div>
           </section>
 

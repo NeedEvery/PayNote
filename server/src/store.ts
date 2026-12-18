@@ -97,6 +97,50 @@ function backupChecksum(data: any): string {
 
 const LEGACY_WORKSPACE = 'default'
 
+const UTILITY_TYPES = ['electricity', 'water', 'gas', 'other'] as const
+const UTILITY_METER_TYPES = ['main', 'individual', 'sub', 'shared'] as const
+const UTILITY_METER_STATUSES = ['active', 'archived'] as const
+const UTILITY_BILL_KINDS = ['supplier', 'tenant'] as const
+const UTILITY_BILL_STATUSES = ['draft', 'issued', 'partial', 'paid', 'void'] as const
+
+const UTILITY_METER_COLUMNS = `m.id, m.name, m.meter_number, m.utility_type, m.custom_utility_label, m.meter_type,
+  m.property_id, p.name AS property_name, m.assigned_customer_id, c.full_name AS assigned_customer_name,
+  m.parent_meter_id, pm.name AS parent_meter_name, m.unit, m.initial_reading, m.installation_date,
+  m.default_unit_rate_paise, m.status, m.notes, m.created_at, m.updated_at`
+const UTILITY_METER_FROM = `FROM utility_meters m
+  LEFT JOIN properties p ON p.id=m.property_id AND p.workspace_id=m.workspace_id AND p.profile=m.profile AND p.deleted_at IS NULL
+  LEFT JOIN customers c ON c.id=m.assigned_customer_id AND c.workspace_id=m.workspace_id AND c.profile=m.profile AND c.deleted_at IS NULL
+  LEFT JOIN utility_meters pm ON pm.id=m.parent_meter_id AND pm.workspace_id=m.workspace_id AND pm.profile=m.profile`
+
+const UTILITY_READING_COLUMNS = `r.id, r.meter_id, m.name AS meter_name, r.property_id, p.name AS property_name,
+  m.utility_type, r.reading_date, r.previous_reading, r.current_reading, r.consumption, r.unit,
+  r.notes, r.created_at, r.updated_at`
+const UTILITY_READING_FROM = `FROM utility_readings r
+  JOIN utility_meters m ON m.id=r.meter_id AND m.workspace_id=r.workspace_id AND m.profile=r.profile
+  LEFT JOIN properties p ON p.id=r.property_id AND p.workspace_id=r.workspace_id AND p.profile=r.profile`
+
+const UTILITY_BILL_COLUMNS = `b.id, b.bill_kind, b.reference_number, b.supplier_name, b.customer_id,
+  c.full_name AS customer_name, b.property_id, p.name AS property_name, b.meter_id, m.name AS meter_name,
+  b.utility_type, b.billing_period_start, b.billing_period_end, b.bill_date, b.due_date,
+  b.previous_reading, b.current_reading, b.consumption, b.unit, b.unit_rate_paise,
+  b.fixed_charges_paise, b.additional_charges_paise, b.tax_paise, b.adjustments_paise,
+  b.total_paise, b.amount_paid_paise, (b.total_paise - b.amount_paid_paise) AS outstanding_paise,
+  b.status, b.notes, b.created_at, b.updated_at`
+const UTILITY_BILL_FROM = `FROM utility_bills b
+  LEFT JOIN customers c ON c.id=b.customer_id AND c.workspace_id=b.workspace_id AND c.profile=b.profile AND c.deleted_at IS NULL
+  LEFT JOIN properties p ON p.id=b.property_id AND p.workspace_id=b.workspace_id AND p.profile=b.profile AND p.deleted_at IS NULL
+  LEFT JOIN utility_meters m ON m.id=b.meter_id AND m.workspace_id=b.workspace_id AND m.profile=b.profile`
+
+const UTILITY_PAYMENT_COLUMNS = `up.id, up.bill_id, b.bill_kind, b.reference_number,
+  CASE WHEN b.bill_kind='supplier' THEN b.supplier_name ELSE c.full_name END AS party_name,
+  b.property_id, p.name AS property_name, up.amount_paise, up.payment_date,
+  up.account_id, a.name AS account_name, up.method, up.reference, up.notes, up.transaction_id, up.created_at`
+const UTILITY_PAYMENT_FROM = `FROM utility_payments up
+  JOIN utility_bills b ON b.id=up.bill_id AND b.workspace_id=up.workspace_id AND b.profile=up.profile
+  LEFT JOIN customers c ON c.id=b.customer_id AND c.workspace_id=b.workspace_id AND c.profile=b.profile AND c.deleted_at IS NULL
+  LEFT JOIN properties p ON p.id=b.property_id AND p.workspace_id=b.workspace_id AND p.profile=b.profile AND p.deleted_at IS NULL
+  LEFT JOIN accounts a ON a.id=up.account_id AND a.workspace_id=up.workspace_id AND a.profile=up.profile`
+
 export class ServerStore {
   private readonly db: SqliteShim
   private readonly dbPath: string
@@ -533,9 +577,9 @@ export class ServerStore {
     const account = String(input?.account ?? 'cash').trim() || 'cash'
     const now = nowIso(); const id = randomUUID()
     this.db.exec(
-      `INSERT INTO transactions (id,workspace_id,profile,kind,category,account,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      { bind:[id,ctx.userId,ctx.profile,kind,category,account,input?.counterpartyAccount ?? null,amountPaise,transactionDate,String(input?.paymentMethod ?? 'cash'),input?.contactId ?? null,input?.propertyId ?? null,null,null,input?.description ?? null,input?.notes ?? null,String(input?.status ?? 'active'),now,now] },
+       `INSERT INTO transactions (id,workspace_id,profile,kind,category,account,counterparty_account,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       { bind:[id,ctx.userId,ctx.profile,kind,category,account,input?.counterpartyAccount ?? null,amountPaise,transactionDate,String(input?.paymentMethod ?? 'cash'),input?.contactId ?? null,input?.propertyId ?? null,null,null,input?.description ?? null,input?.notes ?? null,String(input?.status ?? 'active'),now,now] },
     )
     return this.getTransaction(ctx, id)
   }
@@ -1290,7 +1334,7 @@ export class ServerStore {
       manifest: {
         app: 'paynote',
         formatVersion: 1,
-        schemaVersion: 9,
+        schemaVersion: 10,
         createdAt: nowIso(),
         checksum: backupChecksum(data),
         counts: { customers: customers.length, properties: properties.length, receipts: receipts.length, settings: settings.length },
@@ -1436,4 +1480,791 @@ export class ServerStore {
       return { customers: data.customers.length, properties: data.properties.length, receipts: data.receipts.length, settings: data.settings.length, mode }
     })
   }
+
+  private utilityLimit(value: any): number {
+    const parsed = Number(value ?? 50)
+    return Number.isFinite(parsed) ? Math.min(Math.max(Math.trunc(parsed), 1), 200) : 50
+  }
+
+  private utilityOffset(value: any): number {
+    const parsed = Number(value ?? 0)
+    return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : 0
+  }
+
+  private utilityRequiredText(value: any, label: string, max: number): string {
+    const text = String(value ?? '').trim()
+    if (!text) throw new Error(`${label} is required.`)
+    if (text.length > max) throw new Error(`${label} is too long.`)
+    return text
+  }
+
+  private utilityOptionalText(value: any, max: number): string | null {
+    if (value === undefined || value === null) return null
+    const text = String(value).trim()
+    if (!text) return null
+    if (text.length > max) throw new Error(`Value is too long (max ${max} characters).`)
+    return text
+  }
+
+  private utilityEnum(value: any, allowed: readonly string[], label: string): string {
+    const text = String(value ?? '').trim()
+    if (!(allowed as readonly string[]).includes(text)) throw new Error(`${label} is invalid.`)
+    return text
+  }
+
+  private utilityDate(value: any, label: string): string {
+    const text = String(value ?? '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new Error(`${label} is required.`)
+    return text
+  }
+
+  private utilityOptionalDate(value: any): string | null {
+    if (value === undefined || value === null || value === '') return null
+    return this.utilityDate(value, 'Date')
+  }
+
+  private utilityLike(value: any): string | null {
+    const search = String(value ?? '').trim()
+    if (!search) return null
+    return `%${search.replace(/[\\%_]/g, '\\$&')}%`
+  }
+
+  private utilityPaise(value: any, label: string, fallback = 0): number {
+    if (value === undefined || value === null || value === '') return fallback
+    const amount = Number(value)
+    if (!Number.isFinite(amount) || amount < 0) throw new Error(`${label} must be a non-negative amount.`)
+    return Math.round(amount)
+  }
+
+  private utilityOptionalPaise(value: any, label: string): number | null {
+    if (value === undefined || value === null || value === '') return null
+    return this.utilityPaise(value, label)
+  }
+
+  private utilityReadingValue(value: any, label: string, fallback = 0): number {
+    if (value === undefined || value === null || value === '') return fallback
+    const reading = Number(value)
+    if (!Number.isFinite(reading) || reading < 0) throw new Error(`${label} must be a non-negative number.`)
+    return Math.round(reading * 1000) / 1000
+  }
+
+  private utilityOptionalReading(value: any, label: string): number | null {
+    if (value === undefined || value === null || value === '') return null
+    return this.utilityReadingValue(value, label)
+  }
+
+  private utilityConsumption(previous: number, current: number): number {
+    if (current < previous) throw new Error(`Current reading cannot be less than previous reading (${previous}).`)
+    return Math.round((current - previous) * 1000) / 1000
+  }
+
+  private utilityValue(input: any, existing: any, key: string): any {
+    return input && input[key] !== undefined ? input[key] : existing?.[key]
+  }
+
+  private utilityAssertParty(ctx: StoreContext, table: 'properties' | 'customers', id: string, label: string) {
+    const row = this.db.selectValue(
+      `SELECT 1 FROM ${table} WHERE id=? AND workspace_id=? AND profile=? AND deleted_at IS NULL`,
+      [id, ctx.userId, ctx.profile],
+    )
+    if (row === undefined || row === null) throw new Error(`${label} was not found.`)
+  }
+
+  private utilityAssertAccount(ctx: StoreContext, id: string) {
+    const row = this.db.selectValue(
+      `SELECT 1 FROM accounts WHERE id=? AND workspace_id=? AND profile=?`,
+      [id, ctx.userId, ctx.profile],
+    )
+    if (row === undefined || row === null) throw new Error('Selected account was not found.')
+  }
+
+  private utilityMeterRow(ctx: StoreContext, id: string) {
+    const row = this.db.selectObject(
+      `SELECT id, property_id, unit, initial_reading FROM utility_meters WHERE id=? AND workspace_id=? AND profile=?`,
+      [id, ctx.userId, ctx.profile],
+    ) as any
+    if (!row) throw new Error('Utility meter not found.')
+    return row
+  }
+
+  private mapUtilityMeter(row: any) {
+    return {
+      id: String(row.id),
+      name: String(row.name ?? ''),
+      meterNumber: row.meter_number ?? null,
+      utilityType: String(row.utility_type ?? 'other'),
+      customUtilityLabel: row.custom_utility_label ?? null,
+      meterType: String(row.meter_type ?? 'main'),
+      propertyId: String(row.property_id ?? ''),
+      propertyName: row.property_name ?? null,
+      assignedCustomerId: row.assigned_customer_id ?? null,
+      assignedCustomerName: row.assigned_customer_name ?? null,
+      parentMeterId: row.parent_meter_id ?? null,
+      parentMeterName: row.parent_meter_name ?? null,
+      unit: String(row.unit ?? 'unit') || 'unit',
+      initialReading: Number(row.initial_reading ?? 0),
+      installationDate: row.installation_date ?? null,
+      defaultUnitRatePaise: row.default_unit_rate_paise === undefined || row.default_unit_rate_paise === null ? null : Number(row.default_unit_rate_paise),
+      status: String(row.status ?? 'active'),
+      notes: row.notes ?? null,
+      createdAt: String(row.created_at ?? ''),
+      updatedAt: String(row.updated_at ?? ''),
+    }
+  }
+
+  private mapUtilityReading(row: any) {
+    return {
+      id: String(row.id),
+      meterId: String(row.meter_id ?? ''),
+      meterName: row.meter_name ?? null,
+      propertyId: String(row.property_id ?? ''),
+      propertyName: row.property_name ?? null,
+      utilityType: row.utility_type === undefined || row.utility_type === null ? null : String(row.utility_type),
+      readingDate: String(row.reading_date ?? ''),
+      previousReading: Number(row.previous_reading ?? 0),
+      currentReading: Number(row.current_reading ?? 0),
+      consumption: Number(row.consumption ?? 0),
+      unit: String(row.unit ?? 'unit') || 'unit',
+      notes: row.notes ?? null,
+      createdAt: String(row.created_at ?? ''),
+      updatedAt: String(row.updated_at ?? ''),
+    }
+  }
+
+  private mapUtilityBill(row: any) {
+    const total = Number(row.total_paise ?? 0)
+    const paid = Number(row.amount_paid_paise ?? 0)
+    return {
+      id: String(row.id),
+      billKind: String(row.bill_kind ?? 'supplier'),
+      referenceNumber: String(row.reference_number ?? ''),
+      supplierName: row.supplier_name ?? null,
+      customerId: row.customer_id ?? null,
+      customerName: row.customer_name ?? null,
+      propertyId: String(row.property_id ?? ''),
+      propertyName: row.property_name ?? null,
+      meterId: row.meter_id ?? null,
+      meterName: row.meter_name ?? null,
+      utilityType: String(row.utility_type ?? 'other'),
+      billingPeriodStart: row.billing_period_start ?? null,
+      billingPeriodEnd: row.billing_period_end ?? null,
+      billDate: String(row.bill_date ?? ''),
+      dueDate: row.due_date ?? null,
+      previousReading: row.previous_reading === undefined || row.previous_reading === null ? null : Number(row.previous_reading),
+      currentReading: row.current_reading === undefined || row.current_reading === null ? null : Number(row.current_reading),
+      consumption: Number(row.consumption ?? 0),
+      unit: row.unit ?? null,
+      unitRatePaise: Number(row.unit_rate_paise ?? 0),
+      fixedChargesPaise: Number(row.fixed_charges_paise ?? 0),
+      additionalChargesPaise: Number(row.additional_charges_paise ?? 0),
+      taxPaise: Number(row.tax_paise ?? 0),
+      adjustmentsPaise: Number(row.adjustments_paise ?? 0),
+      totalPaise: total,
+      amountPaidPaise: paid,
+      outstandingPaise: Math.max(0, total - paid),
+      status: String(row.status ?? 'draft'),
+      notes: row.notes ?? null,
+      createdAt: String(row.created_at ?? ''),
+      updatedAt: String(row.updated_at ?? ''),
+    }
+  }
+
+  private mapUtilityPayment(row: any) {
+    return {
+      id: String(row.id),
+      billId: String(row.bill_id ?? ''),
+      billKind: String(row.bill_kind ?? 'supplier'),
+      referenceNumber: row.reference_number ?? null,
+      partyName: row.party_name ?? null,
+      propertyName: row.property_name ?? null,
+      amountPaise: Number(row.amount_paise ?? 0),
+      paymentDate: String(row.payment_date ?? ''),
+      accountId: row.account_id ?? null,
+      accountName: row.account_name ?? null,
+      method: row.method ?? null,
+      reference: row.reference ?? null,
+      notes: row.notes ?? null,
+      transactionId: row.transaction_id ?? null,
+      createdAt: String(row.created_at ?? ''),
+    }
+  }
+
+  listUtilityMeters(ctx: StoreContext, options: any = {}) {
+    const limit = this.utilityLimit(options.limit)
+    const offset = this.utilityOffset(options.offset)
+    const where = ['m.workspace_id=?', 'm.profile=?']
+    const bind: unknown[] = [ctx.userId, ctx.profile]
+    const like = this.utilityLike(options.search)
+    if (like) {
+      where.push(`(m.name LIKE ? ESCAPE '\\' OR m.meter_number LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\')`)
+      bind.push(like, like, like)
+    }
+    if (options.propertyId) { where.push('m.property_id=?'); bind.push(options.propertyId) }
+    if (options.utilityType) { where.push('m.utility_type=?'); bind.push(this.utilityEnum(options.utilityType, UTILITY_TYPES, 'Utility type')) }
+    if (options.status) { where.push('m.status=?'); bind.push(this.utilityEnum(options.status, UTILITY_METER_STATUSES, 'Status')) }
+    const whereSql = `WHERE ${where.join(' AND ')}`
+    const sortColumn = options.sortBy === 'createdAt' ? 'm.created_at' : options.sortBy === 'updatedAt' ? 'm.updated_at' : 'm.name COLLATE NOCASE'
+    const sortDirection = options.sortDirection === 'desc' ? 'DESC' : 'ASC'
+    const total = Number(this.db.selectValue(`SELECT COUNT(*) ${UTILITY_METER_FROM} ${whereSql}`, bind) ?? 0)
+    const items = this.db.selectObjects(
+      `SELECT ${UTILITY_METER_COLUMNS} ${UTILITY_METER_FROM} ${whereSql} ORDER BY ${sortColumn} ${sortDirection}, m.name COLLATE NOCASE ASC LIMIT ? OFFSET ?`,
+      [...bind, limit, offset],
+    ).map((row) => this.mapUtilityMeter(row))
+    return { items, total, limit, offset }
+  }
+
+  getUtilityMeter(ctx: StoreContext, id: string) {
+    const row = this.db.selectObject(
+      `SELECT ${UTILITY_METER_COLUMNS} ${UTILITY_METER_FROM} WHERE m.id=? AND m.workspace_id=? AND m.profile=?`,
+      [id, ctx.userId, ctx.profile],
+    )
+    if (!row) throw new Error('Utility meter not found.')
+    return this.mapUtilityMeter(row)
+  }
+
+  getUtilityMeterDetail(ctx: StoreContext, id: string) {
+    const meter = this.getUtilityMeter(ctx, id) as any
+    const readings = this.listUtilityReadings(ctx, { meterId: meter.id, limit: 100, sortBy: 'readingDate', sortDirection: 'desc' }).items
+    return { ...meter, readings }
+  }
+
+  createUtilityMeter(ctx: StoreContext, input: any) {
+    const name = this.utilityRequiredText(input?.name, 'Meter name', 120)
+    const meterNumber = this.utilityOptionalText(input?.meterNumber, 80)
+    const utilityType = this.utilityEnum(input?.utilityType, UTILITY_TYPES, 'Utility type')
+    const customUtilityLabel = this.utilityOptionalText(input?.customUtilityLabel, 80)
+    const meterType = this.utilityEnum(input?.meterType, UTILITY_METER_TYPES, 'Meter type')
+    const propertyId = this.utilityRequiredText(input?.propertyId, 'Property', 200)
+    const assignedCustomerId = this.utilityOptionalText(input?.assignedCustomerId, 200)
+    const parentMeterId = this.utilityOptionalText(input?.parentMeterId, 200)
+    const unit = String(input?.unit ?? 'unit').trim() || 'unit'
+    const initialReading = this.utilityReadingValue(input?.initialReading ?? 0, 'Initial reading')
+    const installationDate = this.utilityOptionalDate(input?.installationDate)
+    const defaultUnitRatePaise = this.utilityOptionalPaise(input?.defaultUnitRatePaise, 'Default unit rate')
+    const status = this.utilityEnum(input?.status ?? 'active', UTILITY_METER_STATUSES, 'Status')
+    const notes = this.utilityOptionalText(input?.notes, 2000)
+    if (unit.length > 30) throw new Error('Unit is too long.')
+    const now = nowIso()
+    const id = randomUUID()
+    return this.db.transaction('IMMEDIATE', () => {
+      this.utilityAssertParty(ctx, 'properties', propertyId, 'Property')
+      if (assignedCustomerId) this.utilityAssertParty(ctx, 'customers', assignedCustomerId, 'Assigned tenant')
+      if (parentMeterId) this.utilityMeterRow(ctx, parentMeterId)
+      this.db.exec(
+        `INSERT INTO utility_meters (id,workspace_id,profile,name,meter_number,utility_type,custom_utility_label,meter_type,property_id,assigned_customer_id,parent_meter_id,unit,initial_reading,installation_date,default_unit_rate_paise,status,notes,created_at,updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        { bind: [id, ctx.userId, ctx.profile, name, meterNumber, utilityType, customUtilityLabel, meterType, propertyId, assignedCustomerId, parentMeterId, unit, initialReading, installationDate, defaultUnitRatePaise, status, notes, now, now] },
+      )
+      return this.getUtilityMeter(ctx, id)
+    })
+  }
+
+  updateUtilityMeter(ctx: StoreContext, id: string, input: any) {
+    const existing = this.getUtilityMeter(ctx, id) as any
+    const name = this.utilityRequiredText(this.utilityValue(input, existing, 'name'), 'Meter name', 120)
+    const meterNumber = this.utilityOptionalText(this.utilityValue(input, existing, 'meterNumber'), 80)
+    const utilityType = this.utilityEnum(this.utilityValue(input, existing, 'utilityType'), UTILITY_TYPES, 'Utility type')
+    const customUtilityLabel = this.utilityOptionalText(this.utilityValue(input, existing, 'customUtilityLabel'), 80)
+    const meterType = this.utilityEnum(this.utilityValue(input, existing, 'meterType'), UTILITY_METER_TYPES, 'Meter type')
+    const propertyId = this.utilityRequiredText(this.utilityValue(input, existing, 'propertyId'), 'Property', 200)
+    const assignedCustomerId = this.utilityOptionalText(this.utilityValue(input, existing, 'assignedCustomerId'), 200)
+    const parentMeterId = this.utilityOptionalText(this.utilityValue(input, existing, 'parentMeterId'), 200)
+    const unit = String(this.utilityValue(input, existing, 'unit') ?? 'unit').trim() || 'unit'
+    const initialReading = this.utilityReadingValue(this.utilityValue(input, existing, 'initialReading') ?? 0, 'Initial reading')
+    const installationDate = this.utilityOptionalDate(this.utilityValue(input, existing, 'installationDate'))
+    const defaultUnitRatePaise = this.utilityOptionalPaise(this.utilityValue(input, existing, 'defaultUnitRatePaise'), 'Default unit rate')
+    const status = this.utilityEnum(this.utilityValue(input, existing, 'status') ?? 'active', UTILITY_METER_STATUSES, 'Status')
+    const notes = this.utilityOptionalText(this.utilityValue(input, existing, 'notes'), 2000)
+    if (unit.length > 30) throw new Error('Unit is too long.')
+    if (parentMeterId === id) throw new Error('A meter cannot be its own parent.')
+    return this.db.transaction('IMMEDIATE', () => {
+      this.utilityAssertParty(ctx, 'properties', propertyId, 'Property')
+      if (assignedCustomerId) this.utilityAssertParty(ctx, 'customers', assignedCustomerId, 'Assigned tenant')
+      if (parentMeterId) this.utilityMeterRow(ctx, parentMeterId)
+      this.db.exec(
+        `UPDATE utility_meters SET name=?,meter_number=?,utility_type=?,custom_utility_label=?,meter_type=?,property_id=?,assigned_customer_id=?,parent_meter_id=?,unit=?,initial_reading=?,installation_date=?,default_unit_rate_paise=?,status=?,notes=?,updated_at=?
+         WHERE workspace_id=? AND profile=? AND id=?`,
+        { bind: [name, meterNumber, utilityType, customUtilityLabel, meterType, propertyId, assignedCustomerId, parentMeterId, unit, initialReading, installationDate, defaultUnitRatePaise, status, notes, nowIso(), ctx.userId, ctx.profile, id] },
+      )
+      return this.getUtilityMeter(ctx, id)
+    })
+  }
+
+  deleteUtilityMeter(ctx: StoreContext, id: string) {
+    this.getUtilityMeter(ctx, id)
+    const readings = Number(this.db.selectValue(
+      `SELECT COUNT(*) FROM utility_readings WHERE workspace_id=? AND profile=? AND meter_id=?`,
+      [ctx.userId, ctx.profile, id],
+    ) ?? 0)
+    const bills = Number(this.db.selectValue(
+      `SELECT COUNT(*) FROM utility_bills WHERE workspace_id=? AND profile=? AND meter_id=?`,
+      [ctx.userId, ctx.profile, id],
+    ) ?? 0)
+    if (readings > 0 || bills > 0) throw new Error('This meter has history and cannot be deleted.')
+    this.db.exec(`DELETE FROM utility_meters WHERE workspace_id=? AND profile=? AND id=?`, { bind: [ctx.userId, ctx.profile, id] })
+    return null
+  }
+
+  listUtilityReadings(ctx: StoreContext, options: any = {}) {
+    const limit = this.utilityLimit(options.limit)
+    const offset = this.utilityOffset(options.offset)
+    const where = ['r.workspace_id=?', 'r.profile=?']
+    const bind: unknown[] = [ctx.userId, ctx.profile]
+    if (options.meterId) { where.push('r.meter_id=?'); bind.push(options.meterId) }
+    if (options.propertyId) { where.push('r.property_id=?'); bind.push(options.propertyId) }
+    if (options.utilityType) { where.push('m.utility_type=?'); bind.push(this.utilityEnum(options.utilityType, UTILITY_TYPES, 'Utility type')) }
+    if (options.startDate) { where.push('r.reading_date>=?'); bind.push(this.utilityDate(options.startDate, 'Start date')) }
+    if (options.endDate) { where.push('r.reading_date<=?'); bind.push(this.utilityDate(options.endDate, 'End date')) }
+    const like = this.utilityLike(options.search)
+    if (like) {
+      where.push(`(m.name LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\' OR r.notes LIKE ? ESCAPE '\\')`)
+      bind.push(like, like, like)
+    }
+    const whereSql = `WHERE ${where.join(' AND ')}`
+    const sortColumn = options.sortBy === 'createdAt' ? 'r.created_at' : 'r.reading_date'
+    const sortDirection = options.sortDirection === 'asc' ? 'ASC' : 'DESC'
+    const total = Number(this.db.selectValue(`SELECT COUNT(*) ${UTILITY_READING_FROM} ${whereSql}`, bind) ?? 0)
+    const items = this.db.selectObjects(
+      `SELECT ${UTILITY_READING_COLUMNS} ${UTILITY_READING_FROM} ${whereSql} ORDER BY ${sortColumn} ${sortDirection}, r.created_at DESC LIMIT ? OFFSET ?`,
+      [...bind, limit, offset],
+    ).map((row) => this.mapUtilityReading(row))
+    return { items, total, limit, offset }
+  }
+
+  getUtilityReading(ctx: StoreContext, id: string) {
+    const row = this.db.selectObject(
+      `SELECT ${UTILITY_READING_COLUMNS} ${UTILITY_READING_FROM} WHERE r.id=? AND r.workspace_id=? AND r.profile=?`,
+      [id, ctx.userId, ctx.profile],
+    )
+    if (!row) throw new Error('Utility reading not found.')
+    return this.mapUtilityReading(row)
+  }
+
+  private previousUtilityReading(ctx: StoreContext, meterId: string, beforeDate: string, excludeId?: string): number {
+    const meter = this.utilityMeterRow(ctx, meterId)
+    const bind: unknown[] = [meterId, ctx.userId, ctx.profile, beforeDate]
+    let sql = `SELECT current_reading FROM utility_readings WHERE meter_id=? AND workspace_id=? AND profile=? AND reading_date < ?`
+    if (excludeId) { sql += ` AND id<>?`; bind.push(excludeId) }
+    sql += ` ORDER BY reading_date DESC, created_at DESC LIMIT 1`
+    const row = this.db.selectValue(sql, bind)
+    return row === undefined || row === null ? Number(meter.initial_reading ?? 0) : Number(row)
+  }
+
+  private recalcUtilityReadings(ctx: StoreContext, meterId: string) {
+    const meter = this.utilityMeterRow(ctx, meterId)
+    const rows = this.db.selectObjects(
+      `SELECT id, reading_date, current_reading FROM utility_readings WHERE meter_id=? AND workspace_id=? AND profile=? ORDER BY reading_date ASC, created_at ASC`,
+      [meterId, ctx.userId, ctx.profile],
+    ) as any[]
+    let previous = Number(meter.initial_reading ?? 0)
+    for (const row of rows) {
+      const current = this.utilityReadingValue(row.current_reading, 'Current reading')
+      const consumption = this.utilityConsumption(previous, current)
+      this.db.exec(
+        `UPDATE utility_readings SET previous_reading=?, consumption=?, updated_at=? WHERE id=? AND workspace_id=? AND profile=?`,
+        { bind: [previous, consumption, nowIso(), row.id, ctx.userId, ctx.profile] },
+      )
+      previous = current
+    }
+  }
+
+  private assertUtilityReadingEditable(ctx: StoreContext, meterId: string) {
+    const affected = this.db.selectValue(
+      `SELECT 1 FROM utility_bills WHERE workspace_id=? AND profile=? AND meter_id=? AND status IN ('issued','partial','paid') LIMIT 1`,
+      [ctx.userId, ctx.profile, meterId],
+    )
+    if (affected !== undefined && affected !== null) {
+      throw new Error('Reading history affects issued or paid bills and cannot be changed.')
+    }
+  }
+
+  createUtilityReading(ctx: StoreContext, input: any) {
+    const meterId = this.utilityRequiredText(input?.meterId, 'Meter', 200)
+    const readingDate = this.utilityDate(input?.readingDate, 'Reading date')
+    const currentReading = this.utilityReadingValue(input?.currentReading, 'Current reading')
+    const notes = this.utilityOptionalText(input?.notes, 2000)
+    const now = nowIso()
+    const id = randomUUID()
+    return this.db.transaction('IMMEDIATE', () => {
+      const meter = this.utilityMeterRow(ctx, meterId)
+      const duplicate = this.db.selectValue(
+        `SELECT 1 FROM utility_readings WHERE meter_id=? AND workspace_id=? AND profile=? AND reading_date=?`,
+        [meterId, ctx.userId, ctx.profile, readingDate],
+      )
+      if (duplicate !== undefined && duplicate !== null) throw new Error('A reading already exists for this date. Edit that reading instead.')
+      const previous = this.previousUtilityReading(ctx, meterId, readingDate)
+      const consumption = this.utilityConsumption(previous, currentReading)
+      this.db.exec(
+        `INSERT INTO utility_readings (id,workspace_id,profile,meter_id,property_id,reading_date,previous_reading,current_reading,consumption,unit,notes,created_at,updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        { bind: [id, ctx.userId, ctx.profile, meterId, meter.property_id, readingDate, previous, currentReading, consumption, String(meter.unit ?? 'unit') || 'unit', notes, now, now] },
+      )
+      this.recalcUtilityReadings(ctx, meterId)
+      return this.getUtilityReading(ctx, id)
+    })
+  }
+
+  updateUtilityReading(ctx: StoreContext, id: string, input: any) {
+    const existing = this.getUtilityReading(ctx, id) as any
+    const meterId = this.utilityRequiredText(this.utilityValue(input, existing, 'meterId'), 'Meter', 200)
+    const readingDate = this.utilityDate(this.utilityValue(input, existing, 'readingDate'), 'Reading date')
+    const currentReading = this.utilityReadingValue(this.utilityValue(input, existing, 'currentReading'), 'Current reading')
+    const notes = this.utilityOptionalText(this.utilityValue(input, existing, 'notes'), 2000)
+    if (meterId !== existing.meterId) throw new Error('Meter cannot be changed for an existing reading.')
+    return this.db.transaction('IMMEDIATE', () => {
+      this.assertUtilityReadingEditable(ctx, meterId)
+      const duplicate = this.db.selectValue(
+        `SELECT 1 FROM utility_readings WHERE meter_id=? AND workspace_id=? AND profile=? AND reading_date=? AND id<>?`,
+        [meterId, ctx.userId, ctx.profile, readingDate, id],
+      )
+      if (duplicate !== undefined && duplicate !== null) throw new Error('A reading already exists for this date. Edit that reading instead.')
+      const previous = this.previousUtilityReading(ctx, meterId, readingDate, id)
+      const consumption = this.utilityConsumption(previous, currentReading)
+      this.db.exec(
+        `UPDATE utility_readings SET reading_date=?,previous_reading=?,current_reading=?,consumption=?,notes=?,updated_at=? WHERE id=? AND workspace_id=? AND profile=?`,
+        { bind: [readingDate, previous, currentReading, consumption, notes, nowIso(), id, ctx.userId, ctx.profile] },
+      )
+      this.recalcUtilityReadings(ctx, meterId)
+      return this.getUtilityReading(ctx, id)
+    })
+  }
+
+  deleteUtilityReading(ctx: StoreContext, id: string) {
+    const existing = this.getUtilityReading(ctx, id) as any
+    return this.db.transaction('IMMEDIATE', () => {
+      this.assertUtilityReadingEditable(ctx, existing.meterId)
+      this.db.exec(`DELETE FROM utility_readings WHERE id=? AND workspace_id=? AND profile=?`, { bind: [id, ctx.userId, ctx.profile] })
+      this.recalcUtilityReadings(ctx, existing.meterId)
+      return null
+    })
+  }
+
+  private normalizeUtilityBill(ctx: StoreContext, input: any, existing?: any) {
+    const billKind = this.utilityEnum(this.utilityValue(input, existing, 'billKind'), UTILITY_BILL_KINDS, 'Bill kind')
+    const supplierName = billKind === 'supplier'
+      ? this.utilityRequiredText(this.utilityValue(input, existing, 'supplierName'), 'Supplier name', 120)
+      : null
+    const customerId = billKind === 'tenant'
+      ? this.utilityRequiredText(this.utilityValue(input, existing, 'customerId'), 'Tenant', 200)
+      : null
+    const propertyId = this.utilityRequiredText(this.utilityValue(input, existing, 'propertyId'), 'Property', 200)
+    const meterId = this.utilityOptionalText(this.utilityValue(input, existing, 'meterId'), 200)
+    const utilityType = this.utilityEnum(this.utilityValue(input, existing, 'utilityType'), UTILITY_TYPES, 'Utility type')
+    const billingPeriodStart = this.utilityOptionalDate(this.utilityValue(input, existing, 'billingPeriodStart'))
+    const billingPeriodEnd = this.utilityOptionalDate(this.utilityValue(input, existing, 'billingPeriodEnd'))
+    const billDate = this.utilityDate(this.utilityValue(input, existing, 'billDate'), 'Bill date')
+    const dueDate = this.utilityOptionalDate(this.utilityValue(input, existing, 'dueDate'))
+    const previousReading = this.utilityOptionalReading(this.utilityValue(input, existing, 'previousReading'), 'Previous reading')
+    const currentReading = this.utilityOptionalReading(this.utilityValue(input, existing, 'currentReading'), 'Current reading')
+    let consumption: number
+    if (previousReading !== null && currentReading !== null) {
+      consumption = this.utilityConsumption(previousReading, currentReading)
+    } else {
+      consumption = this.utilityReadingValue(this.utilityValue(input, existing, 'consumption') ?? 0, 'Consumption')
+    }
+    const unit = this.utilityOptionalText(this.utilityValue(input, existing, 'unit'), 30)
+    const unitRatePaise = this.utilityPaise(this.utilityValue(input, existing, 'unitRatePaise'), 'Unit rate')
+    const fixedChargesPaise = this.utilityPaise(this.utilityValue(input, existing, 'fixedChargesPaise'), 'Fixed charges')
+    const additionalChargesPaise = this.utilityPaise(this.utilityValue(input, existing, 'additionalChargesPaise'), 'Additional charges')
+    const taxPaise = this.utilityPaise(this.utilityValue(input, existing, 'taxPaise'), 'Tax')
+    const adjustmentsPaise = this.utilityPaise(this.utilityValue(input, existing, 'adjustmentsPaise'), 'Adjustments')
+    const computedTotal = Math.max(0, Math.round(consumption * unitRatePaise) + fixedChargesPaise + additionalChargesPaise + taxPaise + adjustmentsPaise)
+    const providedTotal = this.utilityValue(input, existing, 'totalPaise')
+    const totalPaise = billKind === 'supplier' && providedTotal !== undefined && providedTotal !== null
+      ? this.utilityPaise(providedTotal, 'Total')
+      : computedTotal
+    const status = this.utilityEnum(this.utilityValue(input, existing, 'status') ?? 'draft', UTILITY_BILL_STATUSES, 'Status')
+    const notes = this.utilityOptionalText(this.utilityValue(input, existing, 'notes'), 2000)
+    this.utilityAssertParty(ctx, 'properties', propertyId, 'Property')
+    if (customerId) this.utilityAssertParty(ctx, 'customers', customerId, 'Tenant')
+    if (meterId) this.utilityMeterRow(ctx, meterId)
+    return {
+      billKind, supplierName, customerId, propertyId, meterId, utilityType,
+      billingPeriodStart, billingPeriodEnd, billDate, dueDate, previousReading,
+      currentReading, consumption, unit, unitRatePaise, fixedChargesPaise,
+      additionalChargesPaise, taxPaise, adjustmentsPaise, totalPaise, status, notes,
+    }
+  }
+
+  private deriveUtilityBillStatus(status: string, totalPaise: number, paidPaise: number): string {
+    if (status === 'draft' || status === 'void') return status
+    if (paidPaise >= totalPaise) return 'paid'
+    if (paidPaise > 0) return 'partial'
+    return 'issued'
+  }
+
+  private refreshUtilityBill(ctx: StoreContext, id: string, storedStatus?: string) {
+    const row = this.db.selectObject(
+      `SELECT total_paise, status FROM utility_bills WHERE workspace_id=? AND profile=? AND id=?`,
+      [ctx.userId, ctx.profile, id],
+    ) as any
+    if (!row) throw new Error('Utility bill not found.')
+    const paid = Number(this.db.selectValue(
+      `SELECT COALESCE(SUM(amount_paise),0) FROM utility_payments WHERE workspace_id=? AND profile=? AND bill_id=?`,
+      [ctx.userId, ctx.profile, id],
+    ) ?? 0)
+    const status = this.deriveUtilityBillStatus(storedStatus ?? String(row.status ?? 'draft'), Number(row.total_paise ?? 0), paid)
+    this.db.exec(
+      `UPDATE utility_bills SET amount_paid_paise=?, status=?, updated_at=? WHERE workspace_id=? AND profile=? AND id=?`,
+      { bind: [paid, status, nowIso(), ctx.userId, ctx.profile, id] },
+    )
+  }
+
+  private nextUtilityBillReference(ctx: StoreContext, billDate: string, billKind: string): string {
+    const yearMonth = billDate.slice(0, 7).replace('-', '')
+    const prefix = billKind === 'supplier' ? 'SUP' : 'TEN'
+    const key = billDate.slice(0, 7)
+    const row = this.db.selectObject(
+      `SELECT next_number FROM utility_sequences WHERE workspace_id=? AND profile=? AND year_month=? AND bill_kind=?`,
+      [ctx.userId, ctx.profile, key, billKind],
+    ) as any
+    let next = Math.max(1, Number(row?.next_number ?? 1))
+    let reference = `${prefix}-${yearMonth}-${String(next).padStart(4, '0')}`
+    while (this.db.selectValue(
+      `SELECT 1 FROM utility_bills WHERE workspace_id=? AND profile=? AND reference_number=?`,
+      [ctx.userId, ctx.profile, reference],
+    )) {
+      next += 1
+      reference = `${prefix}-${yearMonth}-${String(next).padStart(4, '0')}`
+    }
+    this.db.exec(
+      `INSERT INTO utility_sequences (workspace_id,profile,year_month,bill_kind,next_number)
+       VALUES (?,?,?,?,?)
+       ON CONFLICT(workspace_id,profile,year_month,bill_kind) DO UPDATE SET next_number=excluded.next_number`,
+      { bind: [ctx.userId, ctx.profile, key, billKind, next + 1] },
+    )
+    return reference
+  }
+
+  listUtilityBills(ctx: StoreContext, options: any = {}) {
+    const limit = this.utilityLimit(options.limit)
+    const offset = this.utilityOffset(options.offset)
+    const where = ['b.workspace_id=?', 'b.profile=?']
+    const bind: unknown[] = [ctx.userId, ctx.profile]
+    if (options.billKind) { where.push('b.bill_kind=?'); bind.push(this.utilityEnum(options.billKind, UTILITY_BILL_KINDS, 'Bill kind')) }
+    if (options.propertyId) { where.push('b.property_id=?'); bind.push(options.propertyId) }
+    if (options.utilityType) { where.push('b.utility_type=?'); bind.push(this.utilityEnum(options.utilityType, UTILITY_TYPES, 'Utility type')) }
+    if (options.status) { where.push('b.status=?'); bind.push(this.utilityEnum(options.status, UTILITY_BILL_STATUSES, 'Status')) }
+    if (options.startDate) { where.push('b.bill_date>=?'); bind.push(this.utilityDate(options.startDate, 'Start date')) }
+    if (options.endDate) { where.push('b.bill_date<=?'); bind.push(this.utilityDate(options.endDate, 'End date')) }
+    const like = this.utilityLike(options.search)
+    if (like) {
+      where.push(`(b.reference_number LIKE ? ESCAPE '\\' OR b.supplier_name LIKE ? ESCAPE '\\' OR c.full_name LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\')`)
+      bind.push(like, like, like, like)
+    }
+    const whereSql = `WHERE ${where.join(' AND ')}`
+    const sortColumn = options.sortBy === 'dueDate' ? 'b.due_date'
+      : options.sortBy === 'createdAt' ? 'b.created_at'
+        : options.sortBy === 'totalPaise' ? 'b.total_paise' : 'b.bill_date'
+    const sortDirection = options.sortDirection === 'asc' ? 'ASC' : 'DESC'
+    const total = Number(this.db.selectValue(`SELECT COUNT(*) ${UTILITY_BILL_FROM} ${whereSql}`, bind) ?? 0)
+    const items = this.db.selectObjects(
+      `SELECT ${UTILITY_BILL_COLUMNS} ${UTILITY_BILL_FROM} ${whereSql} ORDER BY ${sortColumn} ${sortDirection}, b.created_at DESC LIMIT ? OFFSET ?`,
+      [...bind, limit, offset],
+    ).map((row) => this.mapUtilityBill(row))
+    return { items, total, limit, offset }
+  }
+
+  getUtilityBill(ctx: StoreContext, id: string) {
+    const row = this.db.selectObject(
+      `SELECT ${UTILITY_BILL_COLUMNS} ${UTILITY_BILL_FROM} WHERE b.id=? AND b.workspace_id=? AND b.profile=?`,
+      [id, ctx.userId, ctx.profile],
+    )
+    if (!row) throw new Error('Utility bill not found.')
+    return this.mapUtilityBill(row)
+  }
+
+  getUtilityBillDetail(ctx: StoreContext, id: string) {
+    const bill = this.getUtilityBill(ctx, id) as any
+    const payments = this.db.selectObjects(
+      `SELECT ${UTILITY_PAYMENT_COLUMNS} ${UTILITY_PAYMENT_FROM} WHERE up.bill_id=? AND up.workspace_id=? AND up.profile=? ORDER BY up.payment_date ASC, up.created_at ASC`,
+      [id, ctx.userId, ctx.profile],
+    ).map((row) => this.mapUtilityPayment(row))
+    return { ...bill, payments }
+  }
+
+  createUtilityBill(ctx: StoreContext, input: any) {
+    const now = nowIso()
+    const id = randomUUID()
+    return this.db.transaction('IMMEDIATE', () => {
+      const value = this.normalizeUtilityBill(ctx, input)
+      const referenceNumber = this.nextUtilityBillReference(ctx, value.billDate, value.billKind)
+      this.db.exec(
+        `INSERT INTO utility_bills (id,workspace_id,profile,bill_kind,reference_number,supplier_name,customer_id,property_id,meter_id,utility_type,billing_period_start,billing_period_end,bill_date,due_date,previous_reading,current_reading,consumption,unit,unit_rate_paise,fixed_charges_paise,additional_charges_paise,tax_paise,adjustments_paise,total_paise,amount_paid_paise,status,notes,created_at,updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        { bind: [id, ctx.userId, ctx.profile, value.billKind, referenceNumber, value.supplierName, value.customerId, value.propertyId, value.meterId, value.utilityType, value.billingPeriodStart, value.billingPeriodEnd, value.billDate, value.dueDate, value.previousReading, value.currentReading, value.consumption, value.unit, value.unitRatePaise, value.fixedChargesPaise, value.additionalChargesPaise, value.taxPaise, value.adjustmentsPaise, value.totalPaise, 0, value.status, value.notes, now, now] },
+      )
+      this.refreshUtilityBill(ctx, id, value.status)
+      return this.getUtilityBill(ctx, id)
+    })
+  }
+
+  updateUtilityBill(ctx: StoreContext, id: string, input: any) {
+    return this.db.transaction('IMMEDIATE', () => {
+      const existing = this.getUtilityBill(ctx, id) as any
+      if (existing.status === 'paid' || existing.status === 'void') {
+        throw new Error('Paid or void bills cannot be edited.')
+      }
+      const value = this.normalizeUtilityBill(ctx, input, existing)
+      if (value.totalPaise < Number(existing.amountPaidPaise ?? 0)) {
+        throw new Error('Bill total cannot be less than the amount already paid.')
+      }
+      this.db.exec(
+        `UPDATE utility_bills SET bill_kind=?,supplier_name=?,customer_id=?,property_id=?,meter_id=?,utility_type=?,billing_period_start=?,billing_period_end=?,bill_date=?,due_date=?,previous_reading=?,current_reading=?,consumption=?,unit=?,unit_rate_paise=?,fixed_charges_paise=?,additional_charges_paise=?,tax_paise=?,adjustments_paise=?,total_paise=?,notes=?,updated_at=?
+         WHERE workspace_id=? AND profile=? AND id=?`,
+        { bind: [value.billKind, value.supplierName, value.customerId, value.propertyId, value.meterId, value.utilityType, value.billingPeriodStart, value.billingPeriodEnd, value.billDate, value.dueDate, value.previousReading, value.currentReading, value.consumption, value.unit, value.unitRatePaise, value.fixedChargesPaise, value.additionalChargesPaise, value.taxPaise, value.adjustmentsPaise, value.totalPaise, value.notes, nowIso(), ctx.userId, ctx.profile, id] },
+      )
+      this.refreshUtilityBill(ctx, id, value.status)
+      return this.getUtilityBill(ctx, id)
+    })
+  }
+
+  deleteUtilityBill(ctx: StoreContext, id: string) {
+    return this.db.transaction('IMMEDIATE', () => {
+      this.getUtilityBill(ctx, id)
+      const payments = Number(this.db.selectValue(
+        `SELECT COUNT(*) FROM utility_payments WHERE workspace_id=? AND profile=? AND bill_id=?`,
+        [ctx.userId, ctx.profile, id],
+      ) ?? 0)
+      if (payments > 0) throw new Error('This bill has payments and cannot be deleted.')
+      this.db.exec(`DELETE FROM utility_bills WHERE workspace_id=? AND profile=? AND id=?`, { bind: [ctx.userId, ctx.profile, id] })
+      return null
+    })
+  }
+
+  listUtilityPayments(ctx: StoreContext, options: any = {}) {
+    const limit = this.utilityLimit(options.limit)
+    const offset = this.utilityOffset(options.offset)
+    const where = ['up.workspace_id=?', 'up.profile=?']
+    const bind: unknown[] = [ctx.userId, ctx.profile]
+    if (options.billKind) { where.push('up.bill_kind=?'); bind.push(this.utilityEnum(options.billKind, UTILITY_BILL_KINDS, 'Bill kind')) }
+    if (options.propertyId) { where.push('b.property_id=?'); bind.push(options.propertyId) }
+    if (options.utilityType) { where.push('b.utility_type=?'); bind.push(this.utilityEnum(options.utilityType, UTILITY_TYPES, 'Utility type')) }
+    if (options.startDate) { where.push('up.payment_date>=?'); bind.push(this.utilityDate(options.startDate, 'Start date')) }
+    if (options.endDate) { where.push('up.payment_date<=?'); bind.push(this.utilityDate(options.endDate, 'End date')) }
+    const like = this.utilityLike(options.search)
+    if (like) {
+      where.push(`(b.reference_number LIKE ? ESCAPE '\\' OR COALESCE(b.supplier_name,c.full_name) LIKE ? ESCAPE '\\' OR up.reference LIKE ? ESCAPE '\\')`)
+      bind.push(like, like, like)
+    }
+    const whereSql = `WHERE ${where.join(' AND ')}`
+    const total = Number(this.db.selectValue(`SELECT COUNT(*) ${UTILITY_PAYMENT_FROM} ${whereSql}`, bind) ?? 0)
+    const items = this.db.selectObjects(
+      `SELECT ${UTILITY_PAYMENT_COLUMNS} ${UTILITY_PAYMENT_FROM} ${whereSql} ORDER BY up.payment_date DESC, up.created_at DESC LIMIT ? OFFSET ?`,
+      [...bind, limit, offset],
+    ).map((row) => this.mapUtilityPayment(row))
+    return { items, total, limit, offset }
+  }
+
+  addUtilityPayment(ctx: StoreContext, billId: string, input: any) {
+    const id = this.utilityRequiredText(billId, 'Bill', 200)
+    const amountPaise = this.utilityPaise(input?.amountPaise, 'Payment amount')
+    if (amountPaise <= 0) throw new Error('Payment amount must be greater than zero.')
+    const paymentDate = this.utilityDate(input?.paymentDate, 'Payment date')
+    const accountId = this.utilityOptionalText(input?.accountId, 200)
+    const method = this.utilityOptionalText(input?.method, 80)
+    const reference = this.utilityOptionalText(input?.reference, 120)
+    const notes = this.utilityOptionalText(input?.notes, 2000)
+    return this.db.transaction('IMMEDIATE', () => {
+      const bill = this.getUtilityBill(ctx, id) as any
+      if (bill.status === 'void') throw new Error('Void bills cannot receive payments.')
+      if (bill.status === 'draft') throw new Error('Issue the bill before recording a payment.')
+      if (bill.outstandingPaise <= 0) throw new Error('This bill is already fully paid.')
+      if (amountPaise > bill.outstandingPaise) throw new Error('Payment cannot be more than the outstanding amount.')
+      if (accountId) this.utilityAssertAccount(ctx, accountId)
+      const accountName = accountId
+        ? String((this.db.selectObject(`SELECT name FROM accounts WHERE id=? AND workspace_id=? AND profile=?`, [accountId, ctx.userId, ctx.profile]) as any)?.name ?? 'cash')
+        : 'cash'
+      const partyName = bill.billKind === 'supplier' ? bill.supplierName ?? 'Utility supplier' : bill.customerName ?? 'Tenant'
+      const transaction = this.createTransaction(ctx, {
+        kind: bill.billKind === 'supplier' ? 'expense' : 'income',
+        category: 'utilities',
+        account: accountName || 'cash',
+        amountPaise,
+        transactionDate: paymentDate,
+        paymentMethod: method ?? 'cash',
+        contactId: bill.customerId,
+        propertyId: bill.propertyId,
+        description: `${bill.referenceNumber} · ${partyName}`,
+        notes: notes ?? reference,
+      }) as any
+      this.db.exec(
+        `INSERT INTO utility_payments (id,workspace_id,profile,bill_id,bill_kind,amount_paise,payment_date,account_id,method,reference,notes,transaction_id,created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        { bind: [randomUUID(), ctx.userId, ctx.profile, id, bill.billKind, amountPaise, paymentDate, accountId, method, reference, notes, transaction.id, nowIso()] },
+      )
+      this.refreshUtilityBill(ctx, id)
+      return this.getUtilityBill(ctx, id)
+    })
+  }
+
+  getUtilityOverview(ctx: StoreContext, options: any = {}) {
+    const activeMeters = this.listUtilityMeters(ctx, {
+      status: 'active',
+      propertyId: options?.propertyId ?? null,
+      utilityType: options?.utilityType ?? null,
+    }).total
+    const readingWhere = ['r.workspace_id=?', 'r.profile=?']
+    const readingBind: unknown[] = [ctx.userId, ctx.profile]
+    if (options?.startDate) { readingWhere.push('r.reading_date>=?'); readingBind.push(this.utilityDate(options.startDate, 'Start date')) }
+    if (options?.endDate) { readingWhere.push('r.reading_date<=?'); readingBind.push(this.utilityDate(options.endDate, 'End date')) }
+    if (options?.propertyId) { readingWhere.push('r.property_id=?'); readingBind.push(options.propertyId) }
+    if (options?.utilityType) { readingWhere.push('m.utility_type=?'); readingBind.push(this.utilityEnum(options.utilityType, UTILITY_TYPES, 'Utility type')) }
+    const readingSql = `WHERE ${readingWhere.join(' AND ')}`
+    const consumptionRow = this.db.selectObject(
+      `SELECT COALESCE(SUM(r.consumption),0) AS total ${UTILITY_READING_FROM} ${readingSql}`,
+      readingBind,
+    ) as any
+    const consumptionByType = this.db.selectObjects(
+      `SELECT m.utility_type AS utilityType, COALESCE(SUM(r.consumption),0) AS totalConsumption, MAX(r.unit) AS unit
+       ${UTILITY_READING_FROM} ${readingSql}
+       GROUP BY m.utility_type ORDER BY totalConsumption DESC`,
+      readingBind,
+    ).map((row: any) => ({
+      utilityType: String(row.utilityType ?? 'other'),
+      totalConsumption: Number(row.totalConsumption ?? 0),
+      unit: String(row.unit ?? 'unit'),
+    }))
+    const billWhere = ['b.workspace_id=?', 'b.profile=?', "b.status!='void'"]
+    const billBind: unknown[] = [ctx.userId, ctx.profile]
+    if (options?.startDate) { billWhere.push('b.bill_date>=?'); billBind.push(this.utilityDate(options.startDate, 'Start date')) }
+    if (options?.endDate) { billWhere.push('b.bill_date<=?'); billBind.push(this.utilityDate(options.endDate, 'End date')) }
+    if (options?.propertyId) { billWhere.push('b.property_id=?'); billBind.push(options.propertyId) }
+    if (options?.utilityType) { billWhere.push('b.utility_type=?'); billBind.push(this.utilityEnum(options.utilityType, UTILITY_TYPES, 'Utility type')) }
+    const billSql = `WHERE ${billWhere.join(' AND ')}`
+    const billAggregate = (billKind: string) => {
+      if (options?.billKind && options.billKind !== billKind) {
+        return { count: 0, total: 0, paid: 0, outstanding: 0 }
+      }
+      return this.db.selectObject(
+        `SELECT COUNT(*) AS count, COALESCE(SUM(b.total_paise),0) AS total,
+                COALESCE(SUM(b.amount_paid_paise),0) AS paid,
+                COALESCE(SUM(CASE WHEN b.total_paise>b.amount_paid_paise THEN b.total_paise-b.amount_paid_paise ELSE 0 END),0) AS outstanding
+         ${UTILITY_BILL_FROM} ${billSql} AND b.bill_kind=?`,
+        [...billBind, billKind],
+      ) as any
+    }
+    const supplier = billAggregate('supplier')
+    const tenant = billAggregate('tenant')
+    const recentReadings = this.listUtilityReadings(ctx, { ...options, limit: 5, sortBy: 'readingDate', sortDirection: 'desc' }).items
+    const recentBills = this.listUtilityBills(ctx, { ...options, limit: 5, sortBy: 'billDate', sortDirection: 'desc' }).items
+    const recentPayments = this.listUtilityPayments(ctx, { ...options, limit: 5 }).items
+    return {
+      activeMeters,
+      totalConsumption: Number(consumptionRow?.total ?? 0),
+      supplierBillsCount: Number(supplier?.count ?? 0),
+      supplierBillsTotalPaise: Number(supplier?.total ?? 0),
+      supplierPaidPaise: Number(supplier?.paid ?? 0),
+      supplierOutstandingPaise: Number(supplier?.outstanding ?? 0),
+      tenantBillsCount: Number(tenant?.count ?? 0),
+      tenantBillsTotalPaise: Number(tenant?.total ?? 0),
+      tenantCollectedPaise: Number(tenant?.paid ?? 0),
+      tenantOutstandingPaise: Number(tenant?.outstanding ?? 0),
+      recentReadings,
+      recentBills,
+      recentPayments,
+      consumptionByType,
+    }
+  }
 }
+

@@ -172,6 +172,39 @@ export function normalizeSortDirection(value: unknown): SortDirection {
   throw new DbValidationError('Sort direction must be asc or desc.')
 }
 
+export function requireEnum<T extends string>(value: unknown, allowed: readonly T[], field: string): T {
+  if (typeof value === 'string' && (allowed as readonly string[]).includes(value)) return value as T
+  throw new DbValidationError(`${field} is invalid.`)
+}
+
+export function optionalEnum<T extends string>(value: unknown, allowed: readonly T[], field: string): T | null {
+  if (value === undefined || value === null || value === '') return null
+  return requireEnum(value, allowed, field)
+}
+
+export function requireNumber(value: unknown, field: string): number {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN
+  if (!Number.isFinite(n)) throw new DbValidationError(`${field} must be a valid number.`)
+  return n
+}
+
+export function requireNonNegativeNumber(value: unknown, field: string): number {
+  const n = requireNumber(value, field)
+  if (n < 0) throw new DbValidationError(`${field} cannot be negative.`)
+  return n
+}
+
+export function optionalNonNegativeNumber(value: unknown, field: string): number | null {
+  if (value === undefined || value === null || value === '') return null
+  return requireNonNegativeNumber(value, field)
+}
+
+export function optionalPaise(value: unknown, field: string): number | null {
+  if (value === undefined || value === null || value === '') return null
+  return requireNonNegativeInteger(value, field)
+}
+
+
 export function normalizePage(options: PageOptions = {}): {
   limit: number
   offset: number

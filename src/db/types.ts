@@ -336,3 +336,226 @@ export interface LoanDetail {
   payments: LoanPayment[]
   totalPaidPaise: number
 }
+
+// Utilities
+export type UtilityType = 'electricity' | 'water' | 'gas' | 'other'
+export type UtilityMeterType = 'main' | 'individual' | 'sub' | 'shared'
+export type UtilityMeterStatus = 'active' | 'archived'
+export type UtilityBillKind = 'supplier' | 'tenant'
+export type UtilityBillStatus = 'draft' | 'issued' | 'partial' | 'paid' | 'void'
+
+export interface UtilityMeter {
+  id: string
+  name: string
+  meterNumber: string | null
+  utilityType: UtilityType
+  customUtilityLabel: string | null
+  meterType: UtilityMeterType
+  propertyId: string
+  propertyName?: string | null
+  assignedCustomerId: string | null
+  assignedCustomerName?: string | null
+  parentMeterId: string | null
+  parentMeterName?: string | null
+  unit: string
+  initialReading: number
+  installationDate: string | null
+  defaultUnitRatePaise: number | null
+  status: UtilityMeterStatus
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface UtilityMeterInput {
+  name: string
+  meterNumber?: string | null
+  utilityType: UtilityType
+  customUtilityLabel?: string | null
+  meterType: UtilityMeterType
+  propertyId: string
+  assignedCustomerId?: string | null
+  parentMeterId?: string | null
+  unit: string
+  initialReading: number
+  installationDate?: string | null
+  defaultUnitRatePaise?: number | null
+  status?: UtilityMeterStatus
+  notes?: string | null
+}
+
+export interface UtilityMeterListOptions extends PageOptions {
+  search?: string | null
+  propertyId?: string | null
+  utilityType?: UtilityType | null
+  status?: UtilityMeterStatus | null
+  sortBy?: 'name' | 'createdAt' | 'updatedAt'
+  sortDirection?: SortDirection
+}
+
+export interface UtilityMeterDetail extends UtilityMeter {
+  readings: UtilityReading[]
+}
+
+export interface UtilityReading {
+  id: string
+  meterId: string
+  meterName?: string | null
+  propertyId: string
+  propertyName?: string | null
+  utilityType?: UtilityType | null
+  readingDate: string
+  previousReading: number
+  currentReading: number
+  consumption: number
+  unit: string
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface UtilityReadingInput {
+  meterId: string
+  readingDate: string
+  currentReading: number
+  notes?: string | null
+}
+
+export interface UtilityReadingListOptions extends PageOptions {
+  meterId?: string | null
+  propertyId?: string | null
+  utilityType?: UtilityType | null
+  search?: string | null
+  startDate?: string | null
+  endDate?: string | null
+  sortBy?: 'readingDate' | 'createdAt'
+  sortDirection?: SortDirection
+}
+
+export interface UtilityBill {
+  id: string
+  billKind: UtilityBillKind
+  referenceNumber: string
+  supplierName: string | null
+  customerId: string | null
+  customerName?: string | null
+  propertyId: string
+  propertyName?: string | null
+  meterId: string | null
+  meterName?: string | null
+  utilityType: UtilityType
+  billingPeriodStart: string | null
+  billingPeriodEnd: string | null
+  billDate: string
+  dueDate: string | null
+  previousReading: number | null
+  currentReading: number | null
+  consumption: number
+  unit: string | null
+  unitRatePaise: number
+  fixedChargesPaise: number
+  additionalChargesPaise: number
+  taxPaise: number
+  adjustmentsPaise: number
+  totalPaise: number
+  amountPaidPaise: number
+  outstandingPaise: number
+  status: UtilityBillStatus
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface UtilityBillInput {
+  billKind: UtilityBillKind
+  supplierName?: string | null
+  customerId?: string | null
+  propertyId: string
+  meterId?: string | null
+  utilityType: UtilityType
+  billingPeriodStart?: string | null
+  billingPeriodEnd?: string | null
+  billDate: string
+  dueDate?: string | null
+  previousReading?: number | null
+  currentReading?: number | null
+  consumption?: number
+  unit?: string | null
+  unitRatePaise?: number
+  fixedChargesPaise?: number
+  additionalChargesPaise?: number
+  taxPaise?: number
+  adjustmentsPaise?: number
+  totalPaise?: number
+  status?: UtilityBillStatus
+  notes?: string | null
+}
+
+export interface UtilityBillListOptions extends PageOptions {
+  billKind?: UtilityBillKind | null
+  propertyId?: string | null
+  utilityType?: UtilityType | null
+  status?: UtilityBillStatus | null
+  search?: string | null
+  startDate?: string | null
+  endDate?: string | null
+  sortBy?: 'billDate' | 'dueDate' | 'createdAt' | 'totalPaise'
+  sortDirection?: SortDirection
+}
+
+export interface UtilityBillDetail extends UtilityBill {
+  payments: UtilityPayment[]
+}
+
+export interface UtilityPayment {
+  id: string
+  billId: string
+  billKind: UtilityBillKind
+  referenceNumber?: string | null
+  partyName?: string | null
+  propertyName?: string | null
+  amountPaise: number
+  paymentDate: string
+  accountId: string | null
+  accountName?: string | null
+  method: string | null
+  reference: string | null
+  notes: string | null
+  transactionId: string | null
+  createdAt: string
+}
+
+export interface UtilityPaymentInput {
+  amountPaise: number
+  paymentDate: string
+  accountId?: string | null
+  method?: string | null
+  reference?: string | null
+  notes?: string | null
+}
+
+export interface UtilityPaymentListOptions extends PageOptions {
+  billKind?: UtilityBillKind | null
+  propertyId?: string | null
+  utilityType?: UtilityType | null
+  search?: string | null
+  startDate?: string | null
+  endDate?: string | null
+}
+
+export interface UtilityOverview {
+  activeMeters: number
+  totalConsumption: number
+  supplierBillsCount: number
+  supplierBillsTotalPaise: number
+  supplierPaidPaise: number
+  supplierOutstandingPaise: number
+  tenantBillsCount: number
+  tenantBillsTotalPaise: number
+  tenantCollectedPaise: number
+  tenantOutstandingPaise: number
+  recentReadings: UtilityReading[]
+  recentBills: UtilityBill[]
+  recentPayments: UtilityPayment[]
+  consumptionByType: Array<{ utilityType: UtilityType; totalConsumption: number; unit: string }>
+}

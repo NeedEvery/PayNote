@@ -10,6 +10,7 @@ interface Fixture {
   view: FakeWindow
   dashboard: FakeElement
   customers: FakeElement
+  utilities: FakeElement
   notFound: FakeElement
   sectionTitle: FakeElement
   storageStatus: FakeElement
@@ -39,6 +40,7 @@ function createFixture(): Fixture {
   const document = new FakeDocument(view)
   const dashboard = document.add(new FakeElement({ route: '/' }, { id: 'page-dashboard' }))
   const customers = document.add(new FakeElement({ route: '/contacts', routeAlias: '/customers' }, { id: 'page-customers' }))
+  const utilities = document.add(new FakeElement({ route: '/utilities/meters' }, { id: 'page-utilities-meters' }))
   const notFound = document.add(new FakeElement({ route: '*' }, { id: 'page-not-found' }))
   const sectionTitle = document.add(new FakeElement({ sectionTitle: '' }))
   const storageStatus = document.add(new FakeElement({ storageStatus: '' }))
@@ -70,6 +72,7 @@ function createFixture(): Fixture {
     view,
     dashboard,
     customers,
+    utilities,
     notFound,
     sectionTitle,
     storageStatus,
@@ -144,6 +147,19 @@ describe('App shell', () => {
     expect(fixture.customers.textContent).toContain('Customer records')
     expect(
       fixture.navLinks.find((element) => element.getAttribute('href') === '#/contacts')?.getAttribute('aria-current'),
+    ).toBe('page')
+  })
+
+  it('keeps the Utilities nav item active on nested routes', () => {
+    const { app: currentApp, fixture } = mountApp()
+
+    currentApp.navigate('/utilities/meters')
+
+    expect(fixture.utilities.hidden).toBe(false)
+    expect(fixture.sectionTitle.textContent).toBe('Utilities')
+    expect(fixture.document.title).toBe('Utilities · PayNote')
+    expect(
+      fixture.navLinks.find((element) => element.getAttribute('href') === '#/utilities')?.getAttribute('aria-current'),
     ).toBe('page')
   })
 

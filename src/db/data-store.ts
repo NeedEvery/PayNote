@@ -88,6 +88,27 @@ export interface DataStore {
   listSettings(): Promise<SettingRecord[]>
   setSettings(values: Record<string, string>): Promise<SettingRecord[]>
   getReportSummary(options?: ReportOptions): Promise<ReportSummary>
+
+  listUtilityMeters(options?: import('./types.ts').UtilityMeterListOptions): Promise<ListResult<import('./types.ts').UtilityMeter>>
+  getUtilityMeter(id: string): Promise<import('./types.ts').UtilityMeter>
+  getUtilityMeterDetail(id: string): Promise<import('./types.ts').UtilityMeterDetail>
+  createUtilityMeter(input: import('./types.ts').UtilityMeterInput): Promise<import('./types.ts').UtilityMeter>
+  updateUtilityMeter(id: string, input: import('./types.ts').UtilityMeterInput): Promise<import('./types.ts').UtilityMeter>
+  deleteUtilityMeter(id: string): Promise<void>
+  listUtilityReadings(options?: import('./types.ts').UtilityReadingListOptions): Promise<ListResult<import('./types.ts').UtilityReading>>
+  getUtilityReading(id: string): Promise<import('./types.ts').UtilityReading>
+  createUtilityReading(input: import('./types.ts').UtilityReadingInput): Promise<import('./types.ts').UtilityReading>
+  updateUtilityReading(id: string, input: import('./types.ts').UtilityReadingInput): Promise<import('./types.ts').UtilityReading>
+  deleteUtilityReading(id: string): Promise<void>
+  listUtilityBills(options?: import('./types.ts').UtilityBillListOptions): Promise<ListResult<import('./types.ts').UtilityBill>>
+  getUtilityBill(id: string): Promise<import('./types.ts').UtilityBill>
+  getUtilityBillDetail(id: string): Promise<import('./types.ts').UtilityBillDetail>
+  createUtilityBill(input: import('./types.ts').UtilityBillInput): Promise<import('./types.ts').UtilityBill>
+  updateUtilityBill(id: string, input: import('./types.ts').UtilityBillInput): Promise<import('./types.ts').UtilityBill>
+  deleteUtilityBill(id: string): Promise<void>
+  listUtilityPayments(options?: import('./types.ts').UtilityPaymentListOptions): Promise<ListResult<import('./types.ts').UtilityPayment>>
+  addUtilityPayment(billId: string, input: import('./types.ts').UtilityPaymentInput): Promise<import('./types.ts').UtilityBill>
+  getUtilityOverview(options?: { startDate?: string | null; endDate?: string | null; propertyId?: string | null; utilityType?: import('./types.ts').UtilityType | null; billKind?: import('./types.ts').UtilityBillKind | null }): Promise<import('./types.ts').UtilityOverview>
   exportBackup(): Promise<BackupFile>
   restoreBackup(backup: BackupFile, mode: RestoreMode): Promise<RestoreSummary>
   deleteAllData(): Promise<null>

@@ -1,4 +1,4 @@
-type Listener = () => void
+type Listener = (event?: unknown) => void
 
 function matchesSelector(element: FakeElement, selector: string): boolean {
   const match = /^\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(selector)
@@ -62,6 +62,7 @@ export class FakeElement {
   disabled = false
   focused = false
   hidden = false
+  innerHTML = ''
   maxLength = 0
   min = ''
   parent: FakeElement | null = null
@@ -158,6 +159,15 @@ export class FakeElement {
     return this.querySelectorAll(selector)[0] ?? null
   }
 
+  closest(selector: string): FakeElement | null {
+    let current: FakeElement | null = this
+    while (current) {
+      if (matchesSelector(current, selector)) return current
+      current = current.parent
+    }
+    return null
+  }
+
   addEventListener(type: string, listener: Listener) {
     const listeners = this.listeners.get(type) ?? new Set<Listener>()
     listeners.add(listener)
@@ -168,9 +178,9 @@ export class FakeElement {
     this.listeners.get(type)?.delete(listener)
   }
 
-  dispatch(type: string) {
+  dispatch(type: string, event?: unknown) {
     for (const listener of this.listeners.get(type) ?? []) {
-      listener()
+      listener(event)
     }
   }
 
@@ -203,9 +213,9 @@ export class FakeWindow {
     this.listeners.get(type)?.delete(listener)
   }
 
-  dispatch(type: string) {
+  dispatch(type: string, event?: unknown) {
     for (const listener of this.listeners.get(type) ?? []) {
-      listener()
+      listener(event)
     }
   }
 }
@@ -258,9 +268,9 @@ export class FakeDocument {
     this.listeners.get(type)?.delete(listener)
   }
 
-  dispatch(type: string) {
+  dispatch(type: string, event?: unknown) {
     for (const listener of this.listeners.get(type) ?? []) {
-      listener()
+      listener(event)
     }
   }
 }

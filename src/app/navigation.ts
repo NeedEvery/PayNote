@@ -12,6 +12,7 @@ export const userNavigation: readonly NavItem[] = [
   { label: 'Loans', path: '/loans' },
   { label: 'Contacts', path: '/contacts' },
   { label: 'Properties', path: '/properties' },
+  { label: 'Utilities', path: '/utilities' },
   { label: 'Reports', path: '/reports' },
   { label: 'Backup & Restore', path: '/backup' },
   { label: 'Settings', path: '/settings' },

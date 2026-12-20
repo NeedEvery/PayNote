@@ -442,6 +442,12 @@ describe('index.html shell', () => {
     }
   })
 
+  it('sets autocomplete on the admin create-user password field', () => {
+    expect(indexHtml).toContain(
+      '<input class="input" name="password" type="password" autocomplete="new-password" required minlength="8" />',
+    )
+  })
+
   it('declares the reset password modal controls', () => {
     for (const marker of [
       'data-admin-reset-modal',

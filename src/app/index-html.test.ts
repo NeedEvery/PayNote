@@ -361,42 +361,6 @@ describe('index.html shell', () => {
     }
   })
 
-  it('declares the utilities module routes and mount points', () => {
-    for (const route of [
-      '/utilities',
-      '/utilities/meters',
-      '/utilities/readings',
-      '/utilities/billing',
-      '/utilities/payments',
-      '/utilities/reports',
-    ]) {
-      expect(indexHtml).toContain(`data-route="${route}"`)
-    }
-
-    expect(indexHtml.match(/data-utilities-page/g)).toHaveLength(6)
-    expect(indexHtml.match(/class="utilities-content" data-utilities-content/g)).toHaveLength(6)
-    expect(indexHtml.match(/data-utilities-content/g)).toHaveLength(6)
-    expect(indexHtml.match(/data-utilities-notice/g)).toHaveLength(6)
-
-    for (const marker of [
-      'href="#/utilities" data-nav',
-      'data-utilities-tab="overview"',
-      'data-utilities-tab="meters"',
-      'data-utilities-tab="readings"',
-      'data-utilities-tab="billing"',
-      'data-utilities-tab="payments"',
-      'data-utilities-tab="reports"',
-      'data-utilities-action="meter-new"',
-      'data-utilities-action="reading-new"',
-      'data-utilities-action="bill-new"',
-      'data-utilities-action="payment-new"',
-      'data-utilities-action="report-export"',
-      'data-utilities-action="report-print"',
-    ]) {
-      expect(indexHtml).toContain(marker)
-    }
-  })
-
   it('tags mode-dependent copy so wording can follow the runtime mode', () => {
     for (const key of [
       'sidebar-note',

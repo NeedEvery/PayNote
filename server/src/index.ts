@@ -703,46 +703,6 @@ export function createPaynoteHandler(options: { port?: number; dbPath?: string }
         return store.reconcileAccount(ctx, params?.id, params?.input)
       case 'accounts.transactions':
         return store.listAccountTransactions(ctx, params?.id, params?.options)
-      case 'utilities.meters.list':
-        return store.listUtilityMeters(ctx, params)
-      case 'utilities.meters.get':
-        return store.getUtilityMeter(ctx, params?.id)
-      case 'utilities.meters.detail':
-        return store.getUtilityMeterDetail(ctx, params?.id)
-      case 'utilities.meters.create':
-        return store.createUtilityMeter(ctx, params)
-      case 'utilities.meters.update':
-        return store.updateUtilityMeter(ctx, params?.id, params?.input)
-      case 'utilities.meters.delete':
-        return store.deleteUtilityMeter(ctx, params?.id)
-      case 'utilities.readings.list':
-        return store.listUtilityReadings(ctx, params)
-      case 'utilities.readings.get':
-        return store.getUtilityReading(ctx, params?.id)
-      case 'utilities.readings.create':
-        return store.createUtilityReading(ctx, params)
-      case 'utilities.readings.update':
-        return store.updateUtilityReading(ctx, params?.id, params?.input)
-      case 'utilities.readings.delete':
-        return store.deleteUtilityReading(ctx, params?.id)
-      case 'utilities.bills.list':
-        return store.listUtilityBills(ctx, params)
-      case 'utilities.bills.get':
-        return store.getUtilityBill(ctx, params?.id)
-      case 'utilities.bills.detail':
-        return store.getUtilityBillDetail(ctx, params?.id)
-      case 'utilities.bills.create':
-        return store.createUtilityBill(ctx, params)
-      case 'utilities.bills.update':
-        return store.updateUtilityBill(ctx, params?.id, params?.input)
-      case 'utilities.bills.delete':
-        return store.deleteUtilityBill(ctx, params?.id)
-      case 'utilities.payments.list':
-        return store.listUtilityPayments(ctx, params)
-      case 'utilities.payments.add':
-        return store.addUtilityPayment(ctx, params?.billId, params?.input)
-      case 'utilities.overview':
-        return store.getUtilityOverview(ctx, params)
       case 'reports.summary':
         return store.getReportSummary(ctx, params)
       case 'backup.export':

@@ -77,28 +77,6 @@ import {
 import { listTransactions, getTransaction, createTransaction, updateTransaction, deleteTransaction } from './transactions.ts'
 import { listLoans, getLoan, createLoan, updateLoan, deleteLoan, addLoanPayment } from './loans.ts'
 import {
-  addUtilityPayment,
-  createUtilityBill,
-  createUtilityMeter,
-  createUtilityReading,
-  deleteUtilityBill,
-  deleteUtilityMeter,
-  deleteUtilityReading,
-  getUtilityBill,
-  getUtilityBillDetail,
-  getUtilityMeter,
-  getUtilityMeterDetail,
-  getUtilityOverview,
-  getUtilityReading,
-  listUtilityBills,
-  listUtilityMeters,
-  listUtilityPayments,
-  listUtilityReadings,
-  updateUtilityBill,
-  updateUtilityMeter,
-  updateUtilityReading,
-} from './utilities.ts'
-import {
   isDbRequest,
   type DatabaseInfo,
   type DbInitResult,
@@ -156,16 +134,6 @@ const PERSISTED_METHODS = new Set<DbRequest['method']>([
   'accounts.delete',
   'accounts.transfer',
   'accounts.reconcile',
-  'utilities.meters.create',
-  'utilities.meters.update',
-  'utilities.meters.delete',
-  'utilities.readings.create',
-  'utilities.readings.update',
-  'utilities.readings.delete',
-  'utilities.bills.create',
-  'utilities.bills.update',
-  'utilities.bills.delete',
-  'utilities.payments.add',
   'settings.set',
   'backup.restore',
   'backup.deleteAll',
@@ -594,26 +562,6 @@ async function dispatch(request: DbRequest): Promise<unknown> {
       const params = requireParams(request.params) as any
       return listAccountTransactions(db, params.id, params.options)
     }
-    case 'utilities.meters.list':
-      return listUtilityMeters(db, request.params ?? undefined)
-    case 'utilities.meters.get':
-      return getUtilityMeter(db, requireParams(request.params).id)
-    case 'utilities.meters.detail':
-      return getUtilityMeterDetail(db, requireParams(request.params).id)
-    case 'utilities.readings.list':
-      return listUtilityReadings(db, request.params ?? undefined)
-    case 'utilities.readings.get':
-      return getUtilityReading(db, requireParams(request.params).id)
-    case 'utilities.bills.list':
-      return listUtilityBills(db, request.params ?? undefined)
-    case 'utilities.bills.get':
-      return getUtilityBill(db, requireParams(request.params).id)
-    case 'utilities.bills.detail':
-      return getUtilityBillDetail(db, requireParams(request.params).id)
-    case 'utilities.payments.list':
-      return listUtilityPayments(db, request.params ?? undefined)
-    case 'utilities.overview':
-      return getUtilityOverview(db, (request.params ?? {}) as any)
     case 'settings.list':
       return listSettings(db)
     case 'settings.set':
@@ -716,37 +664,6 @@ async function handleMutation(
     case 'accounts.reconcile': {
       const params = requireParams(request.params) as any
       return reconcileAccount(db, params.id, params.input)
-    }
-    case 'utilities.meters.create':
-      return createUtilityMeter(db, requireObject(request.params) as any)
-    case 'utilities.meters.update': {
-      const params = requireParams(request.params) as any
-      return updateUtilityMeter(db, params.id, params.input)
-    }
-    case 'utilities.meters.delete':
-      deleteUtilityMeter(db, requireParams(request.params).id)
-      return null
-    case 'utilities.readings.create':
-      return createUtilityReading(db, requireObject(request.params) as any)
-    case 'utilities.readings.update': {
-      const params = requireParams(request.params) as any
-      return updateUtilityReading(db, params.id, params.input)
-    }
-    case 'utilities.readings.delete':
-      deleteUtilityReading(db, requireParams(request.params).id)
-      return null
-    case 'utilities.bills.create':
-      return createUtilityBill(db, requireObject(request.params) as any)
-    case 'utilities.bills.update': {
-      const params = requireParams(request.params) as any
-      return updateUtilityBill(db, params.id, params.input)
-    }
-    case 'utilities.bills.delete':
-      deleteUtilityBill(db, requireParams(request.params).id)
-      return null
-    case 'utilities.payments.add': {
-      const params = requireParams(request.params) as any
-      return addUtilityPayment(db, params.billId, params.input)
     }
     default:
       throw new DbValidationError('The database request is not available.')

@@ -89,26 +89,6 @@ const DB_METHODS = [
   'backup.export',
   'backup.restore',
   'backup.deleteAll',
-  'utilities.meters.list',
-  'utilities.meters.get',
-  'utilities.meters.detail',
-  'utilities.meters.create',
-  'utilities.meters.update',
-  'utilities.meters.delete',
-  'utilities.readings.list',
-  'utilities.readings.get',
-  'utilities.readings.create',
-  'utilities.readings.update',
-  'utilities.readings.delete',
-  'utilities.bills.list',
-  'utilities.bills.get',
-  'utilities.bills.detail',
-  'utilities.bills.create',
-  'utilities.bills.update',
-  'utilities.bills.delete',
-  'utilities.payments.list',
-  'utilities.payments.add',
-  'utilities.overview',
 ] as const
 
 export type DbMethod = (typeof DB_METHODS)[number]
@@ -204,26 +184,6 @@ export interface DbMethodMap {
     params: undefined
     result: null
   }
-  'utilities.meters.list': { params: import('./types.ts').UtilityMeterListOptions | undefined; result: ListResult<import('./types.ts').UtilityMeter> }
-  'utilities.meters.get': { params: { id: string }; result: import('./types.ts').UtilityMeter }
-  'utilities.meters.detail': { params: { id: string }; result: import('./types.ts').UtilityMeterDetail }
-  'utilities.meters.create': { params: import('./types.ts').UtilityMeterInput; result: import('./types.ts').UtilityMeter }
-  'utilities.meters.update': { params: { id: string; input: import('./types.ts').UtilityMeterInput }; result: import('./types.ts').UtilityMeter }
-  'utilities.meters.delete': { params: { id: string }; result: null }
-  'utilities.readings.list': { params: import('./types.ts').UtilityReadingListOptions | undefined; result: ListResult<import('./types.ts').UtilityReading> }
-  'utilities.readings.get': { params: { id: string }; result: import('./types.ts').UtilityReading }
-  'utilities.readings.create': { params: import('./types.ts').UtilityReadingInput; result: import('./types.ts').UtilityReading }
-  'utilities.readings.update': { params: { id: string; input: import('./types.ts').UtilityReadingInput }; result: import('./types.ts').UtilityReading }
-  'utilities.readings.delete': { params: { id: string }; result: null }
-  'utilities.bills.list': { params: import('./types.ts').UtilityBillListOptions | undefined; result: ListResult<import('./types.ts').UtilityBill> }
-  'utilities.bills.get': { params: { id: string }; result: import('./types.ts').UtilityBill }
-  'utilities.bills.detail': { params: { id: string }; result: import('./types.ts').UtilityBillDetail }
-  'utilities.bills.create': { params: import('./types.ts').UtilityBillInput; result: import('./types.ts').UtilityBill }
-  'utilities.bills.update': { params: { id: string; input: import('./types.ts').UtilityBillInput }; result: import('./types.ts').UtilityBill }
-  'utilities.bills.delete': { params: { id: string }; result: null }
-  'utilities.payments.list': { params: import('./types.ts').UtilityPaymentListOptions | undefined; result: ListResult<import('./types.ts').UtilityPayment> }
-  'utilities.payments.add': { params: { billId: string; input: import('./types.ts').UtilityPaymentInput }; result: import('./types.ts').UtilityBill }
-  'utilities.overview': { params: { startDate?: string | null; endDate?: string | null; propertyId?: string | null; utilityType?: import('./types.ts').UtilityType | null; billKind?: import('./types.ts').UtilityBillKind | null } | undefined; result: import('./types.ts').UtilityOverview }
 }
 
 export type DbRequest<M extends DbMethod = DbMethod> = {

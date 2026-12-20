@@ -303,27 +303,6 @@ export class SqliteClient implements DataStore {
     return this.request('reports.summary', options)
   }
 
-  listUtilityMeters(options?: any) { return this.request('utilities.meters.list', options) as any }
-  getUtilityMeter(id: string) { return this.request('utilities.meters.get', { id }) as any }
-  getUtilityMeterDetail(id: string) { return this.request('utilities.meters.detail', { id }) as any }
-  createUtilityMeter(input: any) { return this.request('utilities.meters.create', input) as any }
-  updateUtilityMeter(id: string, input: any) { return this.request('utilities.meters.update', { id, input }) as any }
-  async deleteUtilityMeter(id: string) { await this.request('utilities.meters.delete', { id }) }
-  listUtilityReadings(options?: any) { return this.request('utilities.readings.list', options) as any }
-  getUtilityReading(id: string) { return this.request('utilities.readings.get', { id }) as any }
-  createUtilityReading(input: any) { return this.request('utilities.readings.create', input) as any }
-  updateUtilityReading(id: string, input: any) { return this.request('utilities.readings.update', { id, input }) as any }
-  async deleteUtilityReading(id: string) { await this.request('utilities.readings.delete', { id }) }
-  listUtilityBills(options?: any) { return this.request('utilities.bills.list', options) as any }
-  getUtilityBill(id: string) { return this.request('utilities.bills.get', { id }) as any }
-  getUtilityBillDetail(id: string) { return this.request('utilities.bills.detail', { id }) as any }
-  createUtilityBill(input: any) { return this.request('utilities.bills.create', input) as any }
-  updateUtilityBill(id: string, input: any) { return this.request('utilities.bills.update', { id, input }) as any }
-  async deleteUtilityBill(id: string) { await this.request('utilities.bills.delete', { id }) }
-  listUtilityPayments(options?: any) { return this.request('utilities.payments.list', options) as any }
-  addUtilityPayment(billId: string, input: any) { return this.request('utilities.payments.add', { billId, input }) as any }
-  getUtilityOverview(options?: any) { return this.request('utilities.overview', options) as any }
-
   exportBackup(): Promise<BackupFile> {
     return this.request('backup.export')
   }

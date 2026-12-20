@@ -5,6 +5,7 @@ import { createDashboard } from './app/dashboard.ts'
 
 import { createPropertyPage } from './app/property-page.ts'
 import { createReceiptPage } from './app/receipt-page.ts'
+import { openReceiptVerification } from './app/receipt-verification.ts'
 import { createReports } from './app/reports.ts'
 import { createTransactionsPage, createLoansPage, createAccountsPage } from './app/finance-page.ts'
 import { applyTheme, createSettingsPage, readTheme } from './app/settings.ts'
@@ -25,6 +26,7 @@ import { eraseStoredDatabase } from './services/encrypted-store.ts'
 import { DbError } from './db/errors.ts'
 import { refreshAppPreferences } from './services/preferences.ts'
 import { readReceiptShareToken } from './services/receipt-share.ts'
+import { readVerificationToken } from './domain/verification.ts'
 
 applyTheme(document, readTheme(document))
 installGlobalErrorHandling(document)
@@ -33,9 +35,13 @@ installMobileTableLabels(document)
 registerServiceWorker()
 
 let bootstrapped = false
+const verificationToken = readVerificationToken(location.href)
 const shareToken = readReceiptShareToken(location.href)
 
-if (shareToken) {
+if (verificationToken) {
+  setWorkspaceVisible(document, false)
+  void openReceiptVerification(document, verificationToken)
+} else if (shareToken) {
   markSharedReceiptNoIndex(document)
   void openSharedReceipt(document, shareToken).then((loaded) => {
     if (loaded) {

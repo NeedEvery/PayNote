@@ -14,6 +14,7 @@ import {
   deriveReceiptStatus,
   type ReceiptStatus,
 } from '../domain/receipt-status.ts'
+import { createVerificationToken } from '../domain/verification.ts'
 
 import { writeAuditLog } from './audit.ts'
 import { getDatabaseProfile } from './context.ts'
@@ -75,6 +76,8 @@ const RECEIPT_COLUMNS = `r.id,
   (r.amount_paise - ${RECEIPT_PAID_PAISE}) AS outstanding_paise,
   r.payment_method,
   r.status,
+  r.verification_token,
+  r.publicly_visible,
   r.reference_number,
   r.description,
   r.notes,
@@ -248,6 +251,7 @@ export function createReceipt(db: Database, input: ReceiptInput): Receipt {
 
     const id = newId()
     const now = nowIso()
+    const verificationToken = createVerificationToken()
     const receiptNumber = nextReceiptNumber(
       db,
       receipt.receiptDate,
@@ -269,12 +273,14 @@ export function createReceipt(db: Database, input: ReceiptInput): Receipt {
         amount_paise,
         payment_method,
         status,
+        verification_token,
+        publicly_visible,
         reference_number,
         description,
         notes,
         created_at,
         updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       bind: [
         id,
         getDatabaseProfile(),
@@ -288,6 +294,8 @@ export function createReceipt(db: Database, input: ReceiptInput): Receipt {
         receipt.amountPaise,
         receipt.paymentMethod,
         receipt.status,
+        verificationToken,
+        receipt.publiclyVisible ? 1 : 0,
         receipt.referenceNumber,
         receipt.description,
         receipt.notes,
@@ -327,6 +335,10 @@ export function updateReceipt(
     const receipt = normalizeReceipt(input, existing.status)
 
     assertTransition(existing.status, receipt.status)
+    const publiclyVisible =
+      input.publiclyVisible === undefined
+        ? existing.publiclyVisible
+        : input.publiclyVisible === true
 
     if (receipt.amountPaise < existing.paidPaise) {
       throw new DbValidationError(
@@ -348,6 +360,7 @@ export function updateReceipt(
             amount_paise = ?,
             payment_method = ?,
             status = ?,
+            publicly_visible = ?,
             reference_number = ?,
             description = ?,
             notes = ?,
@@ -363,6 +376,7 @@ export function updateReceipt(
         receipt.amountPaise,
         receipt.paymentMethod,
         receipt.status,
+        publiclyVisible ? 1 : 0,
         receipt.referenceNumber,
         receipt.description,
         receipt.notes,
@@ -525,6 +539,7 @@ interface NormalizedReceipt {
   description: string | null
   notes: string | null
   status: ReceiptStatus
+  publiclyVisible: boolean
   initialPayment: ReceiptPaymentInput | null | undefined
   details: ReceiptDetail[]
   items: ReceiptItem[]
@@ -566,6 +581,7 @@ function normalizeReceipt(
     description: optionalText(input.description, 'Description', 2000),
     notes: optionalText(input.notes, 'Notes', 2000),
     status,
+    publiclyVisible: input.publiclyVisible === true,
     initialPayment: normalizeInitialPayment(input.initialPayment),
     details: normalizeDetails(input.details),
     items,
@@ -1027,6 +1043,8 @@ function mapReceiptSummary(row: Record<string, SqlValue>): ReceiptSummary {
     outstandingPaise: Math.max(0, rowNumber(row, 'outstanding_paise')),
     paymentMethod: rowText(row, 'payment_method'),
     status: normalizeStatus(rowNullableText(row, 'status') ?? 'issued'),
+    verificationToken: rowText(row, 'verification_token'),
+    publiclyVisible: rowNumber(row, 'publicly_visible') === 1,
     referenceNumber: rowNullableText(row, 'reference_number'),
     description: rowNullableText(row, 'description'),
     notes: rowNullableText(row, 'notes'),

@@ -15,6 +15,7 @@ type RegistrationSettings = {
   allowedEmailDomains: string[]
   signupMaxUsers: number
   signupRateLimitPerHour: number
+  publicReceiptVerificationEnabled: boolean
 }
 
 const ACTION_LABELS: Record<string, string> = {
@@ -70,6 +71,8 @@ export async function createAdminPage(root: Document): Promise<void> {
   const usersHost = root.querySelector<HTMLElement>('[data-admin-users]')
   const accessHost = root.querySelector<HTMLElement>('[data-admin-access-users]')
   const signupToggle = root.querySelector<HTMLInputElement>('[data-admin-signup]')
+  const verificationToggle = root.querySelector<HTMLInputElement>('[data-admin-verification]')
+  const verificationState = root.querySelector<HTMLElement>('[data-admin-verification-state]')
   const createForm = root.querySelector<HTMLFormElement>('[data-admin-create-form]')
   const msg = root.querySelector<HTMLElement>('[data-admin-msg]')
   const auditBody = root.querySelector<HTMLElement>('[data-admin-audit-body]')
@@ -744,6 +747,11 @@ export async function createAdminPage(root: Document): Promise<void> {
   const populateSignupSettings = (settings: RegistrationSettings) => {
     signupSettings = settings
     if (signupToggle) signupToggle.checked = settings.publicSignupEnabled
+    if (verificationToggle) verificationToggle.checked = settings.publicReceiptVerificationEnabled
+    if (verificationState) {
+      verificationState.textContent = settings.publicReceiptVerificationEnabled ? 'Enabled' : 'Disabled'
+      verificationState.className = settings.publicReceiptVerificationEnabled ? 'badge badge-success' : 'badge badge-danger'
+    }
     if (signupState) {
       signupState.textContent = settings.publicSignupEnabled ? 'Enabled' : 'Disabled'
       signupState.className = settings.publicSignupEnabled ? 'badge badge-success' : 'badge badge-danger'
@@ -831,6 +839,7 @@ export async function createAdminPage(root: Document): Promise<void> {
         : [],
       signupMaxUsers: Number.isFinite(Number(rawSettings.signupMaxUsers)) ? Number(rawSettings.signupMaxUsers) : 0,
       signupRateLimitPerHour: Number.isFinite(Number(rawSettings.signupRateLimitPerHour)) ? Number(rawSettings.signupRateLimitPerHour) : 10,
+      publicReceiptVerificationEnabled: Boolean(rawSettings.publicReceiptVerificationEnabled),
     }
     populateSignupSettings(registration)
     if (signupStatus) signupStatus.textContent = publicSignupEnabled ? 'Public signup is ENABLED.' : 'Public signup is DISABLED.'
@@ -989,6 +998,22 @@ export async function createAdminPage(root: Document): Promise<void> {
       await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ publicSignupEnabled: next }) })
       await load()
       say('Signup setting updated.')
+    } catch (e) {
+      say(e instanceof Error ? e.message : 'Failed.', false)
+      await load().catch(() => {})
+    }
+  })
+
+  verificationToggle?.addEventListener('change', async () => {
+    const next = verificationToggle.checked
+    if (next && !window.confirm('Allow receipt verification QR codes? Only receipts explicitly enabled by users will be publicly verifiable.')) {
+      verificationToggle.checked = false
+      return
+    }
+    try {
+      await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ publicReceiptVerificationEnabled: next }) })
+      await load()
+      say('Receipt verification setting updated.')
     } catch (e) {
       say(e instanceof Error ? e.message : 'Failed.', false)
       await load().catch(() => {})

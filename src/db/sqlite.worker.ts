@@ -76,6 +76,7 @@ import {
 
 import { listTransactions, getTransaction, createTransaction, updateTransaction, deleteTransaction } from './transactions.ts'
 import { listLoans, getLoan, createLoan, updateLoan, deleteLoan, addLoanPayment } from './loans.ts'
+import { backfillVerificationTokens } from './verification.ts'
 import {
   isDbRequest,
   type DatabaseInfo,
@@ -254,6 +255,7 @@ async function initializeDatabase(
 
     const previousSchemaVersion = readSchemaVersion(db)
     migrateDatabase(db)
+    backfillVerificationTokens(db)
     const profileChanged = ensureProfileSetting(db, profile)
     const hasLegacyBytes = legacy !== null && legacy.bytes !== null
     const needsPersist =

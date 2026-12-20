@@ -37,6 +37,13 @@ import * as propertyService from '../services/properties.ts'
 import { createQrSvg } from '../services/qr.ts'
 import { createReceiptQrLink } from '../services/receipt-share.ts'
 import * as receiptService from '../services/receipts.ts'
+import { canUseVerificationQr } from '../domain/verification.ts'
+import {
+  createVerificationUrl,
+  loadVerificationConfig,
+  type VerificationConfig,
+  type VerificationConfigLoader,
+} from '../services/receipt-verification.ts'
 import { readSettings } from '../services/settings.ts'
 import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
 
@@ -75,6 +82,7 @@ export interface ReceiptPageDeps {
   createCustomer?: (input: CustomerInput) => Promise<Customer>
   createProperty?: (input: PropertyInput) => Promise<Property>
   loadBusiness?: () => Promise<BusinessProfile>
+  loadVerificationConfig?: VerificationConfigLoader
 }
 
 export interface ReceiptPageController {
@@ -125,6 +133,9 @@ interface PageElements {
   detailNotes: HTMLElement
   detailNotesSection: HTMLElement
   statusActions: HTMLElement
+  verificationControl: HTMLElement
+  verificationToggle: HTMLInputElement
+  verificationState: HTMLElement
   detailEdit: HTMLButtonElement
   detailDuplicate: HTMLButtonElement
   detailDelete: HTMLButtonElement
@@ -186,6 +197,9 @@ function queryElements(doc: Document): PageElements {
     detailNotes: doc.querySelector<HTMLElement>('[data-receipt-detail-notes]')!,
     detailNotesSection: doc.querySelector<HTMLElement>('[data-receipt-detail-notes-section]')!,
     statusActions: doc.querySelector<HTMLElement>('[data-receipt-status-actions]')!,
+    verificationControl: doc.querySelector<HTMLElement>('[data-receipt-verification-control]')!,
+    verificationToggle: doc.querySelector<HTMLInputElement>('[data-receipt-verification-toggle]')!,
+    verificationState: doc.querySelector<HTMLElement>('[data-receipt-verification-state]')!,
     detailEdit: doc.querySelector<HTMLButtonElement>('[data-receipt-detail-edit]')!,
     detailDuplicate: doc.querySelector<HTMLButtonElement>('[data-receipt-detail-duplicate]')!,
     detailDelete: doc.querySelector<HTMLButtonElement>('[data-receipt-detail-delete]')!,
@@ -245,6 +259,17 @@ export function createReceiptPage(
   let detailId: string | null = null
   let detailReceipt: Receipt | null = null
   let deletingId: string | null = null
+  let verificationConfig: VerificationConfig | null = null
+  let verificationConfigLoaded = false
+  const loadConfig = deps.loadVerificationConfig ?? loadVerificationConfig
+
+  async function ensureVerificationConfig(force = false): Promise<VerificationConfig | null> {
+    if (!verificationConfigLoaded || force) {
+      verificationConfig = await loadConfig()
+      verificationConfigLoaded = true
+    }
+    return verificationConfig
+  }
 
   const list: ReceiptListController = createReceiptList(doc, {
     load: deps.list,
@@ -375,6 +400,7 @@ export function createReceiptPage(
       description: receipt.description,
       notes: receipt.notes,
       status,
+      publiclyVisible: receipt.publiclyVisible,
       details: receipt.details.map((detail) => ({
         fieldKey: detail.fieldKey,
         fieldValue: detail.fieldValue,
@@ -643,6 +669,20 @@ export function createReceiptPage(
     elements.paymentError.hidden = false
   }
 
+  function renderVerificationControls(receipt: Receipt) {
+    const enabled = Boolean(
+      verificationConfig?.verificationEnabled && verificationConfig.publicAppUrl,
+    )
+    elements.verificationControl.hidden = !enabled
+    elements.verificationToggle.checked = receipt.publiclyVisible === true
+    elements.verificationToggle.disabled = receipt.status === 'draft'
+    elements.verificationState.textContent = receipt.status === 'draft'
+      ? 'Issue the receipt before enabling public verification.'
+      : receipt.publiclyVisible
+        ? 'Public verification is enabled for this receipt.'
+        : 'Private by default. When enabled, a QR code can verify limited receipt details.'
+  }
+
   function renderDetail(receipt: Receipt) {
     const category = findCategory(receipt.receiptType)
     elements.detailNumber.textContent = receipt.receiptNumber
@@ -678,12 +718,14 @@ export function createReceiptPage(
     renderItems(receipt)
     renderText(receipt)
     renderPayments(receipt)
+    renderVerificationControls(receipt)
   }
 
   async function openDetail(id: string) {
     try {
       await refreshAccountOptions()
       const receipt = await get(id)
+      await ensureVerificationConfig()
       detailId = receipt.id
       detailReceipt = receipt
       renderDetail(receipt)
@@ -718,6 +760,34 @@ export function createReceiptPage(
       await list.refresh()
       view?.dispatchEvent(new CustomEvent('paynote:data-changed'))
     } catch (error) {
+      setNotice(errorMessage(error))
+    }
+  }
+
+  async function changePublicVisibility(next: boolean) {
+    if (!detailReceipt) {
+      return
+    }
+
+    const previous = detailReceipt.publiclyVisible
+
+    try {
+      const updated = await update(detailReceipt.id, {
+        ...receiptToInput(detailReceipt, detailReceipt.status),
+        publiclyVisible: next,
+      })
+      detailReceipt = updated
+      detailId = updated.id
+      renderDetail(updated)
+      setNotice(
+        updated.publiclyVisible
+          ? `Public verification enabled for ${updated.receiptNumber}.`
+          : `Public verification disabled for ${updated.receiptNumber}.`,
+      )
+      await list.refresh()
+      view?.dispatchEvent(new CustomEvent('paynote:data-changed'))
+    } catch (error) {
+      elements.verificationToggle.checked = previous === true
       setNotice(errorMessage(error))
     }
   }
@@ -792,7 +862,7 @@ export function createReceiptPage(
         business,
         customer,
       )
-      const qr = await createReceiptQr(printable)
+      const qr = await createReceiptQr(printable, detailReceipt)
       elements.printArea.replaceChildren(
         renderReceiptSheet(doc, printable, { qr }),
       )
@@ -804,7 +874,24 @@ export function createReceiptPage(
 
   async function createReceiptQr(
     printable: PrintableReceipt,
+    receipt: Receipt,
   ): Promise<ReceiptQr | undefined> {
+    if (canUseVerificationQr(receipt)) {
+      try {
+        const url = await createVerificationUrl(receipt.verificationToken, loadConfig)
+        if (url) {
+          return {
+            svg: await createQrSvg(url),
+            link: url,
+            label: 'Scan to verify this receipt',
+          }
+        }
+        setNotice('Public verification is unavailable; using a local receipt link.')
+      } catch (error) {
+        setNotice(errorMessage(error))
+      }
+    }
+
     try {
       const href = view?.location.href ?? ''
 
@@ -817,6 +904,7 @@ export function createReceiptPage(
       return {
         svg: await createQrSvg(share.url),
         link: share.url,
+        label: 'Scan to view an unverified local copy',
       }
     } catch (error) {
       setNotice(errorMessage(error))
@@ -885,6 +973,16 @@ export function createReceiptPage(
     if (detailId) {
       confirmDelete(detailId)
     }
+  })
+  elements.verificationToggle.addEventListener('change', () => {
+    if (
+      elements.verificationToggle.checked &&
+      !window.confirm('Allow anyone with the verification link to see limited receipt details?')
+    ) {
+      elements.verificationToggle.checked = false
+      return
+    }
+    void changePublicVisibility(elements.verificationToggle.checked)
   })
   elements.detailDuplicate.addEventListener('click', handleAddFromDetail)
   elements.detailPrint.addEventListener('click', () => {

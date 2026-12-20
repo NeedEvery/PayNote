@@ -18,12 +18,24 @@ export interface RegistrationSettings {
   signupRateLimitPerHour: number
 }
 
+export interface AdminSettings extends RegistrationSettings {
+  publicReceiptVerificationEnabled: boolean
+}
+
 export function isPublicSignupEnabled(db: DatabaseSync): boolean {
   return (getAppSetting(db, 'public_signup_enabled') ?? 'true') === 'true'
 }
 
 export function setPublicSignupEnabled(db: DatabaseSync, enabled: boolean): void {
   setAppSetting(db, 'public_signup_enabled', enabled ? 'true' : 'false')
+}
+
+export function isPublicReceiptVerificationEnabled(db: DatabaseSync): boolean {
+  return (getAppSetting(db, 'public_receipt_verification_enabled') ?? 'false') === 'true'
+}
+
+export function setPublicReceiptVerificationEnabled(db: DatabaseSync, enabled: boolean): void {
+  setAppSetting(db, 'public_receipt_verification_enabled', enabled ? 'true' : 'false')
 }
 
 function normalizeDomain(value: string): string {
@@ -148,8 +160,11 @@ export function setSignupRateLimit(db: DatabaseSync, input: unknown): void {
   setAppSetting(db, 'signup_rate_limit_per_hour', String(parseSignupRateLimit(input)))
 }
 
-export function getAdminSettings(db: DatabaseSync): RegistrationSettings {
-  return getRegistrationSettings(db)
+export function getAdminSettings(db: DatabaseSync): AdminSettings {
+  return {
+    ...getRegistrationSettings(db),
+    publicReceiptVerificationEnabled: isPublicReceiptVerificationEnabled(db),
+  }
 }
 
 export function getPublicSettings(db: DatabaseSync) {

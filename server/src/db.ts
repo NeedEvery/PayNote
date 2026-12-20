@@ -2,6 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { createVerificationToken } from './verification-token.ts'
+
 const DEFAULT_DB_PATH = process.env.PAYNOTE_DB_PATH ?? './data/paynote.sqlite'
 
 export interface ServerDb {
@@ -506,6 +508,15 @@ function migrate(db: DatabaseSync): void {
         'CREATE INDEX IF NOT EXISTS idx_utility_payments_bill ON utility_payments(workspace_id, profile, bill_id, payment_date DESC)',
       ],
     },
+    {
+      version: 11,
+      name: 'receipt_public_verification',
+      sql: [
+        'ALTER TABLE receipts ADD COLUMN verification_token TEXT',
+        'ALTER TABLE receipts ADD COLUMN publicly_visible INTEGER NOT NULL DEFAULT 0',
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_receipts_verification_token ON receipts(verification_token) WHERE verification_token IS NOT NULL',
+      ],
+    },
   ]
 
   for (const migration of migrations) {
@@ -533,6 +544,7 @@ function migrate(db: DatabaseSync): void {
   db.exec('DROP TABLE IF EXISTS change_log')
 
   ensureDefaultAppSettings(db)
+  backfillVerificationTokens(db)
 
   const legacyOwner = db.prepare(
     'SELECT id FROM users ORDER BY created_at ASC LIMIT 1',
@@ -556,6 +568,7 @@ function ensureDefaultAppSettings(db: DatabaseSync): void {
   const now = new Date().toISOString()
   const defaults: Array<[string, string]> = [
     ['public_signup_enabled', 'true'],
+    ['public_receipt_verification_enabled', 'false'],
   ]
   for (const [key, value] of defaults) {
     db.prepare(
@@ -578,6 +591,27 @@ export function setAppSetting(db: DatabaseSync, key: string, value: string): voi
     `INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
   ).run(key, value, now)
+}
+
+function backfillVerificationTokens(db: DatabaseSync): void {
+  const rows = db.prepare(
+    'SELECT id FROM receipts WHERE verification_token IS NULL',
+  ).all() as Array<{ id: string }>
+  if (rows.length === 0) return
+
+  const update = db.prepare(
+    'UPDATE receipts SET verification_token = ? WHERE id = ? AND verification_token IS NULL',
+  )
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    for (const row of rows) {
+      update.run(createVerificationToken(), row.id)
+    }
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
 }
 
 function reassignLegacyWorkspace(db: DatabaseSync, ownerId: string): void {

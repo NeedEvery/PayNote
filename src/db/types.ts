@@ -149,6 +149,8 @@ export interface ReceiptSummary {
   outstandingPaise: number
   paymentMethod: string
   status: ReceiptStatus
+  verificationToken?: string
+  publiclyVisible?: boolean
   referenceNumber: string | null
   description: string | null
   notes: string | null
@@ -175,6 +177,7 @@ export interface ReceiptInput {
   description?: string | null
   notes?: string | null
   status?: ReceiptStatus
+  publiclyVisible?: boolean
   initialPayment?: ReceiptPaymentInput | null
   details?: ReceiptDetailInput[]
   items?: ReceiptItemInput[]

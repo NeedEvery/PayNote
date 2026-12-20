@@ -44,6 +44,26 @@ export function buildInfo() {
   }
 }
 
+export function connectOrigins() {
+  const origins = new Set()
+
+  for (const key of ['PAYNOTE_API_BASE', 'PAYNOTE_PUBLIC_APP_URL']) {
+    const value = process.env[key]
+    if (!value) continue
+
+    try {
+      const url = new URL(value)
+      if (url.protocol === 'http:' || url.protocol === 'https:') {
+        origins.add(url.origin)
+      }
+    } catch {
+      continue
+    }
+  }
+
+  return [...origins].join(' ')
+}
+
 export function createBuildOptions() {
   return {
     entrypoints: [
@@ -77,7 +97,12 @@ function copyPwaFiles(outdir) {
     join(outdir, 'public', 'favicon.svg'),
   )
 
-  const html = readFileSync(join(outdir, 'index.html'), 'utf8')
+  const indexPath = join(outdir, 'index.html')
+  const html = readFileSync(indexPath, 'utf8').replace(
+    '__PAYNOTE_CONNECT_ORIGINS__',
+    connectOrigins(),
+  )
+  writeFileSync(indexPath, html)
   const assets = new Set([
     './',
     './index.html',

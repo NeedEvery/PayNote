@@ -44,6 +44,10 @@ npm run start:full
 `dist/` plus `/api/*` on the same origin, so only one port needs exposing.
 `PORT` overrides the production port. Self-hosted builds use same-origin `/api`
 by default; set `PAYNOTE_API_BASE` only for a split-origin frontend.
+For public verification QR codes, set `PAYNOTE_PUBLIC_APP_URL` to the
+browser-facing PayNote origin (scheme and host, optional base path). When unset,
+the server derives it from the verification request. Verification remains
+disabled until an admin enables it and the receipt owner opts in.
 
 Before listening, `start:full` checks that `dist/index.html` exists and that the
 build metadata in `dist/paynote-build.json` says `selfhosted` with no API base.

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Public receipt verification for self-hosted installations: admin and per-receipt
+  opt-in, opaque verification tokens, a rate-limited read-only API, printable
+  verification QR codes, and a standalone `#/verify` status page.
+- `PAYNOTE_PUBLIC_APP_URL` configuration for public verification links, with a
+  verified request-origin fallback and CSP connect origins derived from config.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

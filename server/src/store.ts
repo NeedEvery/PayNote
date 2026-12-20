@@ -4,6 +4,10 @@ import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 
 import { SqliteShim } from './sqlite-shim.ts'
+import {
+  createVerificationToken,
+  isVerificationToken,
+} from './verification-token.ts'
 
 export type Profile = 'business' | 'individual'
 
@@ -40,7 +44,21 @@ function formatReceiptNumber(template: string, prefix: string, year: number, seq
 }
 
 const RECEIPT_STATUSES = ['draft', 'issued', 'partial', 'paid', 'cancelled'] as const
+const RECEIPT_TRANSITIONS: Record<string, readonly string[]> = {
+  draft: ['issued', 'cancelled'],
+  issued: ['partial', 'paid', 'cancelled'],
+  partial: ['issued', 'paid', 'cancelled'],
+  paid: ['partial', 'cancelled'],
+  cancelled: [],
+}
 const CONTACT_TYPES = ['customer', 'supplier', 'employee', 'other'] as const
+
+function assertReceiptTransition(from: string, to: string): void {
+  if (from === to) return
+  if (!(RECEIPT_TRANSITIONS[from] ?? []).includes(to)) {
+    throw new Error(`A ${from} transaction cannot be changed to ${to}.`)
+  }
+}
 
 function normalizeReceiptStatus(value: unknown): string {
   const status = String(value ?? '').trim()
@@ -71,7 +89,31 @@ function receiptColumns(): string {
           ${paid} as paidPaise,
           (r.amount_paise - ${paid}) as outstandingPaise,
           r.payment_method as paymentMethod, r.status,
+          r.verification_token as verificationToken, r.publicly_visible as publiclyVisible,
           r.reference_number as referenceNumber, r.description, r.notes, r.created_at as createdAt, r.updated_at as updatedAt`
+}
+
+function restoreVerificationToken(db: DatabaseSync, receipt: any): string {
+  const candidate = isVerificationToken(receipt?.verificationToken)
+    ? receipt.verificationToken
+    : createVerificationToken()
+  const existingId = db.selectValue(
+    'SELECT id FROM receipts WHERE verification_token=?',
+    [candidate],
+  )
+  if (existingId !== undefined && existingId !== null && String(existingId) !== String(receipt.id)) {
+    return createVerificationToken()
+  }
+  return candidate
+}
+
+function mapReceiptRecord(row: any): any {
+  if (!row) return row
+  return {
+    ...row,
+    verificationToken: typeof row.verificationToken === 'string' ? row.verificationToken : '',
+    publiclyVisible: Number(row.publiclyVisible) === 1,
+  }
 }
 
 function fnv1aHex(value: string): string {
@@ -684,12 +726,13 @@ export class ServerStore {
        LEFT JOIN customers c ON c.id=r.customer_id
        LEFT JOIN properties p ON p.id=r.property_id
        ${whereSql}
-       ORDER BY r.receipt_date DESC, r.created_at DESC
-       LIMIT ? OFFSET ?`,
-      [...bind, limit, offset],
-    )
-    return { items, total, limit, offset }
+        ORDER BY r.receipt_date DESC, r.created_at DESC
+        LIMIT ? OFFSET ?`,
+       [...bind, limit, offset],
+     )
+    return { items: items.map(mapReceiptRecord), total, limit, offset }
   }
+
 
   getReceipt(ctx: StoreContext, id: string) {
     const row = this.db.selectObject(
@@ -711,7 +754,7 @@ export class ServerStore {
        ORDER BY payment_date ASC, created_at ASC`,
       [ctx.userId, ctx.profile, id],
     )
-    return { ...row, details, items, payments }
+    return { ...mapReceiptRecord(row), details, items, payments }
   }
 
   private nextReceiptNumber(
@@ -853,6 +896,8 @@ export class ServerStore {
   createReceipt(ctx: StoreContext, input: any) {
     const now = nowIso()
     const id = randomUUID()
+    const verificationToken = createVerificationToken()
+    const publiclyVisible = input.publiclyVisible === true
     const receiptDate = String(input.receiptDate ?? '').trim()
     if (!/^\d{4}-\d{2}-\d{2}$/.test(receiptDate)) throw new Error('Transaction date is required.')
     const receiptType = String(input.receiptType ?? '').trim()
@@ -866,9 +911,9 @@ export class ServerStore {
     return this.db.transaction('IMMEDIATE', () => {
       const receiptNumber = this.nextReceiptNumber(ctx, receiptDate, now, direction)
       this.db.exec(
-        `INSERT INTO receipts (id, workspace_id, profile, receipt_number, receipt_type, direction, customer_id, property_id, receipt_date, payment_period, amount_paise, payment_method, reference_number, description, notes, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        { bind: [id, ctx.userId, ctx.profile, receiptNumber, receiptType, direction, input.customerId ?? null, input.propertyId ?? null, receiptDate, input.paymentPeriod ?? null, amountPaise, paymentMethod, input.referenceNumber ?? null, input.description ?? null, input.notes ?? null, status, now, now] },
+        `INSERT INTO receipts (id, workspace_id, profile, receipt_number, receipt_type, direction, customer_id, property_id, receipt_date, payment_period, amount_paise, payment_method, reference_number, description, notes, status, verification_token, publicly_visible, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        { bind: [id, ctx.userId, ctx.profile, receiptNumber, receiptType, direction, input.customerId ?? null, input.propertyId ?? null, receiptDate, input.paymentPeriod ?? null, amountPaise, paymentMethod, input.referenceNumber ?? null, input.description ?? null, input.notes ?? null, status, verificationToken, publiclyVisible ? 1 : 0, now, now] },
       )
       this.replaceReceiptChildren(id, input)
       if (status !== 'cancelled' && status !== 'draft' && amountPaise > 0) {
@@ -909,10 +954,14 @@ export class ServerStore {
       if (amountPaise < Number(existing.paidPaise ?? 0)) throw new Error('Amount cannot be less than the amount already paid on this receipt.')
       const direction = input.direction === undefined ? existing.direction : input.direction === 'paid' ? 'paid' : 'received'
       const status = normalizeReceiptStatus(input.status ?? existing.status)
+      assertReceiptTransition(existing.status, status)
+      const publiclyVisible = input.publiclyVisible === undefined
+        ? existing.publiclyVisible === true
+        : input.publiclyVisible === true
       this.db.exec(
-        `UPDATE receipts SET receipt_type=?, direction=?, customer_id=?, property_id=?, receipt_date=?, payment_period=?, amount_paise=?, payment_method=?, reference_number=?, description=?, notes=?, status=?, updated_at=?
+        `UPDATE receipts SET receipt_type=?, direction=?, customer_id=?, property_id=?, receipt_date=?, payment_period=?, amount_paise=?, payment_method=?, reference_number=?, description=?, notes=?, status=?, publicly_visible=?, updated_at=?
          WHERE workspace_id=? AND profile=? AND id=?`,
-        { bind: [receiptType, direction, input.customerId ?? null, input.propertyId ?? null, receiptDate, input.paymentPeriod ?? null, amountPaise, paymentMethod, input.referenceNumber ?? null, input.description ?? null, input.notes ?? null, status, now, ctx.userId, ctx.profile, id] },
+        { bind: [receiptType, direction, input.customerId ?? null, input.propertyId ?? null, receiptDate, input.paymentPeriod ?? null, amountPaise, paymentMethod, input.referenceNumber ?? null, input.description ?? null, input.notes ?? null, status, publiclyVisible ? 1 : 0, now, ctx.userId, ctx.profile, id] },
       )
       this.replaceReceiptChildren(id, input)
       this.applyReceiptStatus(ctx, id, status)
@@ -1232,8 +1281,10 @@ export class ServerStore {
     const receipts = this.db.selectObjects(
       `SELECT r.id, r.receipt_number as receiptNumber, r.receipt_type as receiptType, r.direction, r.customer_id as customerId, c.full_name as customerName,
               r.property_id as propertyId, p.name as propertyName, p.property_type as propertyType, r.receipt_date as receiptDate,
-              r.payment_period as paymentPeriod, r.amount_paise as amountPaise, r.payment_method as paymentMethod, r.status,
-              r.reference_number as referenceNumber, r.description, r.notes, r.created_at as createdAt, r.updated_at as updatedAt
+               r.payment_period as paymentPeriod, r.amount_paise as amountPaise, r.payment_method as paymentMethod, r.status,
+               r.verification_token as verificationToken, r.publicly_visible as publiclyVisible,
+               r.reference_number as referenceNumber, r.description, r.notes, r.created_at as createdAt, r.updated_at as updatedAt
+
        FROM receipts r
        LEFT JOIN customers c ON c.id=r.customer_id
        LEFT JOIN properties p ON p.id=r.property_id
@@ -1241,6 +1292,11 @@ export class ServerStore {
        ORDER BY r.receipt_date DESC, r.created_at DESC`,
       [ctx.userId, ctx.profile],
     ) as any[]
+    for (const receipt of receipts) {
+      receipt.publiclyVisible = Number(receipt.publiclyVisible) === 1
+      receipt.verificationToken =
+        typeof receipt.verificationToken === 'string' ? receipt.verificationToken : ''
+    }
     const receiptIds = receipts.map((r) => String(r.id))
     if (receiptIds.length > 0) {
       const placeholders = receiptIds.map(() => '?').join(',')
@@ -1290,7 +1346,7 @@ export class ServerStore {
       manifest: {
         app: 'paynote',
         formatVersion: 1,
-        schemaVersion: 10,
+        schemaVersion: 11,
         createdAt: nowIso(),
         checksum: backupChecksum(data),
         counts: { customers: customers.length, properties: properties.length, receipts: receipts.length, settings: settings.length },
@@ -1405,11 +1461,13 @@ export class ServerStore {
       }
       for (const r of data.receipts) {
         if (!r?.id || !r?.receiptNumber) continue
+        const verificationToken = restoreVerificationToken(this.db, r)
+        const publiclyVisible = r.publiclyVisible === true || Number(r.publiclyVisible) === 1
         this.db.exec(
-          `INSERT INTO receipts (id,workspace_id,profile,receipt_number,receipt_type,direction,customer_id,property_id,receipt_date,payment_period,amount_paise,payment_method,reference_number,description,notes,status,created_at,updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-           ON CONFLICT(id) DO ${mode === 'merge' ? 'UPDATE SET receipt_type=excluded.receipt_type,direction=excluded.direction,customer_id=excluded.customer_id,property_id=excluded.property_id,receipt_date=excluded.receipt_date,payment_period=excluded.payment_period,amount_paise=excluded.amount_paise,payment_method=excluded.payment_method,reference_number=excluded.reference_number,description=excluded.description,notes=excluded.notes,status=excluded.status,updated_at=excluded.updated_at' : 'NOTHING'}`,
-          { bind: [String(r.id), ctx.userId, ctx.profile, String(r.receiptNumber), String(r.receiptType ?? ''), r.direction === 'paid' ? 'paid' : 'received', r.customerId ?? null, r.propertyId ?? null, String(r.receiptDate ?? now.slice(0,10)), r.paymentPeriod ?? null, Math.max(0, Math.trunc(Number(r.amountPaise ?? 0))), String(r.paymentMethod ?? ''), r.referenceNumber ?? null, r.description ?? null, r.notes ?? null, normalizeReceiptStatus(r.status), String(r.createdAt ?? now), String(r.updatedAt ?? now)] },
+          `INSERT INTO receipts (id,workspace_id,profile,receipt_number,receipt_type,direction,customer_id,property_id,receipt_date,payment_period,amount_paise,payment_method,reference_number,description,notes,status,verification_token,publicly_visible,created_at,updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(id) DO ${mode === 'merge' ? 'UPDATE SET receipt_type=excluded.receipt_type,direction=excluded.direction,customer_id=excluded.customer_id,property_id=excluded.property_id,receipt_date=excluded.receipt_date,payment_period=excluded.payment_period,amount_paise=excluded.amount_paise,payment_method=excluded.payment_method,reference_number=excluded.reference_number,description=excluded.description,notes=excluded.notes,status=excluded.status,verification_token=excluded.verification_token,publicly_visible=excluded.publicly_visible,updated_at=excluded.updated_at' : 'NOTHING'}`,
+          { bind: [String(r.id), ctx.userId, ctx.profile, String(r.receiptNumber), String(r.receiptType ?? ''), r.direction === 'paid' ? 'paid' : 'received', r.customerId ?? null, r.propertyId ?? null, String(r.receiptDate ?? now.slice(0,10)), r.paymentPeriod ?? null, Math.max(0, Math.trunc(Number(r.amountPaise ?? 0))), String(r.paymentMethod ?? ''), r.referenceNumber ?? null, r.description ?? null, r.notes ?? null, normalizeReceiptStatus(r.status), verificationToken, publiclyVisible ? 1 : 0, String(r.createdAt ?? now), String(r.updatedAt ?? now)] },
         )
         this.replaceReceiptChildren(String(r.id), r)
         this.restoreReceiptPayments(ctx, r, now)

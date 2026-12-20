@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://paynote-api.needevery.in https://cloudflareinsights.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' __PAYNOTE_CONNECT_ORIGINS__ https://cloudflareinsights.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <link rel="icon" type="image/svg+xml" href="./public/favicon.svg" />
     <link rel="apple-touch-icon" href="./public/favicon.svg" />
@@ -179,7 +179,7 @@
             </span>
             <span class="brand-copy">
               <strong>PayNote</strong>
-              <small>Shared document</small>
+              <small>Unverified local copy</small>
             </span>
           </div>
           <a class="button button-small button-secondary" href="./" data-shared-receipt-open>
@@ -187,7 +187,8 @@
           </a>
         </header>
 
-        <h1 class="sr-only" id="shared-receipt-title">Shared document</h1>
+        <h1 class="sr-only" id="shared-receipt-title">Unverified shared document</h1>
+        <p class="field-hint">This is an unverified local copy. Use a verification QR to check a self-hosted receipt record.</p>
         <p class="shared-receipt-loading" data-shared-receipt-loading role="status">
           Opening document…
         </p>
@@ -201,6 +202,79 @@
           </div>
         </div>
         <div class="shared-receipt-sheet" data-shared-receipt-sheet></div>
+      </div>
+    </section>
+
+    <section
+      class="shared-receipt"
+      data-receipt-verification
+      aria-labelledby="receipt-verification-title"
+      hidden
+    >
+      <div class="shared-receipt-shell">
+        <header class="shared-receipt-header">
+          <div class="shared-receipt-brand">
+            <span class="brand-mark">
+              <svg class="icon" aria-hidden="true"><use href="#icon-shield"></use></svg>
+            </span>
+            <span class="brand-copy">
+              <strong>PayNote</strong>
+              <small>Receipt verification</small>
+            </span>
+          </div>
+          <a class="button button-small button-secondary" href="./" data-receipt-verification-open>
+            Open PayNote
+          </a>
+        </header>
+
+        <h1 class="sr-only" id="receipt-verification-title">Receipt verification</h1>
+        <p class="shared-receipt-loading" data-receipt-verification-loading role="status">
+          Verifying receipt…
+        </p>
+        <div class="card error-card" data-receipt-verification-error role="alert" hidden>
+          <svg class="card-icon icon-danger" aria-hidden="true"><use href="#icon-alert"></use></svg>
+          <div>
+            <h2 class="card-title">Verification unavailable</h2>
+            <p class="card-description" data-receipt-verification-error-message>
+              Verification could not be completed. Try again later.
+            </p>
+          </div>
+        </div>
+        <div class="card verification-result" data-receipt-verification-result hidden>
+          <div class="verification-result-header">
+            <span class="badge badge-neutral" data-receipt-verification-status>Checking…</span>
+            <span class="badge badge-neutral" data-receipt-verification-mode>Checking server…</span>
+          </div>
+          <p class="field-hint" data-receipt-verification-disclaimer>
+            This checks the receipt record on a PayNote self-hosted installation. A scan is not proof of payment.
+          </p>
+          <div class="verification-details" data-receipt-verification-details hidden>
+            <div>
+              <span class="stat-label">Receipt number</span>
+              <strong data-receipt-verification-number>—</strong>
+            </div>
+            <div>
+              <span class="stat-label">Transaction type</span>
+              <strong data-receipt-verification-type>—</strong>
+            </div>
+            <div>
+              <span class="stat-label">Amount</span>
+              <strong data-receipt-verification-amount>—</strong>
+            </div>
+            <div>
+              <span class="stat-label">Payment status</span>
+              <strong data-receipt-verification-payment-status>—</strong>
+            </div>
+            <div>
+              <span class="stat-label">Payment period</span>
+              <strong data-receipt-verification-period>—</strong>
+            </div>
+            <div>
+              <span class="stat-label">Issue date</span>
+              <strong data-receipt-verification-date>—</strong>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1150,6 +1224,10 @@
                 </div>
                 <p class="amount-words" data-receipt-detail-words></p>
                 <div class="status-actions" data-receipt-status-actions></div>
+                <div class="receipt-verification-control" data-receipt-verification-control hidden>
+                  <label class="toggle-row"><input type="checkbox" data-receipt-verification-toggle /><span>Allow public verification of this receipt</span></label>
+                  <p class="field-hint" data-receipt-verification-state>Private by default. When enabled, a QR code can verify limited receipt details.</p>
+                </div>
 
                 <div data-receipt-payments-section>
                   <h3 class="section-heading">Payments</h3>
@@ -3548,6 +3626,14 @@
         <label class="toggle-row"><input type="checkbox" data-admin-signup /><span>Allow public account creation</span></label>
         <p class="field-hint" data-admin-signup-open>Loading…</p>
         <p class="field-hint">When disabled, only admins can create accounts. Existing users can still sign in.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><h2 class="card-title">Receipt verification</h2><p class="card-description">Allow opt-in verification QR codes on self-hosted receipts.</p></div><svg class="card-icon" aria-hidden="true"><use href="#icon-shield"></use></svg></div>
+      <div class="card-content">
+        <label class="toggle-row"><input type="checkbox" data-admin-verification /><span>Allow public receipt verification</span></label>
+        <p class="field-hint">Current state: <span class="badge badge-danger" data-admin-verification-state>Disabled</span></p>
+        <p class="field-hint">Receipts stay private until this is enabled and the receipt owner opts in.</p>
       </div>
     </div>
     <div class="card">

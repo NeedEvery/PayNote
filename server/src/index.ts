@@ -34,6 +34,7 @@ import {
   listAuditLog,
   logAdminAction,
   setAllowedEmailDomains,
+  setPublicReceiptVerificationEnabled,
   setPublicSignupEnabled,
   setSignupMaxUsers,
   setSignupNotice,
@@ -51,6 +52,10 @@ import {
 } from './http.ts'
 import { clientIp, rateLimit, secureCookies, trustProxy } from './security.ts'
 import { SqliteShim } from './sqlite-shim.ts'
+import {
+  publicVerificationConfig,
+  verifyReceiptToken,
+} from './verification.ts'
 
 function hostOf(value: string): string {
   try {
@@ -210,6 +215,27 @@ export function createPaynoteHandler(options: { port?: number; dbPath?: string }
         return
       }
 
+      if (method === 'GET' && url.pathname === '/api/verify/config') {
+        send(200, publicVerificationConfig(db, req))
+        return
+      }
+
+      if (method === 'GET' && url.pathname === '/api/verify/receipt') {
+        if (!rateLimit(`receipt-verify:${ip}`, 60, 60 * 1000)) {
+          send(429, { ok: false, error: 'Too many verification attempts. Try again later.' })
+          return
+        }
+        const token = url.searchParams.get('token') ?? ''
+        const result = verifyReceiptToken(db, token)
+        if (result.status === 'not_found') {
+          send(404, { ok: false, status: 'not_found' })
+          return
+        }
+        const { status, ...receipt } = result
+        send(200, { ok: true, status, receipt })
+        return
+      }
+
       if (method === 'GET' && url.pathname === '/api/auth/config') {
         send(200, { ok: true, ...getPublicSettings(db), hasAdmin: hasAnyAdmin(db) })
         return
@@ -341,6 +367,7 @@ export function createPaynoteHandler(options: { port?: number; dbPath?: string }
         requireAdmin(user)
         const body = await readJson<{
           publicSignupEnabled?: unknown
+          publicReceiptVerificationEnabled?: unknown
           signupNotice?: unknown
           allowedEmailDomains?: unknown
           signupMaxUsers?: unknown
@@ -351,6 +378,11 @@ export function createPaynoteHandler(options: { port?: number; dbPath?: string }
           if (typeof body.publicSignupEnabled !== 'boolean') throw badRequest('publicSignupEnabled must be boolean.')
           setPublicSignupEnabled(db, body.publicSignupEnabled)
           changed.push('publicSignupEnabled')
+        }
+        if (body.publicReceiptVerificationEnabled !== undefined) {
+          if (typeof body.publicReceiptVerificationEnabled !== 'boolean') throw badRequest('publicReceiptVerificationEnabled must be boolean.')
+          setPublicReceiptVerificationEnabled(db, body.publicReceiptVerificationEnabled)
+          changed.push('publicReceiptVerificationEnabled')
         }
         if (body.signupNotice !== undefined) {
           setSignupNotice(db, body.signupNotice)
@@ -372,7 +404,11 @@ export function createPaynoteHandler(options: { port?: number; dbPath?: string }
         logAdminAction(db, {
           actorUserId: user.id,
           action: 'admin.settings.update',
-          metadata: { changed, ...(body.publicSignupEnabled !== undefined ? { publicSignupEnabled: body.publicSignupEnabled } : {}) },
+          metadata: {
+            changed,
+            ...(body.publicSignupEnabled !== undefined ? { publicSignupEnabled: body.publicSignupEnabled } : {}),
+            ...(body.publicReceiptVerificationEnabled !== undefined ? { publicReceiptVerificationEnabled: body.publicReceiptVerificationEnabled } : {}),
+          },
           ip,
         })
         send(200, { ok: true, settings: getAdminSettings(db) })
@@ -563,7 +599,7 @@ export function createPaynoteHandler(options: { port?: number; dbPath?: string }
       }
 
       if (url.pathname.startsWith('/api/') && !user) {
-        if (url.pathname === '/api/auth/config' || url.pathname === '/api/auth/session' || url.pathname === '/api/auth/login' || url.pathname === '/api/auth/register' || url.pathname === '/api/health') {
+        if (url.pathname === '/api/auth/config' || url.pathname === '/api/auth/session' || url.pathname === '/api/auth/login' || url.pathname === '/api/auth/register' || url.pathname === '/api/health' || url.pathname === '/api/verify/config' || url.pathname === '/api/verify/receipt') {
           // handled
         } else {
           send(401, { ok: false, error: 'Authentication required.' })

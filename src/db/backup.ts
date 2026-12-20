@@ -9,6 +9,8 @@ import type {
 } from '../domain/backup.ts'
 import { createBackupManifest } from '../domain/backup.ts'
 import { computeLineItem } from '../domain/money.ts'
+import { isVerificationToken } from '../domain/verification-token.ts'
+import { createVerificationToken } from '../domain/verification.ts'
 import { toCsv } from '../utils/csv.ts'
 
 import { getDatabaseProfile } from './context.ts'
@@ -393,12 +395,28 @@ function insertProperty(
   )
 }
 
+function restoreVerificationToken(db: Database, receipt: Receipt): string {
+  const candidate = isVerificationToken(receipt.verificationToken)
+    ? receipt.verificationToken
+    : createVerificationToken()
+  const owner = db.selectValue(
+    'SELECT id FROM receipts WHERE verification_token = ?',
+    [candidate],
+  )
+  if (owner !== undefined && owner !== null && owner !== receipt.id) {
+    return createVerificationToken()
+  }
+  return candidate
+}
+
 function insertReceipt(
   db: Database,
   receipt: Receipt,
   mode: RestoreMode,
   profile: DbProfile,
 ): void {
+  const verificationToken = restoreVerificationToken(db, receipt)
+  const publiclyVisible = receipt.publiclyVisible === true
   const conflict = mode === 'merge'
     ? `ON CONFLICT(id) DO UPDATE SET
         receipt_number = excluded.receipt_number,
@@ -411,6 +429,8 @@ function insertReceipt(
         amount_paise = excluded.amount_paise,
         payment_method = excluded.payment_method,
         status = excluded.status,
+        verification_token = excluded.verification_token,
+        publicly_visible = excluded.publicly_visible,
         reference_number = excluded.reference_number,
         description = excluded.description,
         notes = excluded.notes,
@@ -424,9 +444,9 @@ function insertReceipt(
   db.exec(
     `INSERT INTO receipts (
       id, profile, receipt_number, receipt_type, direction, customer_id, property_id, receipt_date,
-      payment_period, amount_paise, payment_method, status, reference_number,
-      description, notes, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ${conflict}`,
+      payment_period, amount_paise, payment_method, status, verification_token, publicly_visible,
+      reference_number, description, notes, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ${conflict}`,
     {
       bind: [
         receipt.id,
@@ -441,6 +461,8 @@ function insertReceipt(
         receipt.amountPaise,
         receipt.paymentMethod,
         normalizeStatus(receipt.status),
+        verificationToken,
+        publiclyVisible ? 1 : 0,
         receipt.referenceNumber ?? null,
         receipt.description ?? null,
         receipt.notes ?? null,

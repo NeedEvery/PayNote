@@ -11,6 +11,7 @@ import { formatCurrency, formatDate, formatLabel } from '../utils/format.ts'
 export interface ReceiptQr {
   svg: string
   link: string
+  label?: string
 }
 
 export interface ReceiptSheetOptions {
@@ -331,13 +332,13 @@ export function renderReceiptSheet(
     qrBlock.className = 'receipt-sheet-qr'
     qrBlock.setAttribute(
       'aria-label',
-      `Scan to view ${documentLabel.toLowerCase()} ${printable.receiptNumber}`,
+      options.qr.label ?? `Scan to view ${documentLabel.toLowerCase()} ${printable.receiptNumber}`,
     )
     const qrGraphic = doc.createElement('div')
     qrGraphic.className = 'receipt-sheet-qr-code'
     qrGraphic.innerHTML = options.qr.svg
     const qrLabel = doc.createElement('span')
-    qrLabel.textContent = `Scan to view ${documentLabel.toLowerCase()}`
+    qrLabel.textContent = options.qr.label ?? `Scan to view ${documentLabel.toLowerCase()}`
     qrBlock.append(qrGraphic, qrLabel)
     signatureRow.append(qrBlock)
   }

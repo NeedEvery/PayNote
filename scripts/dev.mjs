@@ -1,9 +1,9 @@
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { serve } from 'guchho'
 
-import { createBuildOptions } from './build.mjs'
+import { connectOrigins, createBuildOptions } from './build.mjs'
 
 const host = '127.0.0.1'
 const port = 5173
@@ -19,6 +19,15 @@ function copyPwaFiles() {
   copyFileSync(
     new URL('../public/favicon.svg', import.meta.url),
     join(outdir, 'public', 'favicon.svg'),
+  )
+
+  const indexPath = join(outdir, 'index.html')
+  writeFileSync(
+    indexPath,
+    readFileSync(indexPath, 'utf8').replace(
+      '__PAYNOTE_CONNECT_ORIGINS__',
+      connectOrigins(),
+    ),
   )
 }
 

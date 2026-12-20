@@ -7003,3 +7003,59 @@ dialog.accounts-dialog > form {
     display: none;
   }
 }
+
+.receipt-verification-control {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-muted);
+}
+
+.receipt-verification-control .field-hint {
+  margin: 0;
+}
+
+.verification-result {
+  width: 100%;
+  margin-top: 1rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.verification-result-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.verification-result .field-hint {
+  margin: 0;
+}
+
+.verification-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.verification-details > div {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+
+.verification-details strong {
+  overflow-wrap: anywhere;
+}
+
+@media screen and (max-width: 640px) {
+  .verification-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

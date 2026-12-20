@@ -41,7 +41,7 @@ export async function openSharedReceipt(
   loading.hidden = false
   errorPanel.hidden = true
   sheet.replaceChildren()
-  doc.title = 'Shared document · PayNote'
+  doc.title = 'Unverified local copy · PayNote'
 
   try {
     const details = await parseReceiptShare(token)
@@ -50,7 +50,7 @@ export async function openSharedReceipt(
       renderReceiptSheet(doc, printable, { footerMessage: '' }),
     )
     loading.hidden = true
-    doc.title = `${RECEIPT_DOCUMENT_LABELS[details.direction ?? 'received']} ${details.receiptNumber} · PayNote`
+    doc.title = `${RECEIPT_DOCUMENT_LABELS[details.direction ?? 'received']} ${details.receiptNumber} · Unverified local copy · PayNote`
     return true
   } catch (error) {
     loading.hidden = true

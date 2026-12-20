@@ -9,6 +9,7 @@ import { isContactType } from './contacts.ts'
 import type { ReceiptStatus } from './receipt-status.ts'
 import { isReceiptStatus } from './receipt-status.ts'
 import { isReceiptDirection } from './receipt-direction.ts'
+import { isVerificationToken } from './verification-token.ts'
 
 export const BACKUP_APP_ID = 'paynote'
 export const BACKUP_FORMAT_VERSION = 1
@@ -233,6 +234,14 @@ function validateReceipt(value: unknown, index: number): void {
 
   if (record.direction !== undefined && !isReceiptDirection(record.direction)) {
     throw new Error(`receipts[${index}].direction is invalid.`)
+  }
+
+  if (record.verificationToken !== undefined && !isVerificationToken(record.verificationToken)) {
+    throw new Error(`receipts[${index}].verificationToken is invalid.`)
+  }
+
+  if (record.publiclyVisible !== undefined && typeof record.publiclyVisible !== 'boolean') {
+    throw new Error(`receipts[${index}].publiclyVisible is invalid.`)
   }
 
   if (record.details !== undefined && !Array.isArray(record.details)) {

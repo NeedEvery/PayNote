@@ -23,6 +23,7 @@ describe('finance form helpers', () => {
       transactionDate: '2026-12-13',
       category: 'Rent',
       amount: '1500',
+      account: 'Cash',
     })
 
     expect(result.errors).toEqual({})
@@ -39,6 +40,7 @@ describe('finance form helpers', () => {
     expect(result.errors).toEqual({
       transactionDate: 'Choose a valid date.',
       category: 'Category is required.',
+      account: 'Select an account.',
       amount: 'Amount must be greater than zero.',
     })
   })
@@ -57,7 +59,7 @@ describe('finance form helpers', () => {
     expect(value).toMatchObject({
       kind: 'income',
       category: 'other',
-      account: 'cash',
+      account: 'Cash',
       amountPaise: 2500,
       paymentMethod: 'cash',
       contactId: null,

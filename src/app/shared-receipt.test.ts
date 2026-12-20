@@ -112,7 +112,7 @@ describe('shared receipt page', () => {
     expect(fixture.loading.hidden).toBe(true)
     expect(fixture.errorPanel.hidden).toBe(true)
     expect(fixture.sheet.children.length).toBe(1)
-    expect(fixture.document.title).toBe('Receipt PN-2026-0001 · PayNote')
+    expect(fixture.document.title).toBe('Receipt PN-2026-0001 · Unverified local copy · PayNote')
 
     const text = collectText(fixture.sheet)
     expect(text).toContain('Asha Traders')

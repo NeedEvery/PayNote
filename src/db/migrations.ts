@@ -705,6 +705,15 @@ const MIGRATIONS: readonly Migration[] = [
       'CREATE INDEX IF NOT EXISTS idx_utility_payments_transaction ON utility_payments(transaction_id)',
     ],
   },
+  {
+    version: 11,
+    name: 'receipt_public_verification',
+    statements: [
+      'ALTER TABLE receipts ADD COLUMN verification_token TEXT',
+      'ALTER TABLE receipts ADD COLUMN publicly_visible INTEGER NOT NULL DEFAULT 0',
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_receipts_verification_token ON receipts(verification_token) WHERE verification_token IS NOT NULL',
+    ],
+  },
 ]
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]?.version ?? 0

@@ -158,6 +158,8 @@ describe('index.html shell', () => {
   it('links the manifest and omits header-only CSP directives', () => {
     expect(indexHtml).toContain('href="./manifest.webmanifest"')
     expect(indexHtml).not.toContain('frame-ancestors')
+    expect(indexHtml).not.toContain('https://paynote-api.needevery.in')
+    expect(indexHtml).toContain('__PAYNOTE_CONNECT_ORIGINS__')
   })
 
   it('uses the public favicon for every app icon', () => {
@@ -201,6 +203,38 @@ describe('index.html shell', () => {
       'data-shared-receipt-error-message',
       'data-shared-receipt-sheet',
       'data-shared-receipt-open',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+  })
+
+  it('declares the standalone receipt verification view', () => {
+    for (const marker of [
+      'data-receipt-verification',
+      'data-receipt-verification-loading',
+      'data-receipt-verification-error',
+      'data-receipt-verification-error-message',
+      'data-receipt-verification-result',
+      'data-receipt-verification-status',
+      'data-receipt-verification-mode',
+      'data-receipt-verification-details',
+      'data-receipt-verification-number',
+      'data-receipt-verification-type',
+      'data-receipt-verification-amount',
+      'data-receipt-verification-payment-status',
+      'data-receipt-verification-period',
+      'data-receipt-verification-date',
+      'data-receipt-verification-open',
+    ]) {
+      expect(indexHtml).toContain(marker)
+    }
+  })
+
+  it('declares the per-receipt verification control', () => {
+    for (const marker of [
+      'data-receipt-verification-control',
+      'data-receipt-verification-toggle',
+      'data-receipt-verification-state',
     ]) {
       expect(indexHtml).toContain(marker)
     }
@@ -415,6 +449,8 @@ describe('index.html shell', () => {
   it('declares the registration policy controls', () => {
     for (const marker of [
       'data-admin-signup-state',
+      'data-admin-verification',
+      'data-admin-verification-state',
       'admin-signup-stats',
       'admin-signup-policy-grid',
       'data-admin-signup-stat-status',

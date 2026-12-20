@@ -55,6 +55,11 @@ import {
   statusVariant,
   type ReceiptListController,
 } from './receipts.ts'
+import {
+  listAccountOptions,
+  populateAccountSelect,
+  type AccountOption,
+} from './account-options.ts'
 
 export interface ReceiptPageDeps {
   list?: typeof receiptService.listReceipts
@@ -105,7 +110,7 @@ interface PageElements {
   paymentForm: HTMLFormElement | null
   paymentAmount: HTMLInputElement | null
   paymentDate: HTMLInputElement | null
-  paymentAccount: HTMLInputElement | null
+  paymentAccount: HTMLSelectElement | null
   paymentReference: HTMLInputElement | null
   paymentError: HTMLElement | null
   paymentAdd: HTMLButtonElement | null
@@ -164,7 +169,7 @@ function queryElements(doc: Document): PageElements {
     paymentForm: doc.querySelector<HTMLFormElement>('[data-receipt-payment-form]'),
     paymentAmount: doc.querySelector<HTMLInputElement>('[data-receipt-payment-input="amount"]'),
     paymentDate: doc.querySelector<HTMLInputElement>('[data-receipt-payment-input="date"]'),
-    paymentAccount: doc.querySelector<HTMLInputElement>('[data-receipt-payment-input="account"]'),
+    paymentAccount: doc.querySelector<HTMLSelectElement>('[data-receipt-payment-input="account"]'),
     paymentReference: doc.querySelector<HTMLInputElement>('[data-receipt-payment-input="reference"]'),
     paymentError: doc.querySelector<HTMLElement>('[data-receipt-payment-error-message]'),
     paymentAdd: doc.querySelector<HTMLButtonElement>('[data-receipt-payment-add]'),
@@ -262,6 +267,16 @@ export function createReceiptPage(
     }
   }
 
+  let accountOptions: AccountOption[] = []
+  async function refreshAccountOptions(force = false) {
+    try {
+      accountOptions = await listAccountOptions(force)
+    } catch {
+      if (!accountOptions.length) accountOptions = [{ id: 'cash', name: 'Cash', accountType: 'cash', currentBalancePaise: 0 }]
+    }
+    populateAccountSelect(elements.paymentAccount, accountOptions, { selected: elements.paymentAccount?.value || 'Cash', allowCustom: true })
+  }
+
   const form: ReceiptFormController = createReceiptForm(doc, {
     loadCustomers,
     loadProperties,
@@ -275,6 +290,7 @@ export function createReceiptPage(
       showView('list')
       void list.refresh()
       view?.dispatchEvent(new CustomEvent('paynote:data-changed'))
+      void refreshAccountOptions(true)
     },
     onCancel: () => {
       showView('list')
@@ -544,9 +560,7 @@ export function createReceiptPage(
       elements.paymentDate.value = new Date().toISOString().slice(0, 10)
     }
 
-    if (elements.paymentAccount && !elements.paymentAccount.value) {
-      elements.paymentAccount.value = 'cash'
-    }
+    populateAccountSelect(elements.paymentAccount, accountOptions, { selected: elements.paymentAccount?.value || 'Cash', allowCustom: true })
 
     if (elements.paymentError) {
       elements.paymentError.hidden = true
@@ -668,6 +682,7 @@ export function createReceiptPage(
 
   async function openDetail(id: string) {
     try {
+      await refreshAccountOptions()
       const receipt = await get(id)
       detailId = receipt.id
       detailReceipt = receipt
@@ -889,6 +904,7 @@ export function createReceiptPage(
 
   handleRouteChange()
   void loadListOptions()
+  void refreshAccountOptions()
 
   return {
     refresh: () => list.refresh(),

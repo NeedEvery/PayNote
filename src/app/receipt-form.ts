@@ -58,6 +58,12 @@ import {
   showFormErrors,
 } from './form-dom.ts'
 import {
+  ACCOUNTS_CHANGED_EVENT,
+  listAccountOptions,
+  populateAccountSelect,
+  type AccountOption,
+} from './account-options.ts'
+import {
   clearReceiptDraft,
   loadReceiptDraft,
   saveReceiptDraft,
@@ -116,7 +122,7 @@ interface FormElements {
   amount: HTMLInputElement
   initialPayment: HTMLElement | null
   paidNow: HTMLInputElement | null
-  account: HTMLInputElement | null
+  account: HTMLSelectElement | null
   paymentMethod: HTMLSelectElement
   referenceLabel: HTMLElement | null
   paymentPeriodField: HTMLElement | null
@@ -187,7 +193,7 @@ function queryElements(doc: Document): FormElements {
     amount: doc.querySelector<HTMLInputElement>('[data-receipt-input="amount"]')!,
     initialPayment: doc.querySelector<HTMLElement>('[data-receipt-initial-payment]'),
     paidNow: doc.querySelector<HTMLInputElement>('[data-receipt-input="paidNow"]'),
-    account: doc.querySelector<HTMLInputElement>('[data-receipt-input="account"]'),
+    account: doc.querySelector<HTMLSelectElement>('[data-receipt-input="account"]'),
     paymentMethod: doc.querySelector<HTMLSelectElement>('[data-receipt-input="paymentMethod"]')!,
     referenceLabel: doc.querySelector<HTMLElement>('[data-receipt-reference-label]'),
     paymentPeriodField: doc.querySelector<HTMLElement>(
@@ -298,6 +304,18 @@ export function createReceiptForm(
   let taxConfig: CountryTaxConfig = DEFAULT_TAX_CONFIG
   let selectedTaxRuleId = ''
   let taxRateTouched = false
+  let accountOptions: AccountOption[] = []
+
+  async function refreshAccountOptions(force = false) {
+    try {
+      accountOptions = await listAccountOptions(force)
+    } catch {
+      if (!accountOptions.length) {
+        accountOptions = [{ id: 'cash', name: 'Cash', accountType: 'cash', currentBalancePaise: 0 }]
+      }
+    }
+    populateAccountSelect(elements.account, accountOptions, { selected: elements.account?.value || 'Cash', allowCustom: true })
+  }
 
   function selectedPropertyType(values: ReceiptFormValues): string | null {
     const property = properties.find((entry) => entry.id === values.propertyId)
@@ -970,7 +988,7 @@ export function createReceiptForm(
       paymentPeriod: '',
       paymentMethod: getAppPreferences().defaultPaymentMethod,
       paidNow: '',
-      account: 'cash',
+      account: accountOptions.find((a) => a.name.toLowerCase() === 'cash')?.name || accountOptions[0]?.name || 'Cash',
       referenceNumber: '',
       description: '',
       notes: '',
@@ -1000,7 +1018,7 @@ export function createReceiptForm(
       paymentPeriod: values.paymentPeriod ?? '',
       paymentMethod: values.paymentMethod ?? getAppPreferences().defaultPaymentMethod,
       paidNow: values.paidNow ?? '',
-      account: values.account ?? 'cash',
+      account: values.account ?? (accountOptions.find((a) => a.name.toLowerCase() === 'cash')?.name || accountOptions[0]?.name || 'Cash'),
       referenceNumber: values.referenceNumber ?? '',
       description: values.description ?? '',
       notes: values.notes ?? '',
@@ -1036,6 +1054,11 @@ export function createReceiptForm(
     open = true
     void refreshTaxConfig()
     resetForm()
+    void refreshAccountOptions().then(() => {
+      if (elements.account && (!elements.account.value || elements.account.value.toLowerCase() === 'cash')) {
+        populateAccountSelect(elements.account, accountOptions, { selected: elements.account.value || 'Cash', allowCustom: true })
+      }
+    })
     elements.panel.hidden = false
     elements.title.textContent = 'New transaction'
     elements.save.textContent = 'Save transaction'
@@ -1117,6 +1140,10 @@ export function createReceiptForm(
   function openEdit(receipt: Receipt) {
     open = true
     void refreshTaxConfig()
+    void refreshAccountOptions().then(() => {
+      const current = elements.account?.value
+      if (current) populateAccountSelect(elements.account, accountOptions, { selected: current, allowCustom: true })
+    })
     resetForm()
     editingId = receipt.id
     paymentTouched = true
@@ -1505,10 +1532,12 @@ export function createReceiptForm(
 
   function handleDataChanged() {
     void refreshTaxConfig()
+    void refreshAccountOptions(true)
   }
 
   view?.addEventListener('beforeunload', handleBeforeUnload)
   view?.addEventListener('paynote:data-changed', handleDataChanged)
+  view?.addEventListener(ACCOUNTS_CHANGED_EVENT, handleDataChanged)
 
   renderCategoryFields()
   statusOptions()
@@ -1531,6 +1560,7 @@ export function createReceiptForm(
 
       view?.removeEventListener('beforeunload', handleBeforeUnload)
       view?.removeEventListener('paynote:data-changed', handleDataChanged)
+      view?.removeEventListener(ACCOUNTS_CHANGED_EVENT, handleDataChanged)
     },
   }
 }

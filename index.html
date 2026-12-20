@@ -930,14 +930,8 @@
                       </label>
                       <label class="field">
                         <span class="field-label">Account</span>
-                        <input
-                          class="input"
-                          type="text"
-                          maxlength="40"
-                          name="account"
-                          placeholder="cash"
-                          data-receipt-input="account"
-                        />
+                        <select class="input" name="account" data-receipt-input="account"></select>
+                        <span class="field-hint">Choose a managed account. <a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></span>
                         <span class="field-error" data-receipt-field-error="account" hidden></span>
                       </label>
                     </div>
@@ -1192,7 +1186,8 @@
                       </label>
                       <label class="field">
                         <span class="field-label">Account</span>
-                        <input class="input" type="text" maxlength="40" name="paymentAccount" placeholder="cash" data-receipt-payment-input="account" />
+                        <select class="input" name="paymentAccount" data-receipt-payment-input="account"></select>
+                        <span class="field-hint"><a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></span>
                       </label>
                       <label class="field">
                         <span class="field-label">Reference</span>
@@ -1444,7 +1439,7 @@
                 <div class="finance-toolbar">
                   <label class="field finance-filter"><span class="field-label">Search</span><input class="input" type="search" placeholder="Search description, contact, transaction..." data-income-search></label>
                   <label class="field finance-filter"><span class="field-label">Category</span><input class="input" type="text" placeholder="Any category" data-income-category-filter list="income-category-options"></label>
-                  <label class="field finance-filter"><span class="field-label">Account</span><input class="input" type="text" placeholder="Any account" data-income-account-filter list="account-options"></label>
+                  <label class="field finance-filter"><span class="field-label">Account</span><select class="input" data-income-account-filter><option value="">Any account</option></select></label>
                 </div>
                 <p class="form-error" data-income-msg hidden></p>
                 <div class="table-wrap" data-mobile-table>
@@ -1475,7 +1470,7 @@
                     <label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-income-date><span class="field-error" data-income-field-error="transactionDate" hidden></span></label>
                     <label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required placeholder="e.g. Rent, Sale, Service" list="income-category-options"><span class="field-error" data-income-field-error="category" hidden></span></label>
                     <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"><span class="field-error" data-income-field-error="amount" hidden></span></label>
-                    <label class="field"><span class="field-label">Account</span><input class="input" name="account" type="text" placeholder="Cash / Bank / UPI wallet" data-income-account list="account-options"></label>
+                    <label class="field"><span class="field-label">Account</span><div class="finance-account-field"><select class="input" name="account" data-income-account></select><a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></div><span class="field-error" data-income-field-error="account" hidden></span></label>
                   </div>
                 </div>
                 <div class="finance-form-section">
@@ -1541,7 +1536,7 @@
                 <div class="finance-toolbar">
                   <label class="field finance-filter"><span class="field-label">Search</span><input class="input" type="search" placeholder="Search description, contact, notes..." data-expense-search></label>
                   <label class="field finance-filter"><span class="field-label">Category</span><input class="input" type="text" placeholder="Any category" data-expense-category-filter list="expense-category-options"></label>
-                  <label class="field finance-filter"><span class="field-label">Account</span><input class="input" type="text" placeholder="Any account" data-expense-account-filter list="account-options"></label>
+                  <label class="field finance-filter"><span class="field-label">Account</span><select class="input" data-expense-account-filter><option value="">Any account</option></select></label>
                 </div>
                 <p class="form-error" data-expense-msg hidden></p>
                 <div class="table-wrap" data-mobile-table>
@@ -1572,7 +1567,7 @@
                     <label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-expense-date><span class="field-error" data-expense-field-error="transactionDate" hidden></span></label>
                     <label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required placeholder="e.g. Utilities, Supplies" list="expense-category-options"><span class="field-error" data-expense-field-error="category" hidden></span></label>
                     <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"><span class="field-error" data-expense-field-error="amount" hidden></span></label>
-                    <label class="field"><span class="field-label">Account</span><input class="input" name="account" type="text" placeholder="Cash / Bank / UPI wallet" data-expense-account list="account-options"></label>
+                    <label class="field"><span class="field-label">Account</span><div class="finance-account-field"><select class="input" name="account" data-expense-account></select><a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></div><span class="field-error" data-expense-field-error="account" hidden></span></label>
                   </div>
                 </div>
                 <div class="finance-form-section">

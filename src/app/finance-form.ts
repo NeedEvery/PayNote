@@ -16,7 +16,7 @@ export interface FinanceFormInput {
 }
 
 export interface FinanceValidation {
-  errors: Partial<Record<'transactionDate' | 'category' | 'amount', string>>
+  errors: Partial<Record<'transactionDate' | 'category' | 'amount' | 'account', string>>
   amountPaise: number
 }
 
@@ -37,6 +37,10 @@ export function validateFinanceForm(input: FinanceFormInput): FinanceValidation 
     errors.category = 'Category is required.'
   }
 
+  if (!String(input.account ?? '').trim()) {
+    errors.account = 'Select an account.'
+  }
+
   const amountPaise = parseAmountPaise(input.amount)
 
   if (amountPaise <= 0) {
@@ -50,7 +54,7 @@ export function normalizeFinanceInput(kind: FinanceKind, input: FinanceFormInput
   return {
     kind,
     category: String(input.category ?? '').trim() || 'other',
-    account: String(input.account ?? '').trim() || 'cash',
+    account: String(input.account ?? '').trim() || 'Cash',
     amountPaise: parseAmountPaise(input.amount),
     transactionDate: String(input.transactionDate ?? '').trim(),
     paymentMethod: String(input.paymentMethod ?? '').trim() || 'cash',

@@ -2,6 +2,13 @@ import { getDatabaseClient } from '../services/database.ts'
 import { formatCurrency } from '../utils/format.ts'
 
 import {
+  ACCOUNTS_CHANGED_EVENT,
+  listAccountOptions,
+  notifyAccountsChanged,
+  populateAccountSelect,
+  type AccountOption,
+} from './account-options.ts'
+import {
   formatFinancePreview,
   normalizeFinanceInput,
   parseAmountPaise,
@@ -30,8 +37,8 @@ export function createTransactionsPage(document: Document, kind: Kind) {
   const dateInput = document.querySelector<HTMLInputElement>(`[data-${prefix}-date]`)
   const searchInput = document.querySelector<HTMLInputElement>(`[data-${prefix}-search]`)
   const categoryFilter = document.querySelector<HTMLInputElement>(`[data-${prefix}-category-filter]`)
-  const accountFilter = document.querySelector<HTMLInputElement>(`[data-${prefix}-account-filter]`)
-  const accountInput = document.querySelector<HTMLInputElement>(`[data-${prefix}-account]`)
+  const accountFilter = document.querySelector<HTMLSelectElement>(`[data-${prefix}-account-filter]`)
+  const accountInput = document.querySelector<HTMLSelectElement>(`[data-${prefix}-account]`)
   const titleEl = document.querySelector<HTMLElement>(`[data-${prefix}-dialog-title]`)
   const totalEl = document.querySelector<HTMLElement>(`[data-${prefix}-total]`)
   const countEl = document.querySelector<HTMLElement>(`[data-${prefix}-count]`)
@@ -46,6 +53,7 @@ export function createTransactionsPage(document: Document, kind: Kind) {
   const formEl = form
   let editingId: string | null = null
   let saving = false
+  let accountOptions: AccountOption[] = []
 
   function fieldErrorFor(name: string) {
     return fieldErrorEls.find((el) => el.dataset[`${prefix}FieldError`] === name) ?? null
@@ -56,7 +64,7 @@ export function createTransactionsPage(document: Document, kind: Kind) {
       el.hidden = true
       el.textContent = ''
     }
-    for (const name of ['transactionDate', 'category', 'amount']) {
+    for (const name of ['transactionDate', 'category', 'amount', 'account']) {
       ;(formEl.elements.namedItem(name) as HTMLElement | null)?.removeAttribute('aria-invalid')
     }
   }
@@ -112,8 +120,22 @@ export function createTransactionsPage(document: Document, kind: Kind) {
     hideMessage(formMsg)
     hideMessage(msg)
     if (dateInput) dateInput.value = today()
-    if (accountInput) accountInput.value = 'Cash'
+    populateAccountSelect(accountInput, accountOptions, { selected: accountInput?.value || 'Cash', allowCustom: true })
     if (previewEl) previewEl.hidden = true
+  }
+
+  async function loadAccountOptions(force = false) {
+    try {
+      accountOptions = await listAccountOptions(force)
+      populateAccountSelect(accountFilter, accountOptions, { includeEmpty: 'Any account', selected: accountFilter?.value || '', allowCustom: true })
+      populateAccountSelect(accountInput, accountOptions, { selected: accountInput?.value || 'Cash', allowCustom: true })
+    } catch (e: any) {
+      if (!accountOptions.length) {
+        populateAccountSelect(accountFilter, [{ id: 'cash', name: 'Cash', accountType: 'cash', currentBalancePaise: 0 }], { includeEmpty: 'Any account', selected: accountFilter?.value || '' })
+        populateAccountSelect(accountInput, [{ id: 'cash', name: 'Cash', accountType: 'cash', currentBalancePaise: 0 }], { selected: accountInput?.value || 'Cash' })
+      }
+      showMessage(msg, e?.message || 'Could not load accounts.', true)
+    }
   }
 
   async function loadContacts() {
@@ -176,12 +198,11 @@ export function createTransactionsPage(document: Document, kind: Kind) {
         setDialogMode(true)
         clearFieldErrors()
         hideMessage(formMsg); hideMessage(msg)
-        await loadContacts()
+        await Promise.all([loadContacts(), loadAccountOptions(true)])
         ;(form.elements.namedItem('transactionDate') as HTMLInputElement).value = t.transactionDate
         ;(form.elements.namedItem('category') as HTMLInputElement).value = t.category
         ;(form.elements.namedItem('amount') as HTMLInputElement).value = (t.amountPaise/100).toFixed(2)
-        const acc = form.elements.namedItem('account') as HTMLInputElement | null
-        if (acc) acc.value = t.account || 'cash'
+        populateAccountSelect(accountInput, accountOptions, { selected: t.account || 'Cash', allowCustom: true })
         ;(form.elements.namedItem('paymentMethod') as HTMLSelectElement).value = t.paymentMethod || 'cash'
         ;(form.elements.namedItem('contactId') as HTMLSelectElement).value = t.contactId || ''
         ;(form.elements.namedItem('description') as HTMLInputElement).value = t.description || ''
@@ -228,7 +249,7 @@ export function createTransactionsPage(document: Document, kind: Kind) {
 
   newBtn?.addEventListener('click', async () => {
     resetForm()
-    await loadContacts()
+    await Promise.all([loadContacts(), loadAccountOptions()])
     openDialog()
   })
   cancelBtns.forEach(btn => btn.addEventListener('click', ()=> closeDialog()))
@@ -281,9 +302,11 @@ export function createTransactionsPage(document: Document, kind: Kind) {
     }
   })
 
-  window.addEventListener('hashchange', ()=>{ const h=location.hash.replace('#',''); if(h===`/${prefix}`){ void loadContacts(); void refresh() } })
+  window.addEventListener('hashchange', ()=>{ const h=location.hash.replace('#',''); if(h===`/${prefix}`){ void loadContacts(); void loadAccountOptions(); void refresh() } })
+  window.addEventListener(ACCOUNTS_CHANGED_EVENT, ()=>{ void loadAccountOptions(true) })
+  window.addEventListener('paynote:data-changed', ()=>{ void loadAccountOptions(true) })
   // initial
-  void loadContacts(); void refresh()
+  void loadContacts(); void loadAccountOptions(); void refresh()
 }
 
 export function createLoansPage(document: Document) {
@@ -567,6 +590,7 @@ export function createAccountsPage(document: Document) {
       } catch (error) { void error }
       populateTransferOptions()
       applyFilters()
+      notifyAccountsChanged()
     } catch (e:any) { showMessage(msg, e?.message || 'Could not load accounts.', true) }
   }
 
@@ -592,7 +616,7 @@ export function createAccountsPage(document: Document) {
     }
     if (delId) {
       if (!confirm('Delete this account?')) return
-      try { await db.deleteAccount(delId); hideMessage(msg); await refresh() } catch(e:any){ showMessage(msg, e?.message||'Could not delete account.', true) }
+      try { await db.deleteAccount(delId); hideMessage(msg); await refresh(); notifyAccountsChanged() } catch(e:any){ showMessage(msg, e?.message||'Could not delete account.', true) }
     }
     if (histId) {
       try {
@@ -664,7 +688,7 @@ export function createAccountsPage(document: Document) {
       const input = { name, accountType, openingBalancePaise, notes }
       if (editingId) await db.updateAccount(editingId, input)
       else await db.createAccount(input)
-      closeDialog(dlg); form.reset(); editingId=null; setMode(false); await refresh()
+      closeDialog(dlg); form.reset(); editingId=null; setMode(false); await refresh(); notifyAccountsChanged()
     } catch(e:any){
       showMessage(formMsg, e?.message||'Could not save account.', true)
     } finally {
@@ -712,7 +736,7 @@ export function createAccountsPage(document: Document) {
     try {
       const db:any = getDatabaseClient()
       await db.transferBetweenAccounts({ fromAccount: values.fromAccount, toAccount: values.toAccount, amountPaise: parseAmountPaise(values.amount), transferDate: values.transferDate, notes: values.notes || null })
-      if(transferDialog) closeDialog(transferDialog); transferForm.reset(); await refresh()
+      if(transferDialog) closeDialog(transferDialog); transferForm.reset(); await refresh(); notifyAccountsChanged()
     } catch(e:any){
       showMessage(transferMsg, e?.message||'Could not save transfer.', true)
     } finally {

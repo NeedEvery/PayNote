@@ -27,8 +27,3 @@ npm run build:full
 npm run start:full
 ```
 
-## Documentation
-
-- [Self-hosted hosting](docs/hosting-homedroid.md)
-- [Database audit](docs/database-audit.md)
-- [Server API and deployment notes](server/README.md)

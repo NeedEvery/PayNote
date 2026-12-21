@@ -1,9 +1,11 @@
 import { existsSync, rmSync, statSync } from 'node:fs'
-import { extname, parse, resolve } from 'node:path'
+import { extname, parse, resolve, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
 
-const DEFAULT_DB_PATH = './data/paynote.sqlite'
+const DEFAULT_DATA_DIR = './data'
+const DEFAULT_DB_PATH = join(DEFAULT_DATA_DIR, 'database', 'paynote.sqlite')
+const LEGACY_DB_PATH = join(DEFAULT_DATA_DIR, 'paynote.sqlite')
 const DEFAULT_PORT = 8787
 const SIDECAR_SUFFIXES = ['-wal', '-shm', '-journal']
 const DB_EXTENSIONS = new Set(['.db', '.sqlite', '.sqlite3'])
@@ -19,11 +21,25 @@ function configuredPorts() {
 }
 
 function configuredDbPath() {
-  return resolve(process.env.PAYNOTE_DB_PATH ?? DEFAULT_DB_PATH)
+  if (process.env.PAYNOTE_DB_PATH) return resolve(process.env.PAYNOTE_DB_PATH)
+  const dataDir = resolve(process.env.PAYNOTE_DATA_DIR ?? DEFAULT_DATA_DIR)
+  const preferred = resolve(join(dataDir, 'database', 'paynote.sqlite'))
+  const legacy = resolve(LEGACY_DB_PATH)
+  if (!process.env.PAYNOTE_DATA_DIR && existsSync(legacy) && !existsSync(preferred)) return legacy
+  return preferred
 }
 
 function databaseFiles(dbPath) {
-  return [dbPath, ...SIDECAR_SUFFIXES.map((suffix) => `${dbPath}${suffix}`)]
+  const files = [dbPath, ...SIDECAR_SUFFIXES.map((suffix) => `${dbPath}${suffix}`)]
+  const dataDir = resolve(process.env.PAYNOTE_DATA_DIR ?? DEFAULT_DATA_DIR)
+  const extras = [
+    join(dataDir, '.initialized'),
+    join(dataDir, '.paynote-db.lock'),
+  ]
+  for (const file of extras) {
+    if (!files.includes(file)) files.push(file)
+  }
+  return files
 }
 
 function assertSafePath(dbPath) {

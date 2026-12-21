@@ -904,7 +904,7 @@ export function createReceiptPage(
       return {
         svg: await createQrSvg(share.url),
         link: share.url,
-        label: 'Scan to view an unverified local copy',
+        label: 'Scan to view (unverified)',
       }
     } catch (error) {
       setNotice(errorMessage(error))

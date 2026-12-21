@@ -4664,6 +4664,9 @@ button {
 
   html,
   body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
     background: #fff !important;
     color: #000 !important;
   }
@@ -4679,7 +4682,8 @@ button {
   .content,
   .page {
     display: block !important;
-    min-height: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
     overflow: visible !important;
     background: #fff !important;
     padding: 0 !important;
@@ -4705,7 +4709,7 @@ button {
   }
 
   .receipt-sheet {
-    min-height: calc(297mm - 28mm);
+    min-height: 0 !important;
     border: 0;
     padding: 0 0 2.5rem;
     print-color-adjust: exact;
@@ -4730,11 +4734,8 @@ button {
   }
 
   .receipt-sheet-footer {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    margin: 0;
+    position: static;
+    margin: 10mm 0 0;
     background: #fff;
   }
 
@@ -7022,6 +7023,7 @@ dialog.accounts-dialog > form {
   margin-top: 1rem;
   display: grid;
   gap: 1rem;
+  padding: 1.25rem;
 }
 
 .verification-result-header {

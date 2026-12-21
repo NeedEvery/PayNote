@@ -1,13 +1,12 @@
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { openServerDb } from './db.ts'
 import { ServerStore } from './store.ts'
 
-const p = './.tmp-server-smoke.sqlite'
-for (const f of [p, p + '-wal', p + '-shm']) {
-  try { fs.rmSync(f, { force: true }) } catch {}
-}
-
-const opened = openServerDb(p)
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'paynote-smoke-'))
+const opened = openServerDb({ dataDir })
+const p = opened.path
 const store = new ServerStore(opened.db, p)
 const ctx = { userId: 'smoke-user', profile: 'business' } as const
 store.init(ctx)
@@ -20,7 +19,5 @@ if (!receipt.receiptNumber || restored.receipts !== 1) {
   throw new Error('Smoke test failed')
 }
 opened.db.close()
-for (const f of [p, p + '-wal', p + '-shm']) {
-  try { fs.rmSync(f, { force: true }) } catch {}
-}
+fs.rmSync(dataDir, { recursive: true, force: true })
 console.log('server smoke ok')

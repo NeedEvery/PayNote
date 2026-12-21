@@ -4,24 +4,347 @@ import path from 'node:path'
 
 import { createVerificationToken } from './verification-token.ts'
 
-const DEFAULT_DB_PATH = process.env.PAYNOTE_DB_PATH ?? './data/paynote.sqlite'
+const DEFAULT_DATA_DIR = './data'
+const DB_FILE_NAME = 'paynote.sqlite'
+const INIT_MARKER_FILE = '.initialized'
+const STARTUP_LOCK_FILE = '.paynote-db.lock'
+const DB_EXTENSIONS = new Set(['.db', '.sqlite', '.sqlite3'])
+
+export interface OpenServerDbOptions {
+  dbPath?: string
+  dataDir?: string
+  skipStartupLock?: boolean
+  migrationsForTest?: Array<{ version: number; name: string; sql: string[] }>
+}
+
+export interface ResolvedDataPaths {
+  dataDir: string
+  databaseDir: string
+  dbPath: string
+  uploadsDir: string
+  backupsDir: string
+  logsDir: string
+  markerPath: string
+  lockPath: string
+  legacyDbPath: string
+}
 
 export interface ServerDb {
   db: DatabaseSync
   path: string
+  dataDir: string
+  backupsDir: string
+  uploadsDir: string
+  logsDir: string
+  schemaVersion: number
 }
 
-export function openServerDb(dbPath = DEFAULT_DB_PATH): ServerDb {
-  fs.mkdirSync(path.dirname(dbPath), { recursive: true })
-  const db = new DatabaseSync(dbPath)
-  db.exec('PRAGMA foreign_keys = ON')
-  db.exec('PRAGMA journal_mode = WAL')
-  db.exec('PRAGMA synchronous = NORMAL')
-  migrate(db)
-  return { db, path: dbPath }
+function isSafePathValue(value: string): boolean {
+  return value.trim().length > 0 && !/[\u0000]/.test(value)
 }
 
-function migrate(db: DatabaseSync): void {
+function assertSafeDbPath(dbPath: string): void {
+  if (!isSafePathValue(dbPath)) throw new Error('Database path is empty or invalid.')
+  const parsed = path.parse(dbPath)
+  if (dbPath === parsed.root) throw new Error(`Refusing to use unsafe database path: ${dbPath}`)
+  const ext = path.extname(dbPath).toLowerCase()
+  if (!DB_EXTENSIONS.has(ext)) {
+    throw new Error(`Refusing to use a database path without a SQLite extension (.db/.sqlite/.sqlite3): ${dbPath}`)
+  }
+}
+
+function ensureDir(dir: string): void {
+  fs.mkdirSync(dir, { recursive: true })
+  try {
+    fs.chmodSync(dir, 0o700)
+  } catch {}
+}
+
+function ensureFileMode(file: string): void {
+  try {
+    fs.chmodSync(file, 0o600)
+  } catch {}
+}
+
+function existsAsFile(file: string): boolean {
+  try { return fs.statSync(file).isFile() } catch { return false }
+}
+
+function assertWritableDir(dir: string, label: string): void {
+  try {
+    const st = fs.statSync(dir)
+    if (!st.isDirectory()) {
+      throw new Error(`${label} exists but is not a directory: ${dir}`)
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      const parent = path.dirname(dir)
+      try {
+        const pst = fs.statSync(parent)
+        if (!pst.isDirectory()) throw new Error(`Parent path is not a directory: ${parent}`)
+        fs.accessSync(parent, fs.constants.W_OK)
+      } catch (parentError) {
+        const msg = parentError instanceof Error ? parentError.message : String(parentError)
+        throw new Error(`Persistent storage is not available for ${label} (${dir}). ${msg}`)
+      }
+      return
+    }
+    throw error
+  }
+  fs.accessSync(dir, fs.constants.W_OK)
+}
+
+function readMarker(markerPath: string): { createdAt?: string } | null {
+  try {
+    const raw = fs.readFileSync(markerPath, 'utf8')
+    return JSON.parse(raw) as { createdAt?: string }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    return { createdAt: undefined }
+  }
+}
+
+function writeMarker(markerPath: string, dbPath: string): void {
+  const payload = JSON.stringify({
+    app: 'paynote',
+    initializedAt: new Date().toISOString(),
+    dbFile: path.basename(dbPath),
+  }) + '\n'
+  const tmp = `${markerPath}.tmp-${process.pid}`
+  fs.writeFileSync(tmp, payload, { mode: 0o600 })
+  fs.renameSync(tmp, markerPath)
+  ensureFileMode(markerPath)
+}
+
+export function resolveDataPaths(options: OpenServerDbOptions | string = {}): ResolvedDataPaths {
+  const opts: OpenServerDbOptions = typeof options === 'string' ? { dbPath: options } : options
+  const explicitDbPath = opts.dbPath ?? process.env.PAYNOTE_DB_PATH
+  const explicitDataDir = opts.dataDir ?? process.env.PAYNOTE_DATA_DIR
+
+  let dataDir: string
+  let dbPath: string
+  const legacyDbPath = path.resolve(DEFAULT_DATA_DIR, DB_FILE_NAME)
+
+  if (explicitDbPath) {
+    dbPath = path.resolve(explicitDbPath)
+    dataDir = path.resolve(explicitDataDir ?? path.dirname(dbPath))
+  } else {
+    dataDir = path.resolve(explicitDataDir ?? DEFAULT_DATA_DIR)
+    const defaultDbPath = path.join(dataDir, 'database', DB_FILE_NAME)
+    if (!explicitDataDir && existsAsFile(legacyDbPath) && !existsAsFile(defaultDbPath)) {
+      dbPath = legacyDbPath
+      dataDir = path.resolve(DEFAULT_DATA_DIR)
+    } else {
+      dbPath = defaultDbPath
+    }
+  }
+
+  assertSafeDbPath(dbPath)
+  if (!isSafePathValue(dataDir)) throw new Error('PAYNOTE_DATA_DIR is empty or invalid.')
+
+  const databaseDir = path.dirname(dbPath)
+  return {
+    dataDir,
+    databaseDir,
+    dbPath,
+    uploadsDir: path.join(dataDir, 'uploads'),
+    backupsDir: process.env.PAYNOTE_BACKUP_DIR ? path.resolve(process.env.PAYNOTE_BACKUP_DIR) : path.join(dataDir, 'backups'),
+    logsDir: path.join(dataDir, 'logs'),
+    markerPath: path.join(dataDir, INIT_MARKER_FILE),
+    lockPath: path.join(dataDir, STARTUP_LOCK_FILE),
+    legacyDbPath,
+  }
+}
+
+function sleepMs(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+function acquireStartupLock(lockPath: string): () => void {
+  ensureDir(path.dirname(lockPath))
+  const started = Date.now()
+  const timeoutMs = 30_000
+  for (;;) {
+    try {
+      const fd = fs.openSync(lockPath, 'wx', 0o600)
+      fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }) + '\n')
+      return () => {
+        try { fs.closeSync(fd) } catch {}
+        try { fs.unlinkSync(lockPath) } catch {}
+      }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== 'EEXIST') throw error
+      try {
+        const st = fs.statSync(lockPath)
+        if (Date.now() - st.mtimeMs > timeoutMs) {
+          fs.unlinkSync(lockPath)
+          continue
+        }
+      } catch {}
+      if (Date.now() - started > timeoutMs) {
+        throw new Error(`Timed out waiting for PayNote database startup lock: ${lockPath}. Another process may be initializing; if stale, remove the lock file and retry.`)
+      }
+      sleepMs(250)
+    }
+  }
+}
+
+function totalFileBytes(basePath: string): number {
+  let total = 0
+  for (const suffix of ['', '-wal', '-shm']) {
+    try { total += fs.statSync(basePath + suffix).size } catch {}
+  }
+  return total
+}
+
+function safeStamp(): string {
+  return new Date().toISOString().replace(/[:.]/g, '-')
+}
+
+function createPreMigrationBackup(db: DatabaseSync, dbPath: string, backupsDir: string): string {
+  ensureDir(backupsDir)
+  const out = path.resolve(backupsDir, `paynote-pre-migration-${safeStamp()}-${path.basename(dbPath)}`)
+  const escaped = out.replace(/'/g, "''")
+  db.exec(`VACUUM INTO '${escaped}'`)
+  ensureFileMode(out)
+  return out
+}
+
+function quickCheck(db: DatabaseSync, dbPath: string, phase: string): void {
+  let row: unknown
+  try {
+    row = db.prepare('PRAGMA quick_check').get()
+  } catch (error) {
+    throw dataSafetyError(
+      `Database integrity check failed during ${phase}. The existing database was NOT modified or replaced.`,
+      dbPath,
+      error,
+    )
+  }
+  const value = row && typeof row === 'object' ? (Object.values(row as Record<string, unknown>)[0] ?? row) : row
+  if (String(value) !== 'ok') {
+    throw new Error(
+      `Database integrity check failed during ${phase} (${String(value)}). The existing database was NOT modified or replaced: ${dbPath}. Restore from a known-good backup.`,
+    )
+  }
+}
+
+function dataSafetyError(message: string, dbPath: string, cause: unknown): Error {
+  const detail = cause instanceof Error ? cause.message : String(cause)
+  const err = new Error(`${message} Database: ${dbPath}. ${detail}`) as Error & { cause?: unknown }
+  err.cause = cause
+  return err
+}
+
+export function openServerDb(options: OpenServerDbOptions | string = {}): ServerDb {
+  const opts: OpenServerDbOptions = typeof options === 'string' ? { dbPath: options } : options
+  const paths = resolveDataPaths(opts)
+
+  // Validate/create data dir structure before touching DB.
+  if (fs.existsSync(paths.dataDir)) {
+    assertWritableDir(paths.dataDir, 'PAYNOTE_DATA_DIR')
+  } else {
+    const parent = path.dirname(paths.dataDir)
+    assertWritableDir(parent, 'PAYNOTE_DATA_DIR parent')
+    ensureDir(paths.dataDir)
+  }
+  for (const dir of [paths.databaseDir, paths.uploadsDir, paths.backupsDir, paths.logsDir]) {
+    if (fs.existsSync(dir)) assertWritableDir(dir, dir)
+    else ensureDir(dir)
+  }
+
+  const marker = readMarker(paths.markerPath)
+  const dbExists = existsAsFile(paths.dbPath)
+
+  if (marker && !dbExists) {
+    throw new Error(
+      `PayNote persistent database is missing but this installation was previously initialized. Refusing to create a new empty database. ` +
+      `Expected database: ${paths.dbPath}. Restore the database from backup or place the existing database file at this path.`,
+    )
+  }
+
+  if (dbExists) {
+    const st = fs.statSync(paths.dbPath)
+    if (!st.isFile()) {
+      throw new Error(`Database path exists but is not a file: ${paths.dbPath}`)
+    }
+    try {
+      fs.accessSync(paths.dbPath, fs.constants.R_OK | fs.constants.W_OK)
+    } catch (error) {
+      throw dataSafetyError('Existing database is not readable/writable. The existing database was NOT modified or replaced.', paths.dbPath, error)
+    }
+  } else {
+    // New installation: ensure we can create the DB in target dir.
+    assertWritableDir(paths.databaseDir, 'database directory')
+  }
+
+  const release = opts.skipStartupLock ? () => {} : acquireStartupLock(paths.lockPath)
+  let db: DatabaseSync | null = null
+  try {
+    try {
+      db = new DatabaseSync(paths.dbPath)
+    } catch (error) {
+      throw dataSafetyError(
+        dbExists
+          ? 'Failed to open existing database. The existing database was NOT modified or replaced.'
+          : 'Failed to create database file. Check PAYNOTE_DATA_DIR/PAYNOTE_DB_PATH permissions and persistent storage.',
+        paths.dbPath,
+        error,
+      )
+    }
+
+    try {
+      db.exec('PRAGMA foreign_keys = ON')
+      db.exec('PRAGMA busy_timeout = 5000')
+      db.exec('PRAGMA journal_mode = WAL')
+      db.exec('PRAGMA synchronous = NORMAL')
+    } catch (error) {
+      throw dataSafetyError('Failed to configure SQLite database. The existing database was NOT modified or replaced.', paths.dbPath, error)
+    }
+
+    quickCheck(db, paths.dbPath, 'startup')
+
+    const beforeBytes = dbExists ? totalFileBytes(paths.dbPath) : 0
+    migrate(db, { ...opts, paths, dbExisted: dbExists, beforeBytes })
+
+    quickCheck(db, paths.dbPath, 'post-migration')
+
+    const schemaVersion = Number(
+      (db.prepare('SELECT MAX(version) as version FROM schema_migrations').get() as { version?: number | bigint | null } | undefined)?.version ?? 0,
+    )
+    ensureFileMode(paths.dbPath)
+    if (!marker) {
+      writeMarker(paths.markerPath, paths.dbPath)
+    }
+
+    return {
+      db,
+      path: paths.dbPath,
+      dataDir: paths.dataDir,
+      backupsDir: paths.backupsDir,
+      uploadsDir: paths.uploadsDir,
+      logsDir: paths.logsDir,
+      schemaVersion,
+    }
+  } catch (error) {
+    if (db) {
+      try { db.close() } catch {}
+    }
+    throw error
+  } finally {
+    release()
+  }
+}
+
+interface MigrateContext {
+  paths?: ResolvedDataPaths
+  dbExisted?: boolean
+  beforeBytes?: number
+  migrationsForTest?: Array<{ version: number; name: string; sql: string[] }>
+}
+
+function migrate(db: DatabaseSync, context: MigrateContext = {}): void {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -33,7 +356,7 @@ function migrate(db: DatabaseSync): void {
     | undefined
   const current = Number(row?.version ?? 0)
 
-  const migrations: Array<{ version: number; name: string; sql: string[] }> = [
+  const migrations: Array<{ version: number; name: string; sql: string[] }> = context.migrationsForTest ?? [
     {
       version: 1,
       name: 'initial_schema',
@@ -519,11 +842,21 @@ function migrate(db: DatabaseSync): void {
     },
   ]
 
-  for (const migration of migrations) {
-    if (migration.version <= current) {
-      continue
+  const pending = migrations.filter((migration) => migration.version > current)
+  if (pending.length > 0 && context.dbExisted && (context.beforeBytes ?? 0) > 0 && context.paths) {
+    try {
+      const backupPath = createPreMigrationBackup(db, context.paths.dbPath, context.paths.backupsDir)
+      console.log(`[db] Pre-migration backup created: ${backupPath}`)
+    } catch (error) {
+      throw dataSafetyError(
+        'Failed to create required pre-migration backup. Migration was NOT started and existing data was NOT modified.',
+        context.paths.dbPath,
+        error,
+      )
     }
+  }
 
+  for (const migration of pending) {
     db.exec('BEGIN IMMEDIATE')
     try {
       for (const sql of migration.sql) {
@@ -534,8 +867,12 @@ function migrate(db: DatabaseSync): void {
       ).run(migration.version, migration.name, new Date().toISOString())
       db.exec('COMMIT')
     } catch (error) {
-      db.exec('ROLLBACK')
-      throw error
+      try { db.exec('ROLLBACK') } catch {}
+      throw dataSafetyError(
+        `Database migration ${migration.version} (${migration.name}) failed. Existing data was preserved; review the error and restore the pre-migration backup if needed.`,
+        context.paths?.dbPath ?? 'unknown',
+        error,
+      )
     }
   }
 

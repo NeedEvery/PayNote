@@ -1,7 +1,8 @@
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { readFileSync, statSync } from 'node:fs'
-import { openServerDb } from './db.ts'
+import path from 'node:path'
+import { openServerDb, type OpenServerDbOptions } from './db.ts'
 import { type StoreContext, ServerStore, isProfile } from './store.ts'
 import { startBackupScheduler } from './backup-scheduler.ts'
 import {
@@ -172,11 +173,15 @@ function contentDispositionFileName(name: string) {
   return name.replace(/["\r\n]/g, '_')
 }
 
-export function createPaynoteHandler(options: { port?: number; dbPath?: string } = {}) {
+export function createPaynoteHandler(
+  options: { port?: number; dbPath?: string; db?: OpenServerDbOptions } = {},
+) {
   const port = options.port ?? Number(process.env.PORT ?? 8787)
-  const opened = openServerDb(options.dbPath)
+  const opened = openServerDb(options.db ?? options.dbPath)
   const db = opened.db
   const store = new ServerStore(db, opened.path)
+  const databaseDisplayPath = path.basename(opened.path)
+  console.log(`[db] Ready: ${opened.path} (schema v${opened.schemaVersion})`)
   const handler = async (req: IncomingMessage, res: ServerResponse) => {
     const cors = corsHeaders(req)
     const send = (status: number, body: unknown) => json(res, status, body, cors)
@@ -453,7 +458,7 @@ export function createPaynoteHandler(options: { port?: number; dbPath?: string }
             serverTime: new Date().toISOString(),
           },
           database: {
-            path: opened.path,
+            path: databaseDisplayPath,
             schemaVersion: Number(schemaRow?.version ?? 0),
             journalMode: journalRow?.journal_mode ?? 'unknown',
             fileBytes: totalFileBytes(opened.path),
@@ -766,7 +771,9 @@ export function createPaynoteHandler(options: { port?: number; dbPath?: string }
   return { handler, db, store, port, path: opened.path }
 }
 
-export function createPaynoteServer(options: { port?: number; dbPath?: string } = {}) {
+export function createPaynoteServer(
+  options: { port?: number; dbPath?: string; db?: OpenServerDbOptions } = {},
+) {
   const created = createPaynoteHandler(options)
   const server = createServer(created.handler)
   return { ...created, server }

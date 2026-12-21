@@ -2664,7 +2664,7 @@
                 </div>
               </section>
 
-              <div data-print-report hidden></div>
+              <div class="print-only" data-print-report hidden></div>
             </div>
           </section>
 
@@ -3039,7 +3039,7 @@
                             </label>
                             <label class="field">
                               <span class="field-label">Email address</span>
-                              <input class="input" type="email" maxlength="200" data-settings-input="businessEmail" />
+                              <input class="input" type="email" maxlength="200" autocomplete="email" data-settings-input="businessEmail" />
                               <span class="field-error" data-settings-field-error="businessEmail" hidden></span>
                             </label>
                             <label class="field span-2">
@@ -3498,7 +3498,6 @@
           <a class="nav-link" href="#/admin/signup" data-nav data-nav-role="admin"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span>Registration Settings</span></a>
           <a class="nav-link" href="#/admin/audit" data-nav data-nav-role="admin"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg><span>Audit Logs</span></a>
           <a class="nav-link" href="#/admin/system" data-nav data-nav-role="admin"><svg class="icon" aria-hidden="true"><use href="#icon-monitor"></use></svg><span>System Settings</span></a>
-          <a class="nav-link" href="#/admin/google-drive" data-nav data-nav-role="admin"><svg class="icon" aria-hidden="true"><use href="#icon-database"></use></svg><span>Google Drive</span></a>
         </nav>
         <div class="sidebar-footer"><svg class="icon" aria-hidden="true"><use href="#icon-shield"></use></svg><p>Admin controls only. Financial workspace data is isolated per user.</p></div>
       </aside>
@@ -3590,7 +3589,7 @@
       <div class="admin-users" data-admin-users></div>
     </div>
   </div>
-</section><section class="page" data-route="/admin/create-user" aria-labelledby="admin-create-title" hidden><div class="page-header"><div><h1 class="page-title" id="admin-create-title">Create User</h1><p class="page-description">Create an account manually and share a temporary password securely.</p></div></div><div class="card"><div class="card-content"><form class="form" data-admin-create-form><div class="form-grid"><label class="field"><span class="field-label">Name</span><input class="input" name="name" type="text" maxlength="120" /></label><label class="field"><span class="field-label">Email</span><input class="input" name="email" type="email" required /></label><label class="field"><span class="field-label">Temporary password</span><input class="input" name="password" type="password" autocomplete="new-password" required minlength="8" /></label><label class="field"><span class="field-label">Role</span><select class="input" name="role"><option value="user">User</option><option value="admin">Admin</option></select></label></div><p class="field-hint">User will be required to change password after first sign-in.</p><div class="form-actions"><button class="button button-primary" type="submit">Create user</button></div></form></div></div></section><section class="page" data-route="/admin/access" aria-labelledby="admin-access-title" hidden><div class="page-header"><div><h1 class="page-title" id="admin-access-title">Access Control</h1><p class="page-description">Enable, disable, suspend, reactivate, or reset user access.</p></div></div><div class="card"><div class="card-content"><div class="admin-users" data-admin-access-users></div></div></div></section><section class="page" data-route="/admin/signup" aria-labelledby="admin-signup-title" hidden>
+</section><section class="page" data-route="/admin/create-user" aria-labelledby="admin-create-title" hidden><div class="page-header"><div><h1 class="page-title" id="admin-create-title">Create User</h1><p class="page-description">Create an account manually and share a temporary password securely.</p></div></div><div class="card"><div class="card-content"><form class="form" data-admin-create-form><div class="form-grid"><label class="field"><span class="field-label">Name</span><input class="input" name="name" type="text" maxlength="120" autocomplete="off" /></label><label class="field"><span class="field-label">Email</span><input class="input" name="email" type="email" autocomplete="off" required /></label><label class="field"><span class="field-label">Temporary password</span><input class="input" name="password" type="password" autocomplete="new-password" required minlength="8" /></label><label class="field"><span class="field-label">Role</span><select class="input" name="role"><option value="user">User</option><option value="admin">Admin</option></select></label></div><p class="field-hint">User will be required to change password after first sign-in.</p><div class="form-actions"><button class="button button-primary" type="submit">Create user</button></div></form></div></div></section><section class="page" data-route="/admin/access" aria-labelledby="admin-access-title" hidden><div class="page-header"><div><h1 class="page-title" id="admin-access-title">Access Control</h1><p class="page-description">Enable, disable, suspend, reactivate, or reset user access.</p></div></div><div class="card"><div class="card-content"><div class="admin-users" data-admin-access-users></div></div></div></section><section class="page" data-route="/admin/signup" aria-labelledby="admin-signup-title" hidden>
   <div class="page-header"><div><h1 class="page-title" id="admin-signup-title">Registration Settings</h1><p class="page-description">Control public self-registration and the policy applied to new accounts.</p></div><span class="badge badge-neutral" data-admin-signup-state>Loading…</span></div>
   <div class="stat-grid admin-signup-stats">
     <div class="stat">
@@ -3707,81 +3706,6 @@
       <div class="table-scroll" data-mobile-table><table class="table"><thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Target</th><th>Details</th></tr></thead><tbody data-admin-audit-body></tbody></table></div>
       <p class="list-status" data-admin-audit-empty hidden>No audit events yet.</p>
       <div class="admin-audit-more"><button class="button button-secondary" type="button" data-admin-audit-loadmore hidden>Load more</button></div>
-    </div>
-  </div>
-</section><section class="page" data-route="/admin/google-drive" aria-labelledby="admin-gdrive-title" hidden>
-  <div class="page-header">
-    <div>
-      <h1 class="page-title" id="admin-gdrive-title">Google Drive Integration</h1>
-      <p class="page-description">Configure the Google OAuth app used for per-user Drive connections. Credentials are stored server-side only.</p>
-    </div>
-    <div class="admin-system-actions">
-      <span class="badge badge-neutral" data-admin-gdrive-overall>Checking…</span>
-      <button class="button button-secondary button-small" type="button" data-admin-gdrive-refresh>Refresh</button>
-    </div>
-  </div>
-  <div class="stat-grid admin-system-stats">
-    <div class="stat"><span class="stat-value" data-admin-gdrive-stat-config>—</span><span class="stat-label">Configuration</span><span class="stat-detail">OAuth app credentials</span></div>
-    <div class="stat"><span class="stat-value" data-admin-gdrive-stat-key>—</span><span class="stat-label">Encryption key</span><span class="stat-detail">PAYNOTE_INTEGRATION_KEY</span></div>
-    <div class="stat"><span class="stat-value" data-admin-gdrive-stat-callback>—</span><span class="stat-label">Callback</span><span class="stat-detail">Redirect URI</span></div>
-    <div class="stat"><span class="stat-value" data-admin-gdrive-stat-connections>—</span><span class="stat-label">Connected users</span><span class="stat-detail">Independent user accounts</span></div>
-  </div>
-  <div class="admin-system-grid">
-    <div class="card">
-      <div class="card-header"><div><h2 class="card-title">Google OAuth configuration</h2><p class="card-description">Save credentials to server-side encrypted storage. Existing user Drive connections are preserved.</p></div></div>
-      <div class="card-content">
-        <form class="form" data-admin-gdrive-form>
-          <label class="field"><span class="field-label">Google OAuth Client ID</span><input class="input" type="text" autocomplete="off" spellcheck="false" data-admin-gdrive-client-id placeholder="xxxx.apps.googleusercontent.com" /><span class="field-hint" data-admin-gdrive-client-id-mask>Not configured.</span></label>
-          <label class="field"><span class="field-label">Google OAuth Client Secret</span><input class="input" type="password" autocomplete="new-password" spellcheck="false" data-admin-gdrive-client-secret placeholder="Enter new secret to set or replace" /><span class="field-hint" data-admin-gdrive-client-secret-mask>Never shown. Leave blank to keep the existing secret.</span></label>
-          <label class="field">
-            <span class="field-label">OAuth Redirect URI (callback)</span>
-            <div class="admin-copy-row">
-              <input class="input" type="url" autocomplete="off" spellcheck="false" data-admin-gdrive-redirect-uri placeholder="https://your-host/api/integrations/google/callback" />
-              <button class="button button-secondary" type="button" data-admin-gdrive-copy-uri>Copy</button>
-            </div>
-            <span class="field-hint field-hint-row">
-              <span>Must exactly match the Google Cloud OAuth client redirect URI.</span>
-              <button class="button-link" type="button" data-admin-gdrive-use-suggested>Use suggested URL</button>
-            </span>
-          </label>
-          <label class="field"><span class="field-label">OAuth scope</span><input class="input" type="text" autocomplete="off" spellcheck="false" data-admin-gdrive-scope /><span class="field-hint">Default: <code>https://www.googleapis.com/auth/drive.file</code> (PayNote-created/opened files only).</span></label>
-          <p class="form-error" data-admin-gdrive-error role="alert" hidden></p>
-          <p class="field-hint" data-admin-gdrive-msg hidden></p>
-          <div class="form-actions">
-            <button class="button button-primary" type="submit" data-admin-gdrive-save>Save configuration</button>
-            <button class="button button-secondary" type="button" data-admin-gdrive-setup-guide>Setup guide</button>
-            <button class="button button-secondary" type="button" data-admin-gdrive-validate>Validate</button>
-            <button class="button button-secondary" type="button" data-admin-gdrive-test>Test OAuth configuration</button>
-            <button class="button button-danger" type="button" data-admin-gdrive-clear>Clear configuration</button>
-          </div>
-        </form>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-header"><div><h2 class="card-title">Status &amp; security</h2><p class="card-description">Server-side status. No secrets are exposed to the browser.</p></div></div>
-      <div class="card-content">
-        <dl class="info-list">
-          <div class="info-row"><dt>Config source</dt><dd data-admin-gdrive-source>—</dd></div>
-          <div class="info-row"><dt>Client ID</dt><dd data-admin-gdrive-status-client-id>—</dd></div>
-          <div class="info-row"><dt>Client Secret</dt><dd data-admin-gdrive-status-secret>—</dd></div>
-          <div class="info-row"><dt>Redirect URI</dt><dd class="mono" data-admin-gdrive-status-redirect>—</dd></div>
-          <div class="info-row"><dt>Encryption key</dt><dd data-admin-gdrive-status-key>—</dd></div>
-          <div class="info-row"><dt>Last updated</dt><dd data-admin-gdrive-updated>—</dd></div>
-        </dl>
-        <p class="field-hint" data-admin-gdrive-note>Configuration validation is separate from a real user Google OAuth connection.</p>
-      </div>
-    </div>
-  </div>
-  <div class="card">
-    <div class="card-header"><div><h2 class="card-title">User connections</h2><p class="card-description">Global app credentials are separate from individual user Google connections.</p></div></div>
-    <div class="card-content">
-      <ul class="admin-setup-steps">
-        <li>Each user connects their own Google account from Settings; tokens are stored encrypted per user workspace.</li>
-        <li>Admin cannot access user Google Drive files.</li>
-        <li>Disconnecting a user account revokes PayNote access but does not delete Google Drive files.</li>
-        <li>Updating or clearing global credentials does not delete existing user connection records or Drive files.</li>
-      </ul>
-      <p class="field-hint" data-admin-gdrive-connection-note>Connected user workspaces: <strong data-admin-gdrive-connected-count>—</strong></p>
     </div>
   </div>
 </section><section class="page" data-route="/admin/system" aria-labelledby="admin-system-title" hidden>
@@ -3962,30 +3886,6 @@
         </div>
       </div>
     </div>
-    <div class="modal" data-admin-gdrive-guide-modal hidden>
-      <div class="modal-backdrop" data-admin-gdrive-guide-close></div>
-      <div class="modal-card admin-gdrive-guide-card" role="dialog" aria-modal="true" aria-labelledby="admin-gdrive-guide-title">
-        <div>
-          <h2 class="card-title" id="admin-gdrive-guide-title">Setup guide (Google Cloud)</h2>
-          <p class="card-description">Complete these steps once per deployment.</p>
-        </div>
-        <ol class="admin-setup-steps">
-          <li>Create or select a Google Cloud project.</li>
-          <li>Enable <strong>Google Drive API</strong>.</li>
-          <li>Configure the OAuth consent screen (app name/support email, scopes).</li>
-          <li>Choose <strong>Internal</strong> (Workspace only) or <strong>External</strong> access as appropriate. For External testing, add test users.</li>
-          <li>Create an OAuth client ID: <strong>Web application</strong>.</li>
-          <li>Add this exact callback URL as an Authorized redirect URI: <code data-admin-gdrive-guide-uri>—</code> <button class="button button-secondary button-small" type="button" data-admin-gdrive-copy-uri-2>Copy</button></li>
-          <li>Copy the Client ID and Client Secret.</li>
-          <li>Paste them above and click <strong>Save configuration</strong>, then <strong>Test OAuth configuration</strong>.</li>
-        </ol>
-        <p class="field-hint">Google OAuth testing/production: External apps in Testing mode only allow listed test users and may show an unverified-app warning. Publish/verify the app for general production use. PayNote requests <code>drive.file</code> (files created/opened by PayNote) and stores tokens per user.</p>
-        <div class="form-actions">
-          <button class="button button-secondary" type="button" data-admin-gdrive-guide-close>Close</button>
-        </div>
-      </div>
-    </div></div></div>
-
     <dialog
       class="app-dialog"
       data-settings-profile-dialog

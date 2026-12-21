@@ -93,7 +93,7 @@ function receiptColumns(): string {
           r.reference_number as referenceNumber, r.description, r.notes, r.created_at as createdAt, r.updated_at as updatedAt`
 }
 
-function restoreVerificationToken(db: DatabaseSync, receipt: any): string {
+function restoreVerificationToken(db: Pick<SqliteShim, 'selectValue'>, receipt: any): string {
   const candidate = isVerificationToken(receipt?.verificationToken)
     ? receipt.verificationToken
     : createVerificationToken()

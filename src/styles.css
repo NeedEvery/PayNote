@@ -4160,7 +4160,7 @@ button {
 }
 
 .receipt-sheet-footer {
-  margin-top: 1.5rem;
+  margin-top: 0.5rem;
   border-top: 1px solid #dce2ea;
   padding-top: 1rem;
   color: #8a96a5;
@@ -4735,7 +4735,7 @@ button {
 
   .receipt-sheet-footer {
     position: static;
-    margin: 8mm 0 0;
+    margin: 10mm 0 0;
     background: #fff;
   }
 

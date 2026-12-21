@@ -19,6 +19,7 @@ import {
   listUsers,
   normalizeEmail,
   sanitizeName,
+  setUserActiveProfile,
   setUserPassword,
   setUserStatus,
   toPublicUser,
@@ -335,6 +336,15 @@ export function createPaynoteHandler(
           return
         }
         send(200, { ok: true, user: publicUser(user) })
+        return
+      }
+
+      if (method === 'POST' && url.pathname === '/api/auth/profile') {
+        requireAuth(user)
+        const body = await readJson<{ profile?: unknown }>(req)
+        if (!isProfile(body.profile)) throw badRequest('profile must be business or individual.')
+        const updated = setUserActiveProfile(db, user.id, body.profile)
+        send(200, { ok: true, user: publicUser(updated) })
         return
       }
 

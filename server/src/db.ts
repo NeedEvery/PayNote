@@ -840,6 +840,23 @@ function migrate(db: DatabaseSync, context: MigrateContext = {}): void {
         'CREATE UNIQUE INDEX IF NOT EXISTS idx_receipts_verification_token ON receipts(verification_token) WHERE verification_token IS NOT NULL',
       ],
     },
+    {
+      version: 12,
+      name: 'user_active_profile',
+      sql: [
+        `ALTER TABLE users ADD COLUMN active_profile TEXT NOT NULL DEFAULT 'business'`,
+        `UPDATE users
+         SET active_profile = 'individual'
+         WHERE NOT EXISTS (SELECT 1 FROM customers WHERE workspace_id = users.id AND profile = 'business' AND deleted_at IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM properties WHERE workspace_id = users.id AND profile = 'business' AND deleted_at IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM receipts WHERE workspace_id = users.id AND profile = 'business' AND deleted_at IS NULL)
+           AND (
+             EXISTS (SELECT 1 FROM customers WHERE workspace_id = users.id AND profile = 'individual' AND deleted_at IS NULL)
+             OR EXISTS (SELECT 1 FROM properties WHERE workspace_id = users.id AND profile = 'individual' AND deleted_at IS NULL)
+             OR EXISTS (SELECT 1 FROM receipts WHERE workspace_id = users.id AND profile = 'individual' AND deleted_at IS NULL)
+           )`,
+      ],
+    },
   ]
 
   const pending = migrations.filter((migration) => migration.version > current)

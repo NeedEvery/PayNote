@@ -21,6 +21,7 @@ import {
   openSharedReceipt,
 } from './app/shared-receipt.ts'
 import { getDatabaseClient } from './services/database.ts'
+import { applyServerProfilePreference, syncDatabaseClientProfile } from './services/profile.ts'
 import { getAppMode } from './services/app-mode.ts'
 import { eraseStoredDatabase } from './services/encrypted-store.ts'
 import { DbError } from './db/errors.ts'
@@ -165,6 +166,7 @@ async function bootstrapSelfHosted(root: Document): Promise<void> {
   const session = await fetchAuthConfig()
   if (session.authenticated && session.user) {
     setCurrentServerUser(session.user)
+    applyServerProfilePreference(session.user)
     if (session.user.passwordResetRequired) {
       renderPasswordReset(root, session.user)
       return
@@ -181,6 +183,7 @@ async function bootstrapSelfHosted(root: Document): Promise<void> {
   }
   renderServerAuth(root, async (user) => {
     setCurrentServerUser(user)
+    applyServerProfilePreference(user)
     if (user.passwordResetRequired) {
       renderPasswordReset(root, user)
       return
@@ -465,8 +468,10 @@ function renderPasswordReset(root: Document, user: ServerUser): void {
     if (!res.ok || !payload.ok) { setMessage(payload?.error?.message ?? payload?.error ?? 'Could not update password.'); return }
     const nextUser = (payload.user ?? { ...user, passwordResetRequired: false }) as ServerUser
     setCurrentServerUser(nextUser)
+    applyServerProfilePreference(nextUser)
     main.remove()
     if (nextUser.role !== 'admin') {
+      if (nextUser.activeProfile) await syncDatabaseClientProfile(nextUser.activeProfile)
       await getDatabaseClient().init()
     }
     bootstrapWorkspace()

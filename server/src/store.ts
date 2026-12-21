@@ -1346,7 +1346,7 @@ export class ServerStore {
       manifest: {
         app: 'paynote',
         formatVersion: 1,
-        schemaVersion: 11,
+        schemaVersion: 12,
         createdAt: nowIso(),
         checksum: backupChecksum(data),
         counts: { customers: customers.length, properties: properties.length, receipts: receipts.length, settings: settings.length },

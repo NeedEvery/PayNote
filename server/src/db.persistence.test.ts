@@ -103,7 +103,7 @@ describe('persistent database deployment safety', () => {
 
     const second = openServerDb({ dataDir })
     assert.equal(second.path, dbPath)
-    assert.equal(second.schemaVersion, 11)
+    assert.equal(second.schemaVersion, 12)
     assert.ok(totalSize(dbPath) > 0)
     assert.equal(fs.existsSync(path.join(dataDir, '.initialized')), true)
     second.db.close()

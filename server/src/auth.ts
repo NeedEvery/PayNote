@@ -1,6 +1,8 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 
+import type { Profile } from './store.ts'
+
 export type UserRole = 'admin' | 'user'
 export type UserStatus = 'active' | 'disabled' | 'suspended'
 
@@ -14,6 +16,7 @@ export interface User {
   createdAt: string
   updatedAt: string
   lastLoginAt: string | null
+  activeProfile: Profile
 }
 
 interface UserRow {
@@ -26,6 +29,7 @@ interface UserRow {
   created_at: string
   updated_at: string
   last_login_at: string | null
+  active_profile: string
   password_hash?: string
 }
 
@@ -92,10 +96,11 @@ function toUser(row: UserRow): User {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     lastLoginAt: row.last_login_at ?? null,
+    activeProfile: row.active_profile === 'individual' ? 'individual' : 'business',
   }
 }
 
-const USER_COLUMNS = `id, email, name, role, status, password_reset_required, created_at, updated_at, last_login_at`
+const USER_COLUMNS = `id, email, name, role, status, password_reset_required, created_at, updated_at, last_login_at, active_profile`
 
 export function getUserById(db: DatabaseSync, userId: string): User | null {
   const row = db.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`).get(userId) as UserRow | undefined
@@ -142,8 +147,8 @@ export function createUser(db: DatabaseSync, input: CreateUserInput): User {
   const now = nowIso()
   const userId = id('usr')
   db.prepare(
-    `INSERT INTO users (id, email, name, role, status, password_hash, password_reset_required, created_by_user_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO users (id, email, name, role, status, password_hash, password_reset_required, created_by_user_id, active_profile, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     userId,
     email,
@@ -153,6 +158,7 @@ export function createUser(db: DatabaseSync, input: CreateUserInput): User {
     hashPassword(input.password),
     input.passwordResetRequired ? 1 : 0,
     input.createdByUserId ?? null,
+    'business',
     now,
     now,
   )
@@ -277,6 +283,16 @@ export function updateUserProfile(db: DatabaseSync, userId: string, input: { nam
   return user
 }
 
+export function setUserActiveProfile(db: DatabaseSync, userId: string, profile: Profile): User {
+  const existing = getUserById(db, userId)
+  if (!existing) throw new Error('User not found.')
+  if (existing.activeProfile === profile) return existing
+  db.prepare(`UPDATE users SET active_profile = ?, updated_at = ? WHERE id = ?`).run(profile, nowIso(), userId)
+  const user = getUserById(db, userId)
+  if (!user) throw new Error('User not found.')
+  return user
+}
+
 export function deleteUser(db: DatabaseSync, userId: string): void {
   deleteSessionsForUser(db, userId)
   db.prepare(`DELETE FROM admin_audit_log WHERE actor_user_id = ? OR target_user_id = ?`).run(userId, userId)
@@ -310,5 +326,6 @@ export function toPublicUser(user: User) {
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
     lastLoginAt: user.lastLoginAt,
+    activeProfile: user.activeProfile,
   }
 }

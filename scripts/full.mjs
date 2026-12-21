@@ -1,11 +1,23 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const mode = process.argv[2] === 'start' ? 'start' : 'dev'
+
+if (mode === 'start' && process.argv.length > 4) {
+  console.error('Usage: npm run start:full -- [persistent-data-directory]')
+  process.exit(1)
+}
+
+const dataDirArg = mode === 'start' ? process.argv[3] : undefined
+if (dataDirArg !== undefined && !dataDirArg.trim()) {
+  console.error('Persistent data directory cannot be empty.')
+  process.exit(1)
+}
+const cliDataDir = dataDirArg ? resolve(dataDirArg) : undefined
 
 const DEV_UI_ORIGIN = 'http://127.0.0.1:5173'
 const DEFAULT_API_PORT = 8787
@@ -188,7 +200,10 @@ async function runProduction() {
     const { createPaynoteHandler } = await import('../server/src/index.ts')
     const { createStaticHandler } = await import('./serve.mjs')
 
-    const opened = createPaynoteHandler({ port })
+    const opened = createPaynoteHandler({
+      port,
+      db: cliDataDir ? { dataDir: cliDataDir } : undefined,
+    })
     db = opened.db
     const apiHandler = opened.handler
     const serveStatic = createStaticHandler()

@@ -32,6 +32,23 @@ function totalSize(file: string): number {
   return total
 }
 
+function withEnv(overrides: Record<string, string | undefined>, fn: () => void): void {
+  const saved = new Map<string, string | undefined>()
+  for (const [key, value] of Object.entries(overrides)) {
+    saved.set(key, process.env[key])
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+  try {
+    fn()
+  } finally {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+}
+
 function runWorker(workerPath: string, dataDir: string): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, ['--experimental-strip-types', workerPath, dataDir], {
@@ -47,6 +64,32 @@ function runWorker(workerPath: string, dataDir: string): Promise<{ code: number;
 }
 
 describe('persistent database deployment safety', () => {
+  it('uses absolute project-local ./data by default', () => {
+    withEnv({ PAYNOTE_DATA_DIR: undefined, PAYNOTE_DB_PATH: undefined }, () => {
+      const paths = resolveDataPaths()
+      assert.equal(paths.dataDir, path.resolve('./data'))
+      assert.ok(path.isAbsolute(paths.dbPath))
+      assert.equal(path.isAbsolute(path.relative(paths.dataDir, paths.dbPath)), false)
+      assert.equal(path.relative(paths.dataDir, paths.dbPath).startsWith('..'), false)
+      assert.equal(paths.markerPath, path.join(paths.dataDir, '.initialized'))
+      assert.ok(path.isAbsolute(paths.markerPath))
+    })
+  })
+
+  it('explicit data dir overrides PAYNOTE_DATA_DIR and resolves to absolute', () => {
+    const dir = mkTmp()
+    const envDir = path.join(dir, 'from-env')
+    const cliDir = path.join(dir, 'from-cli')
+    withEnv({ PAYNOTE_DATA_DIR: envDir, PAYNOTE_DB_PATH: undefined }, () => {
+      const paths = resolveDataPaths({ dataDir: cliDir })
+      assert.equal(paths.dataDir, cliDir)
+      assert.equal(paths.dbPath, path.join(cliDir, 'database', 'paynote.sqlite'))
+      assert.ok(path.isAbsolute(paths.dataDir))
+      assert.ok(path.isAbsolute(paths.dbPath))
+      assert.notEqual(paths.dataDir, envDir)
+    })
+  })
+
   it('first startup creates persistent db and marker; second startup reuses same db', () => {
     const dataDir = mkTmp()
     const first = openServerDb({ dataDir })
@@ -145,6 +188,10 @@ describe('persistent database deployment safety', () => {
     const custom = path.join(mkTmp(), 'volume', 'paynote')
     const opened = openServerDb({ dataDir: custom })
     assert.equal(opened.path, path.join(custom, 'database', 'paynote.sqlite'))
+    assert.ok(path.isAbsolute(opened.path))
+    assert.ok(path.isAbsolute(opened.dataDir))
+    assert.ok(path.isAbsolute(opened.uploadsDir))
+    assert.ok(path.isAbsolute(opened.backupsDir))
     assert.ok(fs.existsSync(path.join(custom, 'uploads')))
     assert.ok(fs.existsSync(path.join(custom, 'backups')))
     opened.db.close()

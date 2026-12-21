@@ -1,11 +1,9 @@
 import { existsSync, rmSync, statSync } from 'node:fs'
-import { extname, parse, resolve, join } from 'node:path'
+import { extname, parse, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
+import { resolveDataPaths } from '../server/src/db.ts'
 
-const DEFAULT_DATA_DIR = './data'
-const DEFAULT_DB_PATH = join(DEFAULT_DATA_DIR, 'database', 'paynote.sqlite')
-const LEGACY_DB_PATH = join(DEFAULT_DATA_DIR, 'paynote.sqlite')
 const DEFAULT_PORT = 8787
 const SIDECAR_SUFFIXES = ['-wal', '-shm', '-journal']
 const DB_EXTENSIONS = new Set(['.db', '.sqlite', '.sqlite3'])
@@ -20,26 +18,25 @@ function configuredPorts() {
   return [...new Set(values.map((value) => toPort(value, DEFAULT_PORT)))]
 }
 
-function configuredDbPath() {
+function configuredDbPath(dataDirArg) {
   if (process.env.PAYNOTE_DB_PATH) return resolve(process.env.PAYNOTE_DB_PATH)
-  const dataDir = resolve(process.env.PAYNOTE_DATA_DIR ?? DEFAULT_DATA_DIR)
-  const preferred = resolve(join(dataDir, 'database', 'paynote.sqlite'))
-  const legacy = resolve(LEGACY_DB_PATH)
-  if (!process.env.PAYNOTE_DATA_DIR && existsSync(legacy) && !existsSync(preferred)) return legacy
-  return preferred
+  return resolveDataPaths({
+    dataDir: dataDirArg ? resolve(dataDirArg) : undefined,
+  }).dbPath
 }
 
-function databaseFiles(dbPath) {
-  const files = [dbPath, ...SIDECAR_SUFFIXES.map((suffix) => `${dbPath}${suffix}`)]
-  const dataDir = resolve(process.env.PAYNOTE_DATA_DIR ?? DEFAULT_DATA_DIR)
-  const extras = [
-    join(dataDir, '.initialized'),
-    join(dataDir, '.paynote-db.lock'),
+function databaseFiles(dbPath, dataDirArg) {
+  const paths = resolveDataPaths({
+    dbPath,
+    dataDir: dataDirArg ? resolve(dataDirArg) : undefined,
+  })
+  const files = [
+    paths.dbPath,
+    ...SIDECAR_SUFFIXES.map((suffix) => `${paths.dbPath}${suffix}`),
+    paths.markerPath,
+    paths.lockPath,
   ]
-  for (const file of extras) {
-    if (!files.includes(file)) files.push(file)
-  }
-  return files
+  return [...new Set(files)]
 }
 
 function assertSafePath(dbPath) {
@@ -137,18 +134,26 @@ function deleteFiles(files) {
 }
 
 async function main() {
-  const args = new Set(process.argv.slice(2))
+  const args = process.argv.slice(2)
   const known = new Set(['--yes', '-y', '--dry-run'])
-  const unknown = [...args].filter((arg) => !known.has(arg))
+  const positionals = args.filter((arg) => !arg.startsWith('--'))
+  const unknown = args.filter((arg) => arg.startsWith('--') && !known.has(arg))
 
   if (unknown.length > 0) {
     throw new Error(`Unknown option: ${unknown[0]}`)
   }
+  if (positionals.length > 1) {
+    throw new Error('Usage: npm run db:reset -- [persistent-data-directory] [--dry-run] [--yes]')
+  }
+  const dataDirArg = positionals[0]
+  if (dataDirArg !== undefined && !dataDirArg.trim()) {
+    throw new Error('Persistent data directory cannot be empty.')
+  }
 
-  const yes = args.has('--yes') || args.has('-y')
-  const dryRun = args.has('--dry-run')
-  const dbPath = configuredDbPath()
-  const files = databaseFiles(dbPath)
+  const yes = args.includes('--yes') || args.includes('-y')
+  const dryRun = args.includes('--dry-run')
+  const dbPath = configuredDbPath(dataDirArg)
+  const files = databaseFiles(dbPath, dataDirArg)
 
   assertSafePath(dbPath)
   await assertServerStopped()

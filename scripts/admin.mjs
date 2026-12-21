@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { resolve } from 'node:path'
 import { openServerDb } from '../server/src/db.ts'
 import { countAdmins, createUser, getUserByEmail, validateEmail, validatePassword } from '../server/src/auth.ts'
 import { logAdminAction } from '../server/src/admin.ts'
@@ -18,6 +19,14 @@ async function main() {
   const nameArg = arg('name')
   const passwordArg = arg('password')
   const force = process.argv.includes('--force')
+  const positionals = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+  if (positionals.length > 1) {
+    throw new Error('Usage: npm run admin:bootstrap -- [persistent-data-directory] [--email=...] [--password=...] [--name=...] [--force]')
+  }
+  const dataDirArg = positionals[0]
+  if (dataDirArg !== undefined && !dataDirArg.trim()) {
+    throw new Error('Persistent data directory cannot be empty.')
+  }
 
   const email = validateEmail(emailArg || process.env.PAYNOTE_ADMIN_EMAIL || 'admin@paynote.local')
   const name = nameArg || process.env.PAYNOTE_ADMIN_NAME || 'Admin'
@@ -25,7 +34,7 @@ async function main() {
   const password = passwordArg || generatePassword()
   validatePassword(password)
 
-  const { db, path } = openServerDb()
+  const { db, path } = openServerDb(dataDirArg ? { dataDir: resolve(dataDirArg) } : undefined)
   try {
     const existing = getUserByEmail(db, email)
     if (existing) {

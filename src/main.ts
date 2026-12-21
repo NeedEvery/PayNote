@@ -40,6 +40,7 @@ const shareToken = readReceiptShareToken(location.href)
 
 if (verificationToken) {
   setWorkspaceVisible(document, false)
+  clearVerificationUrl(window)
   void openReceiptVerification(document, verificationToken)
 } else if (shareToken) {
   markSharedReceiptNoIndex(document)
@@ -71,6 +72,16 @@ function isRecoverableLocalDatabaseError(error: unknown): boolean {
     error instanceof DbError &&
     (error.code === 'DB_UNSUPPORTED' || error.code === 'DB_CORRUPT')
   )
+}
+
+function clearVerificationUrl(view: Window): void {
+  const url = new URL(view.location.href)
+  const hash = url.hash.replace(/^#/, '')
+  if (!hash.startsWith('/verify?')) return
+
+  url.hash = '#/verify'
+  if (url.toString() === view.location.href) return
+  view.history.replaceState(view.history.state, '', url.toString())
 }
 
 function showWorkspaceUnavailable(root: Document, error: unknown): void {

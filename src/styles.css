@@ -4659,7 +4659,7 @@ button {
 @media print {
   @page {
     size: A4;
-    margin: 14mm;
+    margin: 14mm 14mm 6mm;
   }
 
   html,
@@ -4727,6 +4727,11 @@ button {
 
   .receipt-sheet-signature-row {
     margin-top: 8mm;
+    margin-bottom: 12mm;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
   }
 
   .receipt-sheet-signature-image {
@@ -4734,9 +4739,13 @@ button {
   }
 
   .receipt-sheet-footer {
-    position: static;
-    margin: 6mm 0 0;
+    margin: 8mm 0 0.5rem;
     background: #fff;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    text-align: center;
   }
 
   .receipt-sheet-table thead {

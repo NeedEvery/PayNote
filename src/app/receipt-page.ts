@@ -674,6 +674,11 @@ export function createReceiptPage(
       verificationConfig?.verificationEnabled && verificationConfig.publicAppUrl,
     )
     elements.verificationControl.hidden = !enabled
+    elements.verificationControl.dataset.state = receipt.status === 'draft'
+      ? 'draft'
+      : receipt.publiclyVisible
+        ? 'enabled'
+        : 'private'
     elements.verificationToggle.checked = receipt.publiclyVisible === true
     elements.verificationToggle.disabled = receipt.status === 'draft'
     elements.verificationState.textContent = receipt.status === 'draft'

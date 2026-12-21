@@ -182,6 +182,21 @@ export function renderReceiptSheet(
   const paymentPeriod =
     printable.details.find((detail) => detail.label.toLowerCase() === 'payment period')?.value?.trim() ?? ''
 
+  const extraParticulars: Array<{ label: string; value: string }> = []
+  const seenParticularLabels = new Set<string>()
+  if (printable.propertyName) {
+    extraParticulars.push({ label: 'Property', value: propertyLabel(printable).trim() })
+    seenParticularLabels.add('property')
+  }
+  for (const detail of printable.details) {
+    const label = detail.label.trim()
+    const value = detail.value.trim()
+    const key = label.toLowerCase()
+    if (!label || !value || key === 'payment period' || seenParticularLabels.has(key)) continue
+    seenParticularLabels.add(key)
+    extraParticulars.push({ label, value })
+  }
+
   function rentPeriodLabel(): string {
     const billing = printable.rentBilling
     if (!billing) {
@@ -210,17 +225,19 @@ export function renderReceiptSheet(
         return [
           { label: rentPeriodLabel(), value: formatCurrency(billing.grossPaise) },
           { label: tdsLabel, value: taxPaise > 0 ? formatCurrency(taxPaise) : '' },
+          { label: `Net ${RECEIPT_AMOUNT_LABELS[direction]}`, value: formatCurrency(printable.totalPaise) },
+          ...extraParticulars,
           { label: 'Payment Mode', value: printable.paymentMethod.trim() },
           { label: printable.referenceLabel || 'Reference No.', value: printable.referenceNumber.trim() },
           { label: 'Outstanding', value: printable.outstandingPaise > 0 ? formatCurrency(printable.outstandingPaise) : '' },
           { label: 'Payment Period', value: paymentPeriod },
           { label: 'Amount in Words', value: printable.amountWords.trim() },
-          { label: `Net ${RECEIPT_AMOUNT_LABELS[direction]}`, value: formatCurrency(printable.totalPaise) },
         ]
       })()
     : [
         { label: RECEIPT_AMOUNT_LABELS[direction], value: formatCurrency(printable.totalPaise) },
         { label: 'Amount in Words', value: printable.amountWords.trim() },
+        ...extraParticulars,
         { label: 'Payment Mode', value: printable.paymentMethod.trim() },
         { label: printable.referenceLabel || 'Reference No.', value: printable.referenceNumber.trim() },
         { label: 'Payment Period', value: paymentPeriod },
@@ -230,7 +247,7 @@ export function renderReceiptSheet(
         },
       ]
 
-  for (const item of particulars.filter((item) => item.value).slice(0, 6)) {
+  for (const item of particulars.filter((item) => item.value).slice(0, 5)) {
     appendPaymentRow(item.label, item.value)
   }
 

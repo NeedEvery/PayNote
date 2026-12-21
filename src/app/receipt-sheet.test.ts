@@ -2,6 +2,7 @@ import { describe, expect, it } from '@guchho/test'
 
 import type { Receipt } from '../db/types.ts'
 import { buildPrintableReceipt, type PrintableReceipt } from '../domain/print.ts'
+import { RECEIPT_CATEGORIES } from '../domain/receipt-categories.ts'
 import { FakeDocument, FakeElement, FakeWindow } from '../test/fake-dom.ts'
 
 import { renderReceiptSheet } from './receipt-sheet.ts'
@@ -44,8 +45,42 @@ function printable(): PrintableReceipt {
   }
 }
 
+function receipt(overrides: Partial<Receipt> = {}): Receipt {
+  return {
+    id: 'receipt-test',
+    receiptNumber: 'PN-2026-0001',
+    receiptType: 'other',
+    customerId: null,
+    customerName: 'Asha Rao',
+    propertyId: null,
+    propertyName: null,
+    receiptDate: '2026-12-01',
+    paymentPeriod: null,
+    amountPaise: 100000,
+    paymentMethod: '',
+    status: 'paid',
+    direction: 'received',
+    paidPaise: 100000,
+    outstandingPaise: 0,
+    payments: [],
+    referenceNumber: null,
+    description: null,
+    notes: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    details: [],
+    items: [],
+    ...overrides,
+  }
+}
+
 function collectText(element: FakeElement): string {
   return [element.textContent, ...element.children.map(collectText)].join(' ')
+}
+
+function findAllByClass(root: FakeElement, name: string): FakeElement[] {
+  const matches = root.className.split(/\s+/).includes(name) ? [root] : []
+  return [...matches, ...root.children.flatMap((child) => findAllByClass(child, name))]
 }
 
 function findByClass(root: FakeElement, name: string): FakeElement | null {
@@ -335,9 +370,14 @@ describe('receipt sheet', () => {
     const labels = rows.map((row) => row.children[0]?.textContent)
     const tableText = collectText(paymentTable(sheet))
 
-    expect(labels).toEqual(['Amount Received', 'Amount in Words', 'Payment Mode'])
+    expect(labels).toEqual([
+      'Amount Received',
+      'Amount in Words',
+      'Property',
+      'Payment Mode',
+    ])
+    expect(tableText).toContain('Main Shop')
     expect(tableText).not.toContain('Category')
-    expect(tableText).not.toContain('Property')
     expect(tableText).not.toContain('Monthly Rent')
     expect(tableText).not.toContain('Outstanding')
   })
@@ -358,14 +398,16 @@ describe('receipt sheet', () => {
     const labels = rows.map((row) => row.children[0]?.textContent)
     const text = collectText(paymentTable(sheet))
 
-    expect(rows).toHaveLength(5)
+    expect(rows).toHaveLength(6)
     expect(labels).toEqual([
       'Amount Received',
       'Amount in Words',
+      'Property',
       'Work description',
       'Due date',
       'Payment Mode',
     ])
+    expect(text).toContain('Main Shop (Retail)')
     expect(text).toContain('Leaking tap repair')
     expect(text).toContain('2026-12-31')
   })
@@ -390,8 +432,9 @@ describe('receipt sheet', () => {
       'Detail 2',
       'Detail 3',
       'Detail 4',
-      'Detail 5',
+      'Payment Mode',
     ])
+    expect(text).not.toContain('Detail 5')
     expect(text).not.toContain('Detail 6')
   })
 
@@ -423,5 +466,236 @@ describe('receipt sheet', () => {
     expect(text).toContain('Received From')
     expect(text).toContain('42 River Lane · 9876543210 · asha@example.com')
     expect(text).toContain('Asha Traders')
+  })
+
+  it('maps and renders populated fields for every receipt category', () => {
+    const business = { name: '', address: '', phone: '', email: '', logo: '' }
+
+    for (const category of RECEIPT_CATEGORIES) {
+      const details = category.fields.map((field, index) => ({
+        fieldKey: field.key,
+        fieldValue: `value-${index + 1}`,
+      }))
+      const sheet = renderReceiptSheet(
+        new FakeDocument(new FakeWindow()) as unknown as Document,
+        buildPrintableReceipt(
+          receipt({
+            receiptType: category.value,
+            propertyName: 'Main Shop',
+            details,
+          }),
+          business,
+        ),
+      ) as unknown as FakeElement
+      const rows = paymentTable(sheet).children[1]?.children ?? []
+      const labels = rows.map((row) => row.children[0]?.textContent)
+      const text = collectText(paymentTable(sheet))
+
+      expect(labels).toEqual([
+        'Amount Received',
+        'Amount in Words',
+        'Property',
+        ...category.fields.map((field) => field.label),
+      ])
+      expect(rows.length <= 7).toBe(true)
+
+      for (const detail of details) {
+        expect(text).toContain(detail.fieldValue)
+      }
+    }
+  })
+
+  it('renders distinct service and payment periods from saved receipt data', () => {
+    const sheet = renderReceiptSheet(
+      new FakeDocument(new FakeWindow()) as unknown as Document,
+      buildPrintableReceipt(
+        receipt({
+          receiptType: 'service',
+          paymentPeriod: 'April 2026',
+          details: [{ fieldKey: 'servicePeriod', fieldValue: 'Q1 2026' }],
+        }),
+        { name: '', address: '', phone: '', email: '', logo: '' },
+      ),
+    ) as unknown as FakeElement
+    const rows = paymentTable(sheet).children[1]?.children ?? []
+    const labels = rows.map((row) => row.children[0]?.textContent)
+
+    expect(labels).toEqual([
+      'Amount Received',
+      'Amount in Words',
+      'Service period',
+      'Payment Period',
+    ])
+  })
+
+  it('prioritizes essential rent payment rows over extra rent fields', () => {
+    const document = new FakeDocument(new FakeWindow())
+    const sheet = renderReceiptSheet(
+      document as unknown as Document,
+      {
+        ...printable(),
+        propertyName: 'Main Shop',
+        paymentMethod: 'Bank Transfer',
+        referenceLabel: 'UTR No.',
+        referenceNumber: 'UTR123',
+        outstandingPaise: 50000,
+        totalPaise: 3870000,
+        details: [
+          { label: 'Due date', value: '2026-12-31' },
+          { label: 'Payment period', value: 'December 2026' },
+        ],
+        rentBilling: {
+          monthlyPaise: 4300000,
+          billingPeriod: 'Monthly',
+          billingMonths: 1,
+          grossPaise: 4300000,
+          ratePercent: 10,
+          tdsPaise: 430000,
+          netPaise: 3870000,
+        },
+      },
+    ) as unknown as FakeElement
+    const rows = paymentTable(sheet).children[1]?.children ?? []
+    const labels = rows.map((row) => row.children[0]?.textContent)
+    const text = collectText(paymentTable(sheet))
+
+    expect(labels).toEqual([
+      'Monthly Rent',
+      'TDS Deducted @ 10%',
+      'Net Amount Received',
+      'Payment Mode',
+      'UTR No.',
+      'Outstanding',
+      'Amount in Words',
+    ])
+    expect(text).toContain('UTR123')
+    expect(text).not.toContain('Due date')
+    expect(text).not.toContain('Property')
+    expect(text).not.toContain('Payment Period')
+  })
+
+  it('prioritizes essential non-rent payment rows over category details', () => {
+    const document = new FakeDocument(new FakeWindow())
+    const sheet = renderReceiptSheet(
+      document as unknown as Document,
+      {
+        ...printable(),
+        propertyName: 'Main Shop',
+        paymentMethod: 'UPI',
+        referenceLabel: 'UTR No.',
+        referenceNumber: 'UTR123',
+        outstandingPaise: 50000,
+        details: [
+          ...Array.from({ length: 8 }, (_, index) => ({
+            label: `Detail ${index + 1}`,
+            value: `Value ${index + 1}`,
+          })),
+          { label: 'Payment period', value: 'December 2026' },
+        ],
+      },
+    ) as unknown as FakeElement
+    const rows = paymentTable(sheet).children[1]?.children ?? []
+    const labels = rows.map((row) => row.children[0]?.textContent)
+    const text = collectText(paymentTable(sheet))
+
+    expect(labels).toEqual([
+      'Amount Received',
+      'Amount in Words',
+      'Property',
+      'Payment Mode',
+      'UTR No.',
+      'Payment Period',
+      'Outstanding',
+    ])
+    expect(text).toContain('December 2026')
+    expect(text).not.toContain('Detail 1')
+  })
+
+  it('removes empty and duplicate particular labels', () => {
+    const document = new FakeDocument(new FakeWindow())
+    const sheet = renderReceiptSheet(
+      document as unknown as Document,
+      {
+        ...printable(),
+        paymentMethod: '',
+        details: [
+          { label: 'Due date', value: '   ' },
+          { label: 'Work description', value: ' Repair ' },
+          { label: 'work description', value: 'Duplicate repair' },
+          { label: 'Meter number', value: ' M-1 ' },
+        ],
+      },
+    ) as unknown as FakeElement
+    const rows = paymentTable(sheet).children[1]?.children ?? []
+    const labels = rows.map((row) => row.children[0]?.textContent)
+    const text = collectText(paymentTable(sheet))
+
+    expect(labels).toEqual([
+      'Amount Received',
+      'Amount in Words',
+      'Work description',
+      'Meter number',
+    ])
+    expect(text).toContain('Repair')
+    expect(text).toContain('M-1')
+    expect(text).not.toContain('Duplicate repair')
+  })
+
+  it('keeps line items intact when particulars overflow', () => {
+    const document = new FakeDocument(new FakeWindow())
+    const sheet = renderReceiptSheet(
+      document as unknown as Document,
+      {
+        ...printable(),
+        details: Array.from({ length: 8 }, (_, index) => ({
+          label: `Detail ${index + 1}`,
+          value: `Value ${index + 1}`,
+        })),
+        items: [
+          {
+            description: 'Rent',
+            quantity: 1,
+            ratePaise: 100000,
+            discountPaise: 0,
+            lineTotalPaise: 100000,
+          },
+          {
+            description: 'Parking',
+            quantity: 2,
+            ratePaise: 5000,
+            discountPaise: 0,
+            lineTotalPaise: 10000,
+          },
+        ],
+      },
+    ) as unknown as FakeElement
+    const particulars = paymentTable(sheet).children[1]?.children ?? []
+    const itemsTable = findAllByClass(sheet, 'receipt-sheet-items-table')[0]
+    const itemRows = itemsTable?.children[1]?.children ?? []
+
+    expect(particulars).toHaveLength(7)
+    expect(itemRows).toHaveLength(2)
+    expect(collectText(itemsTable as unknown as FakeElement)).toContain('Parking')
+  })
+
+  it('keeps paid-direction amount labels under the seven-row cap', () => {
+    const document = new FakeDocument(new FakeWindow())
+    const sheet = renderReceiptSheet(
+      document as unknown as Document,
+      {
+        ...printable(),
+        direction: 'paid',
+        directionLabel: 'Money Paid',
+        details: Array.from({ length: 8 }, (_, index) => ({
+          label: `Detail ${index + 1}`,
+          value: `Value ${index + 1}`,
+        })),
+      },
+    ) as unknown as FakeElement
+    const rows = paymentTable(sheet).children[1]?.children ?? []
+    const labels = rows.map((row) => row.children[0]?.textContent)
+
+    expect(labels[0]).toBe('Amount Paid')
+    expect(rows).toHaveLength(7)
   })
 })

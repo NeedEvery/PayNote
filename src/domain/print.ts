@@ -128,18 +128,33 @@ export function buildPrintableReceipt(
       discountPaise: item.discountPaise,
     })),
   )
-  const details = receipt.details
-    .filter((detail) => !isInternalDetailKey(receipt.receiptType, detail.fieldKey))
-    .map((detail) => ({
-      label: detailFieldLabel(receipt.receiptType, detail.fieldKey),
-      value:
-        detail.fieldKey === 'billingPeriod'
-          ? billingPeriodLabel(detail.fieldValue)
-          : detail.fieldValue,
-    }))
+  const details: Array<{ label: string; value: string }> = []
+  const seenDetailLabels = new Set<string>()
 
-  if (receipt.paymentPeriod && !details.some((detail) => detail.label.toLowerCase().includes('period'))) {
-    details.push({ label: 'Payment period', value: receipt.paymentPeriod })
+  for (const detail of receipt.details) {
+    if (isInternalDetailKey(receipt.receiptType, detail.fieldKey)) {
+      continue
+    }
+
+    const label = detailFieldLabel(receipt.receiptType, detail.fieldKey).trim()
+    const rawValue =
+      detail.fieldKey === 'billingPeriod'
+        ? billingPeriodLabel(detail.fieldValue)
+        : detail.fieldValue
+    const value = rawValue.trim()
+    const key = label.toLowerCase()
+
+    if (!label || !value || seenDetailLabels.has(key)) {
+      continue
+    }
+
+    seenDetailLabels.add(key)
+    details.push({ label, value })
+  }
+
+  const paymentPeriod = receipt.paymentPeriod?.trim() ?? ''
+  if (paymentPeriod && !seenDetailLabels.has('payment period')) {
+    details.push({ label: 'Payment period', value: paymentPeriod })
   }
 
   return {

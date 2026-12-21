@@ -2,6 +2,7 @@ import { describe, expect, it } from '@guchho/test'
 
 import type { Receipt } from '../db/types.ts'
 
+import { RECEIPT_CATEGORIES } from './receipt-categories.ts'
 import { buildPrintableReceipt } from './print.ts'
 import { businessProfileFromSettings, SETTING_KEYS } from './settings.ts'
 
@@ -213,5 +214,71 @@ describe('printable receipt', () => {
     expect(printable.subtotalPaise).toBe(125050)
     expect(printable.totalPaise).toBe(125050)
     expect(printable.details).toEqual([])
+  })
+
+  it('maps every configured receipt category detail field', () => {
+    const business = { name: '', address: '', phone: '', email: '', logo: '' }
+
+    for (const category of RECEIPT_CATEGORIES) {
+      const printable = buildPrintableReceipt(
+        makeReceipt({
+          receiptType: category.value,
+          paymentPeriod: null,
+          details: category.fields.map((field, index) => ({
+            fieldKey: field.key,
+            fieldValue: `value-${index + 1}`,
+          })),
+        }),
+        business,
+      )
+
+      expect(printable.details).toEqual(
+        category.fields.map((field, index) => ({
+          label: field.label,
+          value: `value-${index + 1}`,
+        })),
+      )
+    }
+  })
+
+  it('keeps payment period when another detail label contains period', () => {
+    const printable = buildPrintableReceipt(
+      makeReceipt({
+        receiptType: 'service',
+        paymentPeriod: 'April 2026',
+        details: [
+          { fieldKey: 'servicePeriod', fieldValue: 'Q1 2026' },
+          { fieldKey: 'serviceDescription', fieldValue: 'Consulting' },
+        ],
+      }),
+      { name: '', address: '', phone: '', email: '', logo: '' },
+    )
+
+    expect(printable.details).toEqual([
+      { label: 'Service period', value: 'Q1 2026' },
+      { label: 'Service description', value: 'Consulting' },
+      { label: 'Payment period', value: 'April 2026' },
+    ])
+  })
+
+  it('trims and deduplicates printable details by label', () => {
+    const printable = buildPrintableReceipt(
+      makeReceipt({
+        paymentPeriod: null,
+        details: [
+          { fieldKey: 'tenant', fieldValue: ' Asha Rao ' },
+          { fieldKey: 'tenant', fieldValue: 'Duplicate Tenant' },
+          { fieldKey: 'reference', fieldValue: ' REF-1 ' },
+          { fieldKey: 'Reference', fieldValue: 'REF-2' },
+          { fieldKey: 'blank', fieldValue: '   ' },
+        ],
+      }),
+      { name: '', address: '', phone: '', email: '', logo: '' },
+    )
+
+    expect(printable.details).toEqual([
+      { label: 'Tenant name', value: 'Asha Rao' },
+      { label: 'Reference', value: 'REF-1' },
+    ])
   })
 })

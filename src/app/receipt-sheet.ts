@@ -19,6 +19,16 @@ export interface ReceiptSheetOptions {
   footerMessage?: string
 }
 
+type ParticularCandidate = {
+  label: string
+  value: string
+  priority: number
+}
+
+type ParticularRow = ParticularCandidate & {
+  order: number
+}
+
 export function renderReceiptSheet(
   doc: Document,
   printable: PrintableReceipt,
@@ -182,16 +192,31 @@ export function renderReceiptSheet(
   const paymentPeriod =
     printable.details.find((detail) => detail.label.toLowerCase() === 'payment period')?.value?.trim() ?? ''
 
-  const extraParticulars: Array<{ label: string; value: string }> = []
-  const seenParticularLabels = new Set<string>()
+  const extraParticulars: ParticularCandidate[] = []
+  const seenExtraParticularLabels = new Set<string>()
+
+  function addExtraParticular(label: string, value: string, priority: number): void {
+    const normalizedLabel = label.trim()
+    const normalizedValue = value.trim()
+    const key = normalizedLabel.toLowerCase()
+
+    if (
+      !normalizedLabel ||
+      !normalizedValue ||
+      key === 'payment period' ||
+      seenExtraParticularLabels.has(key)
+    ) {
+      return
+    }
+
+    seenExtraParticularLabels.add(key)
+    extraParticulars.push({ label: normalizedLabel, value: normalizedValue, priority })
+  }
+
+  addExtraParticular('Property', propertyLabel(printable), 2)
 
   for (const detail of printable.details) {
-    const label = detail.label.trim()
-    const value = detail.value.trim()
-    const key = label.toLowerCase()
-    if (!label || !value || key === 'payment period' || seenParticularLabels.has(key)) continue
-    seenParticularLabels.add(key)
-    extraParticulars.push({ label, value })
+    addExtraParticular(detail.label, detail.value, 3)
   }
 
   function rentPeriodLabel(): string {
@@ -211,7 +236,7 @@ export function renderReceiptSheet(
     return billing.billingPeriod ? `${billing.billingPeriod} Rent` : 'Rent'
   }
 
-  const particulars: Array<{ label: string; value: string }> = printable.rentBilling
+  const candidateParticulars: ParticularCandidate[] = printable.rentBilling
     ? (() => {
         const billing = printable.rentBilling
         const taxPaise = billing.taxPaise ?? billing.tdsPaise
@@ -220,31 +245,32 @@ export function renderReceiptSheet(
         const rate = billing.ratePercent !== null ? ` @ ${formatTaxRate(billing.ratePercent)}%` : ''
         const tdsLabel = `${taxName} Deducted${rate}${section}`
         return [
-          { label: rentPeriodLabel(), value: formatCurrency(billing.grossPaise) },
-          { label: tdsLabel, value: taxPaise > 0 ? formatCurrency(taxPaise) : '' },
-          { label: `Net ${RECEIPT_AMOUNT_LABELS[direction]}`, value: formatCurrency(printable.totalPaise) },
+          { label: rentPeriodLabel(), value: formatCurrency(billing.grossPaise), priority: 0 },
+          { label: tdsLabel, value: taxPaise > 0 ? formatCurrency(taxPaise) : '', priority: 0 },
+          { label: `Net ${RECEIPT_AMOUNT_LABELS[direction]}`, value: formatCurrency(printable.totalPaise), priority: 0 },
           ...extraParticulars,
-          { label: 'Payment Mode', value: printable.paymentMethod.trim() },
-          { label: printable.referenceLabel || 'Reference No.', value: printable.referenceNumber.trim() },
-          { label: 'Outstanding', value: printable.outstandingPaise > 0 ? formatCurrency(printable.outstandingPaise) : '' },
-          { label: 'Payment Period', value: paymentPeriod },
-          { label: 'Amount in Words', value: printable.amountWords.trim() },
+          { label: 'Payment Mode', value: printable.paymentMethod.trim(), priority: 1 },
+          { label: printable.referenceLabel || 'Reference No.', value: printable.referenceNumber.trim(), priority: 1 },
+          { label: 'Outstanding', value: printable.outstandingPaise > 0 ? formatCurrency(printable.outstandingPaise) : '', priority: 1 },
+          { label: 'Payment Period', value: paymentPeriod, priority: 1 },
+          { label: 'Amount in Words', value: printable.amountWords.trim(), priority: 0 },
         ]
       })()
     : [
-        { label: RECEIPT_AMOUNT_LABELS[direction], value: formatCurrency(printable.totalPaise) },
-        { label: 'Amount in Words', value: printable.amountWords.trim() },
+        { label: RECEIPT_AMOUNT_LABELS[direction], value: formatCurrency(printable.totalPaise), priority: 0 },
+        { label: 'Amount in Words', value: printable.amountWords.trim(), priority: 0 },
         ...extraParticulars,
-        { label: 'Payment Mode', value: printable.paymentMethod.trim() },
-        { label: printable.referenceLabel || 'Reference No.', value: printable.referenceNumber.trim() },
-        { label: 'Payment Period', value: paymentPeriod },
+        { label: 'Payment Mode', value: printable.paymentMethod.trim(), priority: 1 },
+        { label: printable.referenceLabel || 'Reference No.', value: printable.referenceNumber.trim(), priority: 1 },
+        { label: 'Payment Period', value: paymentPeriod, priority: 1 },
         {
           label: 'Outstanding',
           value: printable.outstandingPaise > 0 ? formatCurrency(printable.outstandingPaise) : '',
+          priority: 1,
         },
       ]
 
-  for (const item of particulars.filter((item) => item.value).slice(0, 7)) {
+  for (const item of visibleParticulars(candidateParticulars)) {
     appendPaymentRow(item.label, item.value)
   }
 
@@ -390,6 +416,36 @@ export function renderReceiptSheet(
   sheet.append(footer)
 
   return sheet
+}
+
+function visibleParticulars(rows: ParticularCandidate[]): ParticularRow[] {
+  const selected: ParticularRow[] = []
+  const seenLabels = new Set<string>()
+  const ordered = rows
+    .map((row, order) => ({
+      label: row.label.trim(),
+      value: row.value.trim(),
+      priority: row.priority,
+      order,
+    }))
+    .sort((left, right) => left.priority - right.priority || left.order - right.order)
+
+  for (const row of ordered) {
+    const key = row.label.toLowerCase()
+
+    if (!row.label || !row.value || seenLabels.has(key)) {
+      continue
+    }
+
+    seenLabels.add(key)
+    selected.push(row)
+
+    if (selected.length === 7) {
+      break
+    }
+  }
+
+  return selected.sort((left, right) => left.order - right.order)
 }
 
 function propertyLabel(printable: PrintableReceipt): string {

@@ -184,10 +184,7 @@ export function renderReceiptSheet(
 
   const extraParticulars: Array<{ label: string; value: string }> = []
   const seenParticularLabels = new Set<string>()
-  if (printable.propertyName) {
-    extraParticulars.push({ label: 'Property', value: propertyLabel(printable).trim() })
-    seenParticularLabels.add('property')
-  }
+
   for (const detail of printable.details) {
     const label = detail.label.trim()
     const value = detail.value.trim()
@@ -247,7 +244,7 @@ export function renderReceiptSheet(
         },
       ]
 
-  for (const item of particulars.filter((item) => item.value).slice(0, 6)) {
+  for (const item of particulars.filter((item) => item.value).slice(0, 7)) {
     appendPaymentRow(item.label, item.value)
   }
 

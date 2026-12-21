@@ -247,7 +247,7 @@ export function renderReceiptSheet(
         },
       ]
 
-  for (const item of particulars.filter((item) => item.value).slice(0, 5)) {
+  for (const item of particulars.filter((item) => item.value).slice(0, 6)) {
     appendPaymentRow(item.label, item.value)
   }
 

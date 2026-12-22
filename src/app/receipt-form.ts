@@ -59,7 +59,6 @@ import {
 } from './form-dom.ts'
 import {
   ACCOUNTS_CHANGED_EVENT,
-  findAccountOptionByName,
   listAccountOptions,
   openAccountEditor,
   populateAccountSelect,
@@ -126,7 +125,6 @@ interface FormElements {
   paidNow: HTMLInputElement | null
   account: HTMLSelectElement | null
   accountNew: HTMLButtonElement | null
-  accountEdit: HTMLButtonElement | null
   paymentMethod: HTMLSelectElement
   referenceLabel: HTMLElement | null
   paymentPeriodField: HTMLElement | null
@@ -199,7 +197,6 @@ function queryElements(doc: Document): FormElements {
     paidNow: doc.querySelector<HTMLInputElement>('[data-receipt-input="paidNow"]'),
     account: doc.querySelector<HTMLSelectElement>('[data-receipt-input="account"]'),
     accountNew: doc.querySelector<HTMLButtonElement>('[data-receipt-account-new]'),
-    accountEdit: doc.querySelector<HTMLButtonElement>('[data-receipt-account-edit]'),
     paymentMethod: doc.querySelector<HTMLSelectElement>('[data-receipt-input="paymentMethod"]')!,
     referenceLabel: doc.querySelector<HTMLElement>('[data-receipt-reference-label]'),
     paymentPeriodField: doc.querySelector<HTMLElement>(
@@ -312,21 +309,12 @@ export function createReceiptForm(
   let taxRateTouched = false
   let accountOptions: AccountOption[] = []
 
-  function syncAccountEditButton() {
-    if (elements.accountEdit) {
-      elements.accountEdit.disabled = !findAccountOptionByName(accountOptions, elements.account?.value || '')
-    }
-  }
-
-  function handleAccountEditor(edit: boolean) {
-    const selected = edit && elements.account ? findAccountOptionByName(accountOptions, elements.account.value) : null
-    if (edit && !selected) return
+  function handleAccountEditor() {
     openAccountEditor({
-      accountId: selected?.id ?? null,
+      accountId: null,
       onSaved: (account) => {
         void refreshAccountOptions(true).then(() => {
           populateAccountSelect(elements.account, accountOptions, { selected: account.name, allowCustom: true })
-          syncAccountEditButton()
           markDirty()
         })
       },
@@ -342,7 +330,6 @@ export function createReceiptForm(
       }
     }
     populateAccountSelect(elements.account, accountOptions, { selected: elements.account?.value || 'Cash', allowCustom: true })
-    syncAccountEditButton()
   }
 
   function selectedPropertyType(values: ReceiptFormValues): string | null {
@@ -1085,7 +1072,6 @@ export function createReceiptForm(
     void refreshAccountOptions().then(() => {
       if (elements.account && (!elements.account.value || elements.account.value.toLowerCase() === 'cash')) {
         populateAccountSelect(elements.account, accountOptions, { selected: elements.account.value || 'Cash', allowCustom: true })
-        syncAccountEditButton()
       }
     })
     elements.panel.hidden = false
@@ -1172,7 +1158,6 @@ export function createReceiptForm(
     void refreshAccountOptions().then(() => {
       const current = elements.account?.value
       if (current) populateAccountSelect(elements.account, accountOptions, { selected: current, allowCustom: true })
-      syncAccountEditButton()
     })
     resetForm()
     editingId = receipt.id
@@ -1502,9 +1487,7 @@ export function createReceiptForm(
     element.addEventListener('change', handleFieldChange)
   }
 
-  elements.account?.addEventListener('change', syncAccountEditButton)
-  elements.accountNew?.addEventListener('click', () => { handleAccountEditor(false) })
-  elements.accountEdit?.addEventListener('click', () => { handleAccountEditor(true) })
+  elements.accountNew?.addEventListener('click', () => { handleAccountEditor() })
 
   elements.amount.addEventListener('input', updateTotals)
   elements.taxRule?.addEventListener('change', () => {

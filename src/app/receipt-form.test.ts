@@ -23,7 +23,6 @@ interface Fixture {
   }
   account: FakeElement
   accountNew: FakeElement
-  accountEdit: FakeElement
 }
 
 function createFixture(): Fixture {
@@ -67,8 +66,7 @@ function createFixture(): Fixture {
   addInput('paidNow', 'number')
   const account = addInput('account', 'text', 'cash')
   const accountNew = new FakeElement({ receiptAccountNew: '' })
-  const accountEdit = new FakeElement({ receiptAccountEdit: '' })
-  form.append(accountNew, accountEdit)
+  form.append(accountNew)
   addInput('referenceNumber')
   addInput('description')
   addInput('notes', 'textarea')
@@ -121,7 +119,6 @@ function createFixture(): Fixture {
     direction: { received, paid },
     account,
     accountNew,
-    accountEdit,
   }
 }
 
@@ -194,7 +191,7 @@ describe('dynamic receipt form', () => {
     expect(fixture.controller.totalPaise()).toBe(100000)
   })
 
-  it('opens the shared account editor from the New/Edit account buttons', () => {
+  it('opens the shared account editor from the New account button', () => {
     const fixture = createFixture()
     const requests: AccountEditorRequest[] = []
     registerAccountEditor({
@@ -204,16 +201,10 @@ describe('dynamic receipt form', () => {
     })
 
     try {
-      fixture.account.dispatch('change')
-      expect(fixture.accountEdit.disabled).toBe(true)
-
       fixture.accountNew.click()
       expect(requests).toHaveLength(1)
       expect(requests[0]?.accountId).toBeNull()
       expect(typeof requests[0]?.onSaved).toBe('function')
-
-      fixture.accountEdit.click()
-      expect(requests).toHaveLength(1)
     } finally {
       registerAccountEditor(null)
     }

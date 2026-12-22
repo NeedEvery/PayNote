@@ -581,7 +581,6 @@ describe('index.html shell', () => {
   it('declares inline account New/Edit controls in transaction forms', () => {
     for (const marker of [
       'data-receipt-account-new',
-      'data-receipt-account-edit',
       'data-receipt-payment-account-new',
       'data-receipt-payment-account-edit',
       'data-income-account-new',
@@ -591,5 +590,6 @@ describe('index.html shell', () => {
     ]) {
       expect(indexHtml).toContain(marker)
     }
+    expect(indexHtml).not.toContain('data-receipt-account-edit')
   })
 })

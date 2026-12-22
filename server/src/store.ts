@@ -1233,14 +1233,20 @@ export class ServerStore {
 
   deleteWorkspaceData(userId: string) {
     return this.db.transaction('IMMEDIATE', () => {
+      this.db.exec(`DELETE FROM utility_payments WHERE workspace_id=?`, [userId])
+      this.db.exec(`DELETE FROM utility_bills WHERE workspace_id=?`, [userId])
+      this.db.exec(`DELETE FROM utility_readings WHERE workspace_id=?`, [userId])
+      this.db.exec(`DELETE FROM utility_meters WHERE workspace_id=?`, [userId])
+      this.db.exec(`DELETE FROM utility_sequences WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM loan_payments WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM loans WHERE workspace_id=?`, [userId])
-      this.db.exec(`DELETE FROM transactions WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM receipt_payments WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=?)`, [userId])
       this.db.exec(`DELETE FROM receipt_items WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=?)`, [userId])
       this.db.exec(`DELETE FROM receipt_details WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=?)`, [userId])
       this.db.exec(`DELETE FROM receipts WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM receipt_sequences WHERE workspace_id=?`, [userId])
+      this.db.exec(`DELETE FROM transactions WHERE workspace_id=?`, [userId])
+      this.db.exec(`DELETE FROM accounts WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM customers WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM properties WHERE workspace_id=?`, [userId])
       this.db.exec(`DELETE FROM settings WHERE workspace_id=?`, [userId])
@@ -1250,14 +1256,20 @@ export class ServerStore {
 
   deleteAllData(ctx: StoreContext) {
     return this.db.transaction('IMMEDIATE', () => {
+      this.db.exec(`DELETE FROM utility_payments WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM utility_bills WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM utility_readings WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM utility_meters WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM utility_sequences WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM loan_payments WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM loans WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
-      this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM receipt_payments WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM receipt_items WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM receipt_details WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM receipts WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM receipt_sequences WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
+      this.db.exec(`DELETE FROM accounts WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM customers WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM properties WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
       this.db.exec(`DELETE FROM settings WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])

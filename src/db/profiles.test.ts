@@ -4,8 +4,10 @@ import initSqlite, {
 } from '@sqlite.org/sqlite-wasm'
 import { afterEach, beforeAll, describe, expect, it } from '@guchho/test'
 
+import { createAccount, listAccounts } from './accounts.ts'
 import { deleteAllData, exportBackup, restoreBackup } from './backup.ts'
 import { setDatabaseProfile } from './context.ts'
+import { createLoan, listLoans } from './loans.ts'
 import {
   createCustomer,
   deleteCustomer,
@@ -35,6 +37,7 @@ import {
 } from './receipts.ts'
 import { getReportSummary } from './reports.ts'
 import { getSetting, listSettings, setSetting } from './settings.ts'
+import { createTransaction, listTransactions } from './transactions.ts'
 
 let sqlite3: Sqlite3Static
 let db: Database
@@ -320,6 +323,19 @@ describe('profile-scoped data', () => {
       ],
     })
     setSetting(db, 'business.name', 'Asha Traders')
+    createAccount(db, { name: 'Main Bank', accountType: 'bank' })
+    createTransaction(db, {
+      kind: 'expense',
+      category: 'supplies',
+      account: 'Main Bank',
+      amountPaise: 10000,
+      transactionDate: '2026-05-02',
+    })
+    createLoan(db, {
+      direction: 'lent',
+      principalPaise: 50000,
+      startDate: '2026-05-03',
+    })
 
     setDatabaseProfile('individual')
     createCustomer(db, { fullName: 'Individual Only' })
@@ -330,6 +346,9 @@ describe('profile-scoped data', () => {
     expect(listCustomers(db).total).toBe(0)
     expect(listProperties(db).total).toBe(0)
     expect(listReceipts(db).total).toBe(0)
+    expect(listAccounts(db).total).toBe(0)
+    expect(listTransactions(db).total).toBe(0)
+    expect(listLoans(db).total).toBe(0)
     expect(getSetting(db, 'business.name')).toBe('')
     expect(listSettings(db).map((setting) => setting.key)).toEqual([
       'business.name',
@@ -342,6 +361,9 @@ describe('profile-scoped data', () => {
 
     setDatabaseProfile('individual')
     expect(listCustomers(db).total).toBe(0)
+    expect(listAccounts(db).total).toBe(0)
+    expect(listTransactions(db).total).toBe(0)
+    expect(listLoans(db).total).toBe(0)
     expect(getSetting(db, 'profile.type')).toBe('individual')
     expect(getSetting(db, 'receipt.prefix')).toBe('REC')
   })

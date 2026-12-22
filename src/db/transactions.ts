@@ -58,7 +58,7 @@ export function createTransaction(db: Database, input: TransactionInput): Transa
   const transactionDate=requireDate(input.transactionDate,'Date'); const category=requireText(input.category,'Category',80)
   const account = normalizeAccount(input.account)
   const counterpartyAccount = normalizeCounterpartyAccount(input.counterpartyAccount)
-  db.exec(`INSERT INTO transactions (id,profile,kind,category,account,counterparty_account,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, {bind:[id,profile,input.kind,category,account,counterpartyAccount,amountPaise,transactionDate,input.paymentMethod??'cash',optionalId(input.contactId,'Contact'),optionalId(input.propertyId,'Property'),null,null,input.description??null,input.notes??null,input.status??'active',now,now]})
+  db.exec(`INSERT INTO transactions (id,profile,kind,category,account,counterparty_account,amount_paise,transaction_date,payment_method,contact_id,property_id,receipt_id,loan_id,description,notes,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, {bind:[id,profile,input.kind,category,account,counterpartyAccount,amountPaise,transactionDate,input.paymentMethod??'cash',optionalId(input.contactId,'Contact'),optionalId(input.propertyId,'Property'),null,null,input.description??null,input.notes??null,input.status??'active',now,now]})
   return getTransaction(db,id)
 }
 export function updateTransaction(db: Database, id: string, input: TransactionInput): TransactionRecord {

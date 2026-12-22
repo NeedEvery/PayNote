@@ -289,6 +289,35 @@ describe('persistent database deployment safety', () => {
     for (const row of rows) assert.equal(Number(row.c), 1)
     opened.db.close()
   })
+
+  it('deleteAllData and deleteWorkspaceData remove accounts and all workspace records', () => {
+    const opened = openServerDb({ dataDir: mkTmp() })
+    const store = new ServerStore(opened.db, opened.path)
+    const ctx = { userId: 'owner-1', profile: 'business' } as const
+    store.init(ctx)
+
+    store.createAccount(ctx, { name: 'Main Bank', accountType: 'bank' })
+    store.createTransaction(ctx, { kind: 'expense', category: 'supplies', account: 'Main Bank', amountPaise: 10000, transactionDate: '2026-05-02' })
+    store.createLoan(ctx, { direction: 'lent', principalPaise: 50000, startDate: '2026-05-03' })
+
+    store.deleteAllData(ctx)
+    for (const table of ['accounts', 'transactions', 'loans', 'customers', 'properties', 'receipts', 'settings']) {
+      const row = opened.db.prepare(`SELECT COUNT(*) as c FROM ${table} WHERE workspace_id=? AND profile=?`).get(ctx.userId, ctx.profile) as { c: number }
+      if (table === 'settings') {
+        assert.ok(Number(row.c) > 0, `${table} should keep default settings`)
+      } else {
+        assert.equal(Number(row.c), 0, `${table} should be empty after deleteAllData`)
+      }
+    }
+
+    store.createAccount(ctx, { name: 'Main Bank', accountType: 'bank' })
+    store.deleteWorkspaceData(ctx.userId)
+    for (const table of ['accounts', 'transactions', 'loans', 'customers', 'properties', 'receipts', 'settings']) {
+      const row = opened.db.prepare(`SELECT COUNT(*) as c FROM ${table} WHERE workspace_id=?`).get(ctx.userId) as { c: number }
+      assert.equal(Number(row.c), 0, `${table} should be empty after deleteWorkspaceData`)
+    }
+    opened.db.close()
+  })
 })
 
 function spawnSyncClean(dir: string): number | null {

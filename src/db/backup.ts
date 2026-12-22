@@ -163,11 +163,20 @@ export function restoreBackup(
 
 export function deleteAllData(db: Database): null {
   return db.transaction('IMMEDIATE', () => {
+    db.exec('DELETE FROM utility_payments')
+    db.exec('DELETE FROM utility_bills')
+    db.exec('DELETE FROM utility_readings')
+    db.exec('DELETE FROM utility_meters')
+    db.exec('DELETE FROM utility_sequences')
+    db.exec('DELETE FROM loan_payments')
+    db.exec('DELETE FROM loans')
     db.exec('DELETE FROM receipt_payments')
     db.exec('DELETE FROM receipt_items')
     db.exec('DELETE FROM receipt_details')
     db.exec('DELETE FROM receipts')
     db.exec('DELETE FROM receipt_sequences')
+    db.exec('DELETE FROM transactions')
+    db.exec('DELETE FROM accounts')
     db.exec('DELETE FROM audit_logs')
     db.exec('DELETE FROM customers')
     db.exec('DELETE FROM properties')

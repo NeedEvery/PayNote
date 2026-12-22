@@ -19,6 +19,7 @@
     "server:test": "node --test --experimental-strip-types server/src/*.test.ts",
     "admin:bootstrap": "node --experimental-strip-types scripts/admin.mjs",
     "db:reset": "node scripts/db-reset.mjs",
+    "db:dedupe": "node scripts/dedupe-receipt-transactions.mjs",
     "typecheck": "tsc -b",
     "lint": "guchho lint && guchho lint --config guchho.lint.node.config.json",
     "test": "guchho test --pool=forks",

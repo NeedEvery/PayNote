@@ -1381,6 +1381,10 @@ export class ServerStore {
 
   private restoreReceiptPayments(ctx: StoreContext, receipt: any, now: string) {
     const receiptId = String(receipt.id)
+    this.db.exec(
+      `DELETE FROM transactions WHERE workspace_id=? AND profile=? AND (receipt_id=? OR id IN (SELECT transaction_id FROM receipt_payments WHERE workspace_id=? AND profile=? AND receipt_id=? AND transaction_id IS NOT NULL))`,
+      [ctx.userId, ctx.profile, receiptId, ctx.userId, ctx.profile, receiptId],
+    )
     this.db.exec(`DELETE FROM receipt_payments WHERE workspace_id=? AND profile=? AND receipt_id=?`, [ctx.userId, ctx.profile, receiptId])
     const status = normalizeReceiptStatus(receipt.status)
     const amountPaise = Math.max(0, Math.trunc(Number(receipt.amountPaise ?? 0)))
@@ -1441,6 +1445,7 @@ export class ServerStore {
         this.db.exec(`DELETE FROM receipt_payments WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
         this.db.exec(`DELETE FROM receipt_items WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
         this.db.exec(`DELETE FROM receipt_details WHERE receipt_id IN (SELECT id FROM receipts WHERE workspace_id=? AND profile=?)`, [ctx.userId, ctx.profile])
+        this.db.exec(`DELETE FROM transactions WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
         this.db.exec(`DELETE FROM receipts WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
         this.db.exec(`DELETE FROM receipt_sequences WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])
         this.db.exec(`DELETE FROM customers WHERE workspace_id=? AND profile=?`, [ctx.userId, ctx.profile])

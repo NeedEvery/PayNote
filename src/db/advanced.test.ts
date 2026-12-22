@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it } from '@guchho/test'
 
 import type { BackupFile } from '../domain/backup.ts'
 
+import { listAccounts, listAccountTransactions } from './accounts.ts'
 import { exportBackup, restoreBackup } from './backup.ts'
 import {
   createCustomer,
@@ -514,5 +515,35 @@ describe('backup repository', () => {
     expect(captureError(() => restoreBackup(db, backup, 'merge'))).toBeInstanceOf(
       Error,
     )
+  })
+
+  it('does not duplicate receipt transactions when restoring', () => {
+    openDatabase()
+    const customer = createCustomer(db, { fullName: 'Asha Rao' })
+    createReceipt(db, {
+      receiptType: 'rent',
+      customerId: customer.id,
+      receiptDate: '2026-11-01',
+      amountPaise: 100000,
+      paymentMethod: 'cash',
+      status: 'paid',
+    })
+
+    const beforeTransactions = db.selectValue('SELECT COUNT(*) FROM transactions')
+    const beforeAccounts = listAccounts(db)
+    const beforeHistory = listAccountTransactions(db, beforeAccounts.items[0]!.id)
+    const beforeIncome = beforeAccounts.items[0]?.incomePaise
+
+    const backup = exportBackup(db)
+
+    restoreBackup(db, backup, 'merge')
+    expect(db.selectValue('SELECT COUNT(*) FROM transactions')).toBe(beforeTransactions)
+    expect(listAccountTransactions(db, beforeAccounts.items[0]!.id).total).toBe(beforeHistory.total)
+    expect(listAccounts(db).items[0]?.incomePaise).toBe(beforeIncome)
+
+    restoreBackup(db, backup, 'replace')
+    expect(db.selectValue('SELECT COUNT(*) FROM transactions')).toBe(beforeTransactions)
+    expect(listAccountTransactions(db, beforeAccounts.items[0]!.id).total).toBe(beforeHistory.total)
+    expect(listAccounts(db).items[0]?.incomePaise).toBe(beforeIncome)
   })
 })

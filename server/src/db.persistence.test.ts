@@ -318,6 +318,41 @@ describe('persistent database deployment safety', () => {
     }
     opened.db.close()
   })
+
+  it('restoreBackup does not duplicate receipt transactions', () => {
+    const opened = openServerDb({ dataDir: mkTmp() })
+    const store = new ServerStore(opened.db, opened.path)
+    const ctx = { userId: 'owner-1', profile: 'business' } as const
+    store.init(ctx)
+
+    const cash = store.createAccount(ctx, { name: 'Cash', accountType: 'cash' })
+    store.createReceipt(ctx, {
+      receiptType: 'rent',
+      receiptDate: '2026-05-01',
+      amountPaise: 100000,
+      paymentMethod: 'cash',
+      status: 'paid',
+    })
+
+    const count = () => Number(
+      (opened.db.prepare('SELECT COUNT(*) as c FROM transactions WHERE workspace_id=? AND profile=?').get(ctx.userId, ctx.profile) as { c: number }).c,
+    )
+    const history = () => store.listAccountTransactions(ctx, cash.id) as { total: number; items: Array<{ id: string; amountPaise: number }> }
+    const before = count()
+    const beforeHistory = history()
+    const backup = store.exportBackup(ctx)
+
+    for (const mode of ['merge', 'replace'] as const) {
+      store.restoreBackup(ctx, backup, mode)
+      const after = history()
+      assert.equal(count(), before, `${mode} should not duplicate transactions`)
+      assert.equal(after.total, beforeHistory.total)
+      assert.equal(after.items.reduce((sum, row) => sum + Number(row.amountPaise), 0), 100000)
+      assert.equal(new Set(after.items.map((row) => row.id)).size, after.items.length)
+    }
+
+    opened.db.close()
+  })
 })
 
 function spawnSyncClean(dir: string): number | null {

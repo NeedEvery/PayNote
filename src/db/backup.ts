@@ -91,6 +91,22 @@ export function restoreBackup(
         bind: [profile],
       })
       db.exec({
+        sql: 'DELETE FROM receipt_items WHERE receipt_id IN (SELECT id FROM receipts WHERE profile = ?)',
+        bind: [profile],
+      })
+      db.exec({
+        sql: 'DELETE FROM receipt_details WHERE receipt_id IN (SELECT id FROM receipts WHERE profile = ?)',
+        bind: [profile],
+      })
+      db.exec({
+        sql: 'DELETE FROM transactions WHERE profile = ?',
+        bind: [profile],
+      })
+      db.exec({
+        sql: 'DELETE FROM receipt_sequences WHERE profile = ?',
+        bind: [profile],
+      })
+      db.exec({
         sql: 'DELETE FROM receipts WHERE profile = ?',
         bind: [profile],
       })
@@ -492,6 +508,12 @@ function insertReceipt(
     )
   }
 
+  db.exec(
+    `DELETE FROM transactions WHERE profile = ? AND (receipt_id = ? OR id IN (SELECT transaction_id FROM receipt_payments WHERE receipt_id = ? AND transaction_id IS NOT NULL))`,
+    {
+      bind: [profile, receipt.id, receipt.id],
+    },
+  )
   db.exec('DELETE FROM receipt_details WHERE receipt_id = ?', {
     bind: [receipt.id],
   })

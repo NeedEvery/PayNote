@@ -63,7 +63,10 @@ import {
   type ReceiptListController,
 } from './receipts.ts'
 import {
+  ACCOUNTS_CHANGED_EVENT,
+  findAccountOptionByName,
   listAccountOptions,
+  openAccountEditor,
   populateAccountSelect,
   type AccountOption,
 } from './account-options.ts'
@@ -119,6 +122,8 @@ interface PageElements {
   paymentAmount: HTMLInputElement | null
   paymentDate: HTMLInputElement | null
   paymentAccount: HTMLSelectElement | null
+  paymentAccountNew: HTMLButtonElement | null
+  paymentAccountEdit: HTMLButtonElement | null
   paymentReference: HTMLInputElement | null
   paymentError: HTMLElement | null
   paymentAdd: HTMLButtonElement | null
@@ -181,6 +186,8 @@ function queryElements(doc: Document): PageElements {
     paymentAmount: doc.querySelector<HTMLInputElement>('[data-receipt-payment-input="amount"]'),
     paymentDate: doc.querySelector<HTMLInputElement>('[data-receipt-payment-input="date"]'),
     paymentAccount: doc.querySelector<HTMLSelectElement>('[data-receipt-payment-input="account"]'),
+    paymentAccountNew: doc.querySelector<HTMLButtonElement>('[data-receipt-payment-account-new]'),
+    paymentAccountEdit: doc.querySelector<HTMLButtonElement>('[data-receipt-payment-account-edit]'),
     paymentReference: doc.querySelector<HTMLInputElement>('[data-receipt-payment-input="reference"]'),
     paymentError: doc.querySelector<HTMLElement>('[data-receipt-payment-error-message]'),
     paymentAdd: doc.querySelector<HTMLButtonElement>('[data-receipt-payment-add]'),
@@ -293,6 +300,26 @@ export function createReceiptPage(
   }
 
   let accountOptions: AccountOption[] = []
+  function syncPaymentAccountEditButton() {
+    if (elements.paymentAccountEdit) {
+      elements.paymentAccountEdit.disabled = !findAccountOptionByName(accountOptions, elements.paymentAccount?.value || '')
+    }
+  }
+
+  function handlePaymentAccountEditor(edit: boolean) {
+    const selected = edit && elements.paymentAccount ? findAccountOptionByName(accountOptions, elements.paymentAccount.value) : null
+    if (edit && !selected) return
+    openAccountEditor({
+      accountId: selected?.id ?? null,
+      onSaved: (account) => {
+        void refreshAccountOptions(true).then(() => {
+          populateAccountSelect(elements.paymentAccount, accountOptions, { selected: account.name, allowCustom: true })
+          syncPaymentAccountEditButton()
+        })
+      },
+    })
+  }
+
   async function refreshAccountOptions(force = false) {
     try {
       accountOptions = await listAccountOptions(force)
@@ -300,6 +327,7 @@ export function createReceiptPage(
       if (!accountOptions.length) accountOptions = [{ id: 'cash', name: 'Cash', accountType: 'cash', currentBalancePaise: 0 }]
     }
     populateAccountSelect(elements.paymentAccount, accountOptions, { selected: elements.paymentAccount?.value || 'Cash', allowCustom: true })
+    syncPaymentAccountEditButton()
   }
 
   const form: ReceiptFormController = createReceiptForm(doc, {
@@ -587,6 +615,7 @@ export function createReceiptPage(
     }
 
     populateAccountSelect(elements.paymentAccount, accountOptions, { selected: elements.paymentAccount?.value || 'Cash', allowCustom: true })
+    syncPaymentAccountEditButton()
 
     if (elements.paymentError) {
       elements.paymentError.hidden = true
@@ -945,6 +974,7 @@ export function createReceiptPage(
   function handleDataChanged() {
     void loadListOptions()
     void list.refresh()
+    void refreshAccountOptions(true)
   }
 
   function handleProfileChanged() {
@@ -1000,7 +1030,11 @@ export function createReceiptPage(
   elements.paymentForm?.addEventListener('submit', (event) => {
     void recordPayment(event)
   })
+  elements.paymentAccount?.addEventListener('change', syncPaymentAccountEditButton)
+  elements.paymentAccountNew?.addEventListener('click', () => { handlePaymentAccountEditor(false) })
+  elements.paymentAccountEdit?.addEventListener('click', () => { handlePaymentAccountEditor(true) })
   view?.addEventListener('hashchange', handleRouteChange)
+  view?.addEventListener(ACCOUNTS_CHANGED_EVENT, handleDataChanged)
   view?.addEventListener('paynote:data-changed', handleDataChanged)
   view?.addEventListener('paynote:profile-changed', handleProfileChanged)
   view?.addEventListener('paynote:open-receipt', handleOpenReceipt)
@@ -1018,6 +1052,7 @@ export function createReceiptPage(
       list.destroy()
       form.destroy()
       view?.removeEventListener('hashchange', handleRouteChange)
+      view?.removeEventListener(ACCOUNTS_CHANGED_EVENT, handleDataChanged)
       view?.removeEventListener('paynote:data-changed', handleDataChanged)
       view?.removeEventListener('paynote:profile-changed', handleProfileChanged)
       view?.removeEventListener('paynote:open-receipt', handleOpenReceipt)

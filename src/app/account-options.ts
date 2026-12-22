@@ -9,8 +9,40 @@ export interface AccountOption {
 
 export const ACCOUNTS_CHANGED_EVENT = 'paynote:accounts-changed'
 
+export interface AccountEditorRequest {
+  accountId?: string | null
+  onSaved?: (account: AccountOption) => void
+}
+
+export interface AccountEditor {
+  open(request?: AccountEditorRequest): void
+}
+
 let cached: AccountOption[] | null = null
 let inflight: Promise<AccountOption[]> | null = null
+let accountEditor: AccountEditor | null = null
+
+export function registerAccountEditor(editor: AccountEditor | null): void {
+  accountEditor = editor
+}
+
+export function openAccountEditor(request: AccountEditorRequest = {}): boolean {
+  if (!accountEditor) return false
+  accountEditor.open(request)
+  return true
+}
+
+export function toAccountOption(value: unknown): AccountOption {
+  return normalize(value)
+}
+
+export function findAccountOptionByName(
+  accounts: AccountOption[],
+  name: string,
+): AccountOption | undefined {
+  const target = name.trim().toLowerCase()
+  return accounts.find((account) => account.name.toLowerCase() === target)
+}
 
 function normalize(value: unknown): AccountOption {
   const row = (value ?? {}) as Record<string, unknown>

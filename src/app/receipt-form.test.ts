@@ -2,6 +2,7 @@ import { describe, expect, it } from '@guchho/test'
 
 import { FakeDocument, FakeElement, FakeWindow } from '../test/fake-dom.ts'
 
+import { registerAccountEditor, type AccountEditorRequest } from './account-options.ts'
 import { createReceiptForm, type ReceiptFormController } from './receipt-form.ts'
 
 interface Fixture {
@@ -20,6 +21,9 @@ interface Fixture {
     received: FakeElement
     paid: FakeElement
   }
+  account: FakeElement
+  accountNew: FakeElement
+  accountEdit: FakeElement
 }
 
 function createFixture(): Fixture {
@@ -61,7 +65,10 @@ function createFixture(): Fixture {
   addInput('receiptDate', 'date', '2026-11-03')
   addInput('paymentPeriod')
   addInput('paidNow', 'number')
-  addInput('account', 'text', 'cash')
+  const account = addInput('account', 'text', 'cash')
+  const accountNew = new FakeElement({ receiptAccountNew: '' })
+  const accountEdit = new FakeElement({ receiptAccountEdit: '' })
+  form.append(accountNew, accountEdit)
   addInput('referenceNumber')
   addInput('description')
   addInput('notes', 'textarea')
@@ -112,6 +119,9 @@ function createFixture(): Fixture {
     contactLabel,
     details,
     direction: { received, paid },
+    account,
+    accountNew,
+    accountEdit,
   }
 }
 
@@ -182,5 +192,30 @@ describe('dynamic receipt form', () => {
     fixture.billingPeriod.value = 'quarterly'
     fixture.amount.dispatch('input')
     expect(fixture.controller.totalPaise()).toBe(100000)
+  })
+
+  it('opens the shared account editor from the New/Edit account buttons', () => {
+    const fixture = createFixture()
+    const requests: AccountEditorRequest[] = []
+    registerAccountEditor({
+      open: (request = {}) => {
+        requests.push(request)
+      },
+    })
+
+    try {
+      fixture.account.dispatch('change')
+      expect(fixture.accountEdit.disabled).toBe(true)
+
+      fixture.accountNew.click()
+      expect(requests).toHaveLength(1)
+      expect(requests[0]?.accountId).toBeNull()
+      expect(typeof requests[0]?.onSaved).toBe('function')
+
+      fixture.accountEdit.click()
+      expect(requests).toHaveLength(1)
+    } finally {
+      registerAccountEditor(null)
+    }
   })
 })

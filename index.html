@@ -1002,12 +1002,28 @@
                         <span class="field-hint">Defaults to the full amount. Lower it to record a partial payment.</span>
                         <span class="field-error" data-receipt-field-error="paidNow" hidden></span>
                       </label>
-                      <label class="field">
+                      <div class="field">
                         <span class="field-label">Account</span>
-                        <select class="input" name="account" data-receipt-input="account"></select>
-                        <span class="field-hint">Choose a managed account. <a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></span>
+                        <div class="input-row">
+                          <select class="input" name="account" data-receipt-input="account"></select>
+                          <button
+                            class="button button-small button-secondary"
+                            type="button"
+                            data-receipt-account-new
+                          >
+                            New
+                          </button>
+                          <button
+                            class="button button-small button-secondary"
+                            type="button"
+                            data-receipt-account-edit
+                          >
+                            Edit
+                          </button>
+                        </div>
+                        <span class="field-hint">Choose a managed account, or add/edit one here. <a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></span>
                         <span class="field-error" data-receipt-field-error="account" hidden></span>
-                      </label>
+                      </div>
                     </div>
                   </div>
                   <label class="field" data-receipt-billing-field>
@@ -1262,11 +1278,27 @@
                         <input class="input" type="date" name="paymentDate" data-receipt-payment-input="date" />
                         <span class="field-error" data-receipt-payment-error="date" hidden></span>
                       </label>
-                      <label class="field">
+                      <div class="field">
                         <span class="field-label">Account</span>
-                        <select class="input" name="paymentAccount" data-receipt-payment-input="account"></select>
+                        <div class="input-row">
+                          <select class="input" name="paymentAccount" data-receipt-payment-input="account"></select>
+                          <button
+                            class="button button-small button-secondary"
+                            type="button"
+                            data-receipt-payment-account-new
+                          >
+                            New
+                          </button>
+                          <button
+                            class="button button-small button-secondary"
+                            type="button"
+                            data-receipt-payment-account-edit
+                          >
+                            Edit
+                          </button>
+                        </div>
                         <span class="field-hint"><a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></span>
-                      </label>
+                      </div>
                       <label class="field">
                         <span class="field-label">Reference</span>
                         <input class="input" type="text" maxlength="100" name="paymentReference" data-receipt-payment-input="reference" />
@@ -1548,7 +1580,7 @@
                     <label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-income-date><span class="field-error" data-income-field-error="transactionDate" hidden></span></label>
                     <label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required placeholder="e.g. Rent, Sale, Service" list="income-category-options"><span class="field-error" data-income-field-error="category" hidden></span></label>
                     <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"><span class="field-error" data-income-field-error="amount" hidden></span></label>
-                    <label class="field"><span class="field-label">Account</span><div class="finance-account-field"><select class="input" name="account" data-income-account></select><a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></div><span class="field-error" data-income-field-error="account" hidden></span></label>
+                    <div class="field"><span class="field-label">Account</span><div class="finance-account-field"><div class="input-row"><select class="input" name="account" data-income-account></select><button class="button button-small button-secondary" type="button" data-income-account-new>New</button><button class="button button-small button-secondary" type="button" data-income-account-edit>Edit</button></div><a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></div><span class="field-error" data-income-field-error="account" hidden></span></div>
                   </div>
                 </div>
                 <div class="finance-form-section">
@@ -1645,7 +1677,7 @@
                     <label class="field"><span class="field-label">Date</span><input class="input" name="transactionDate" type="date" required data-expense-date><span class="field-error" data-expense-field-error="transactionDate" hidden></span></label>
                     <label class="field"><span class="field-label">Category</span><input class="input" name="category" type="text" required placeholder="e.g. Utilities, Supplies" list="expense-category-options"><span class="field-error" data-expense-field-error="category" hidden></span></label>
                     <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"><span class="field-error" data-expense-field-error="amount" hidden></span></label>
-                    <label class="field"><span class="field-label">Account</span><div class="finance-account-field"><select class="input" name="account" data-expense-account></select><a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></div><span class="field-error" data-expense-field-error="account" hidden></span></label>
+                    <div class="field"><span class="field-label">Account</span><div class="finance-account-field"><div class="input-row"><select class="input" name="account" data-expense-account></select><button class="button button-small button-secondary" type="button" data-expense-account-new>New</button><button class="button button-small button-secondary" type="button" data-expense-account-edit>Edit</button></div><a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></div><span class="field-error" data-expense-field-error="account" hidden></span></div>
                   </div>
                 </div>
                 <div class="finance-form-section">

@@ -3,9 +3,13 @@ import { formatCurrency } from '../utils/format.ts'
 
 import {
   ACCOUNTS_CHANGED_EVENT,
+  findAccountOptionByName,
   listAccountOptions,
   notifyAccountsChanged,
+  openAccountEditor,
   populateAccountSelect,
+  registerAccountEditor,
+  toAccountOption,
   type AccountOption,
 } from './account-options.ts'
 import {
@@ -39,6 +43,8 @@ export function createTransactionsPage(document: Document, kind: Kind) {
   const categoryFilter = document.querySelector<HTMLInputElement>(`[data-${prefix}-category-filter]`)
   const accountFilter = document.querySelector<HTMLSelectElement>(`[data-${prefix}-account-filter]`)
   const accountInput = document.querySelector<HTMLSelectElement>(`[data-${prefix}-account]`)
+  const accountNewBtn = document.querySelector<HTMLButtonElement>(`[data-${prefix}-account-new]`)
+  const accountEditBtn = document.querySelector<HTMLButtonElement>(`[data-${prefix}-account-edit]`)
   const titleEl = document.querySelector<HTMLElement>(`[data-${prefix}-dialog-title]`)
   const totalEl = document.querySelector<HTMLElement>(`[data-${prefix}-total]`)
   const countEl = document.querySelector<HTMLElement>(`[data-${prefix}-count]`)
@@ -124,15 +130,40 @@ export function createTransactionsPage(document: Document, kind: Kind) {
     if (previewEl) previewEl.hidden = true
   }
 
+  function syncAccountEditButton() {
+    if (accountEditBtn) {
+      accountEditBtn.disabled = !findAccountOptionByName(accountOptions, accountInput?.value || '')
+    }
+  }
+
+  function selectSavedAccount(account: AccountOption) {
+    void loadAccountOptions(true).then(() => {
+      populateAccountSelect(accountInput, accountOptions, { selected: account.name, allowCustom: true })
+      syncAccountEditButton()
+      updatePreview()
+    })
+  }
+
+  function handleAccountEditor(edit: boolean) {
+    const selected = edit && accountInput ? findAccountOptionByName(accountOptions, accountInput.value) : null
+    if (edit && !selected) return
+    openAccountEditor({
+      accountId: selected?.id ?? null,
+      onSaved: selectSavedAccount,
+    })
+  }
+
   async function loadAccountOptions(force = false) {
     try {
       accountOptions = await listAccountOptions(force)
       populateAccountSelect(accountFilter, accountOptions, { includeEmpty: 'Any account', selected: accountFilter?.value || '', allowCustom: true })
       populateAccountSelect(accountInput, accountOptions, { selected: accountInput?.value || 'Cash', allowCustom: true })
+      syncAccountEditButton()
     } catch (e: any) {
       if (!accountOptions.length) {
         populateAccountSelect(accountFilter, [{ id: 'cash', name: 'Cash', accountType: 'cash', currentBalancePaise: 0 }], { includeEmpty: 'Any account', selected: accountFilter?.value || '' })
         populateAccountSelect(accountInput, [{ id: 'cash', name: 'Cash', accountType: 'cash', currentBalancePaise: 0 }], { selected: accountInput?.value || 'Cash' })
+        syncAccountEditButton()
       }
       showMessage(msg, e?.message || 'Could not load accounts.', true)
     }
@@ -203,6 +234,7 @@ export function createTransactionsPage(document: Document, kind: Kind) {
         ;(form.elements.namedItem('category') as HTMLInputElement).value = t.category
         ;(form.elements.namedItem('amount') as HTMLInputElement).value = (t.amountPaise/100).toFixed(2)
         populateAccountSelect(accountInput, accountOptions, { selected: t.account || 'Cash', allowCustom: true })
+        syncAccountEditButton()
         ;(form.elements.namedItem('paymentMethod') as HTMLSelectElement).value = t.paymentMethod || 'cash'
         ;(form.elements.namedItem('contactId') as HTMLSelectElement).value = t.contactId || ''
         ;(form.elements.namedItem('description') as HTMLInputElement).value = t.description || ''
@@ -263,6 +295,9 @@ export function createTransactionsPage(document: Document, kind: Kind) {
   searchInput?.addEventListener('input', ()=> { void refresh() })
   categoryFilter?.addEventListener('input', ()=> { void refresh() })
   accountFilter?.addEventListener('input', ()=> { void refresh() })
+  accountInput?.addEventListener('change', syncAccountEditButton)
+  accountNewBtn?.addEventListener('click', () => { handleAccountEditor(false) })
+  accountEditBtn?.addEventListener('click', () => { handleAccountEditor(true) })
   form.addEventListener('input', () => {
     clearFieldErrors()
     updatePreview()
@@ -409,6 +444,7 @@ export function createAccountsPage(document: Document) {
   let activeType = 'all'
   let accountSaving = false
   let transferSaving = false
+  let onAccountSaved: ((account: AccountOption) => void) | null = null
 
   function accountFieldErrorFor(name: string) {
     return accountFieldErrorEls.find((el) => el.dataset.accountFieldError === name) ?? null
@@ -498,6 +534,21 @@ export function createAccountsPage(document: Document) {
   }
   function syncTypeOptions(){ typeOptionEls.forEach((input)=>{ const option = input.closest('.account-type-option'); if(option) option.classList.toggle('is-selected', input.checked) }) }
   function openCreateDialog(){ editingId=null; setMode(false); formEl.reset(); clearAccountErrors(); if(typeOptionEls[0]) typeOptionEls[0].checked = true; syncTypeOptions(); if(currentPreviewEl) currentPreviewEl.hidden = true; hideMessage(formMsg); hideMessage(msg); openDialog(dlg); nameInput?.focus() }
+
+  async function openEditDialog(id: string) {
+    try {
+      const a = await (getDatabaseClient() as any).getAccount(id)
+      editingId = id; setMode(true); hideMessage(formMsg); hideMessage(msg); clearAccountErrors()
+      if (nameInput) nameInput.value = a.name || ''
+      typeOptionEls.forEach((input)=>{ input.checked = input.value === (a.accountType || 'cash') })
+      syncTypeOptions()
+      ;(formEl.elements.namedItem('openingBalance') as HTMLInputElement).value = ((a.openingBalancePaise||0)/100).toFixed(2)
+      ;(formEl.elements.namedItem('notes') as HTMLTextAreaElement).value = a.notes || ''
+      if (currentPreviewEl) currentPreviewEl.hidden = false
+      if (currentBalanceEl) currentBalanceEl.textContent = formatCurrency(a.currentBalancePaise || 0)
+      openDialog(dlg)
+    } catch(e:any){ showMessage(msg, e?.message||'Could not load account.', true) }
+  }
 
   function accountTypeMeta(value: unknown) {
     const raw = String(value || 'other')
@@ -601,18 +652,7 @@ export function createAccountsPage(document: Document) {
     const histId = target.closest<HTMLElement>('[data-account-history]')?.getAttribute('data-account-history')
     const db:any = getDatabaseClient()
     if (editId) {
-      try {
-        const a = await db.getAccount(editId)
-        editingId = editId; setMode(true); hideMessage(formMsg); hideMessage(msg); clearAccountErrors()
-        if (nameInput) nameInput.value = a.name || ''
-        typeOptionEls.forEach((input)=>{ input.checked = input.value === (a.accountType || 'cash') })
-        syncTypeOptions()
-        ;(form.elements.namedItem('openingBalance') as HTMLInputElement).value = ((a.openingBalancePaise||0)/100).toFixed(2)
-        ;(form.elements.namedItem('notes') as HTMLTextAreaElement).value = a.notes || ''
-        if (currentPreviewEl) currentPreviewEl.hidden = false
-        if (currentBalanceEl) currentBalanceEl.textContent = formatCurrency(a.currentBalancePaise || 0)
-        openDialog(dlg)
-      } catch(e:any){ showMessage(msg, e?.message||'Could not load account.', true) }
+      await openEditDialog(editId)
     }
     if (delId) {
       if (!confirm('Delete this account?')) return
@@ -665,6 +705,7 @@ export function createAccountsPage(document: Document) {
     clearAccountErrors()
     hideMessage(formMsg)
     if (currentPreviewEl) currentPreviewEl.hidden = true
+    onAccountSaved = null
   })
 
   form.addEventListener('submit', async (ev) => {
@@ -686,9 +727,11 @@ export function createAccountsPage(document: Document) {
     try {
       const db:any = getDatabaseClient()
       const input = { name, accountType, openingBalancePaise, notes }
-      if (editingId) await db.updateAccount(editingId, input)
-      else await db.createAccount(input)
+      const saved = toAccountOption(editingId ? await db.updateAccount(editingId, input) : await db.createAccount(input))
+      const callback = onAccountSaved
+      onAccountSaved = null
       closeDialog(dlg); form.reset(); editingId=null; setMode(false); await refresh(); notifyAccountsChanged()
+      callback?.(saved)
     } catch(e:any){
       showMessage(formMsg, e?.message||'Could not save account.', true)
     } finally {
@@ -750,5 +793,12 @@ export function createAccountsPage(document: Document) {
 
   window.addEventListener('hashchange', ()=>{ const h=location.hash.replace('#',''); if(h==='/accounts') void refresh() })
   window.addEventListener('paynote:data-changed', ()=>{ if(location.hash.replace('#','')==='/accounts') void refresh() })
+  registerAccountEditor({
+    open(request = {}) {
+      onAccountSaved = request.onSaved ?? null
+      if (request.accountId) void openEditDialog(request.accountId)
+      else openCreateDialog()
+    },
+  })
   void refresh()
 }

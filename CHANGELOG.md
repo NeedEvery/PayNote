@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `showModal()` was called while another dialog was already open.
 - Duplicate or lost confirmations when multiple dialogs were requested in quick
   succession, now serialized by the shared dialog queue.
+- Browser `[DOM]` console warning on the self-hosted password form: added a
+  hidden `autocomplete="username"` field populated with the signed-in email for
+  password-manager accessibility.
 
 ## [0.3.0] - 2026-12-23
 

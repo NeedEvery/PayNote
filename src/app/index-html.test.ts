@@ -108,6 +108,7 @@ describe('index.html shell', () => {
       'settings-tax',
       'settings-integrations',
       'settings-appearance',
+      'settings-security',
     ]
 
     for (const section of sections) {
@@ -130,6 +131,10 @@ describe('index.html shell', () => {
     expect(indexHtml).toContain('settings-group-title')
     expect(indexHtml).toContain('data-settings-save-state')
     expect(indexHtml).toContain('All changes saved')
+    expect(indexHtml).toContain('data-settings-password-form')
+    expect(indexHtml).toContain('data-settings-password-current')
+    expect(indexHtml).toContain('data-settings-password-new')
+    expect(indexHtml).toContain('data-settings-password-confirm')
   })
 
   it('declares individual personal information fields', () => {

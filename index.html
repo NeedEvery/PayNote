@@ -2929,6 +2929,13 @@
                       <span class="settings-nav-meta">Theme and formats</span>
                     </span>
                   </button>
+                  <button class="settings-nav-link" type="button" data-settings-nav="settings-security" data-settings-security-nav aria-controls="settings-security" hidden>
+                    <span class="settings-nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-lock"></use></svg></span>
+                    <span class="settings-nav-copy">
+                      <span class="settings-nav-label">Security</span>
+                      <span class="settings-nav-meta">Password and sign-in</span>
+                    </span>
+                  </button>
                 </div>
               </aside>
 
@@ -3431,6 +3438,41 @@
                           </div>
                         </section>
                       </div>
+                    </div>
+                  </section>
+
+                  <section class="card settings-card" hidden id="settings-security" data-settings-section data-settings-security-section aria-labelledby="settings-security-title">
+                    <div class="card-header">
+                      <div>
+                        <p class="settings-eyebrow">Account</p>
+                        <h2 class="card-title" id="settings-security-title">Change password</h2>
+                        <p class="card-description">Update the password for this signed-in account.</p>
+                      </div>
+                      <svg class="card-icon" aria-hidden="true"><use href="#icon-lock"></use></svg>
+                    </div>
+                    <div class="card-content">
+                      <form class="form settings-password-form" data-settings-password-form novalidate>
+                        <div class="form-grid">
+                          <label class="field span-2">
+                            <span class="field-label">Current password</span>
+                            <input class="input" type="password" autocomplete="current-password" data-settings-password-current required />
+                          </label>
+                          <label class="field">
+                            <span class="field-label">New password</span>
+                            <input class="input" type="password" autocomplete="new-password" data-settings-password-new required minlength="8" />
+                          </label>
+                          <label class="field">
+                            <span class="field-label">Confirm new password</span>
+                            <input class="input" type="password" autocomplete="new-password" data-settings-password-confirm required minlength="8" />
+                          </label>
+                        </div>
+                        <p class="field-hint">Use at least 8 characters, including a letter and a number.</p>
+                        <p class="form-error" data-settings-password-error role="alert" aria-live="polite" hidden></p>
+                        <p class="notice" data-settings-password-notice role="status" aria-live="polite" hidden></p>
+                        <div class="form-actions">
+                          <button class="button button-primary" type="submit" data-settings-password-submit>Change password</button>
+                        </div>
+                      </form>
                     </div>
                   </section>
 

@@ -7012,6 +7012,10 @@ dialog.accounts-dialog > form {
   [data-mobile-table] .table-empty-row td::before {
     display: none;
   }
+
+  [data-mobile-table] td.finance-actions-cell-empty {
+    display: none;
+  }
 }
 
 .receipt-verification-control {

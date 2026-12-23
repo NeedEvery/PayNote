@@ -203,15 +203,16 @@ export function createTransactionsPage(document: Document, kind: Kind) {
         const actions = t.receiptId
           ? '<span class="muted">Auto-synced</span>'
           : `<div class="finance-row-actions"><button class="button button-secondary button-small" data-tx-edit="${esc(t.id)}">Edit</button><button class="button button-ghost button-small" data-tx-del="${esc(t.id)}">Delete</button></div>`
+        const actionsClass = t.receiptId ? 'align-right finance-actions-cell finance-actions-cell-empty' : 'align-right finance-actions-cell table-cell-actions'
         return `<tr>
-          <td><div class="finance-primary">${esc(t.transactionDate)}</div></td>
-          <td><span class="finance-pill">${esc(t.category || 'Other')}</span></td>
-          <td>${esc(t.contactName||'—')}</td>
-          <td>${esc(t.account||'cash')}</td>
-          <td class="align-right"><span class="finance-amount">${esc(formatCurrency(t.amountPaise))}</span></td>
-          <td>${esc(String(t.paymentMethod||'cash').toUpperCase())}</td>
-          <td><div class="finance-source-wrap">${source}${desc?`<span class="finance-subtext">${desc}</span>`:''}</div></td>
-          <td class="align-right">${actions}</td>
+          <td data-label="Date"><div class="finance-primary">${esc(t.transactionDate)}</div></td>
+          <td data-label="Category"><span class="finance-pill">${esc(t.category || 'Other')}</span></td>
+          <td data-label="Contact">${esc(t.contactName||'—')}</td>
+          <td data-label="Account">${esc(t.account||'cash')}</td>
+          <td class="align-right" data-label="Amount"><span class="finance-amount">${esc(formatCurrency(t.amountPaise))}</span></td>
+          <td data-label="Method">${esc(String(t.paymentMethod||'cash').toUpperCase())}</td>
+          <td data-label="Source"><div class="finance-source-wrap">${source}${desc?`<span class="finance-subtext">${desc}</span>`:''}</div></td>
+          <td class="${actionsClass}" data-label="Actions">${actions}</td>
         </tr>`
       }).join('')
     } catch (e:any) { showMessage(msg, e?.message || `Could not load ${kind}.`, true) }

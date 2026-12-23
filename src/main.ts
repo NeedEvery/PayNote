@@ -497,6 +497,8 @@ function bootstrapWorkspace() {
   const adminLogout = document.querySelector<HTMLButtonElement>('[data-admin-logout]')
   if (adminLogout) adminLogout.onclick = () => { void logoutServerSession() }
 
+  setupMobileNav(document)
+
   if (role === 'admin') {
     if (!window.location.hash.startsWith('#/admin')) window.location.hash = '#/admin'
     void createAdminPage(document)
@@ -504,8 +506,6 @@ function bootstrapWorkspace() {
   }
 
   if (window.location.hash.startsWith('#/admin')) window.location.hash = '#/'
-
-  setupMobileNav(document)
   void refreshAppPreferences().catch(() => {})
   createApp(document, undefined, 'user')
   createDashboard(document)

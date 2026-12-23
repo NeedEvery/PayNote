@@ -26,10 +26,16 @@ import {
   type TaxResidency,
   type TaxRule,
 } from '../domain/tax.ts'
+import { getAppMode } from '../services/app-mode.ts'
 import { applyAppPreferences } from '../services/preferences.ts'
 import { switchProfile } from '../services/profile.ts'
 import * as settingsService from '../services/settings.ts'
 import { setFormValues, clearFormErrors, focusFirstField } from './form-dom.ts'
+
+function serverBaseUrl(): string {
+  return (window as unknown as { __PAYNOTE_SERVER_URL__?: string })
+    .__PAYNOTE_SERVER_URL__ ?? ''
+}
 
 const THEME_KEY = 'paynote.theme'
 
@@ -94,6 +100,15 @@ interface SettingsElements {
   taxPresetDialogMessage: HTMLElement | null
   taxPresetDialogConfirm: HTMLButtonElement | null
   taxPresetDialogCancel: HTMLButtonElement | null
+  securityNav: HTMLButtonElement | null
+  securitySection: HTMLElement | null
+  passwordForm: HTMLFormElement | null
+  passwordCurrent: HTMLInputElement | null
+  passwordNew: HTMLInputElement | null
+  passwordConfirm: HTMLInputElement | null
+  passwordError: HTMLElement | null
+  passwordNotice: HTMLElement | null
+  passwordSubmit: HTMLButtonElement | null
 }
 
 const FIELD_MAP: Record<keyof SettingsFormValues, string> = {
@@ -457,10 +472,19 @@ function queryElements(doc: Document): SettingsElements {
     taxPresetDialogCancel: doc.querySelector<HTMLButtonElement>(
       '[data-settings-tax-preset-dialog-cancel]',
     ),
+    securityNav: doc.querySelector<HTMLButtonElement>('[data-settings-security-nav]'),
+    securitySection: doc.querySelector<HTMLElement>('[data-settings-security-section]'),
+    passwordForm: doc.querySelector<HTMLFormElement>('[data-settings-password-form]'),
+    passwordCurrent: doc.querySelector<HTMLInputElement>('[data-settings-password-current]'),
+    passwordNew: doc.querySelector<HTMLInputElement>('[data-settings-password-new]'),
+    passwordConfirm: doc.querySelector<HTMLInputElement>('[data-settings-password-confirm]'),
+    passwordError: doc.querySelector<HTMLElement>('[data-settings-password-error]'),
+    passwordNotice: doc.querySelector<HTMLElement>('[data-settings-password-notice]'),
+    passwordSubmit: doc.querySelector<HTMLButtonElement>('[data-settings-password-submit]'),
   }
 
   for (const [name, value] of Object.entries(elements)) {
-    if (!value && !name.startsWith('tax')) {
+    if (!value && !name.startsWith('tax') && !name.startsWith('security') && !name.startsWith('password')) {
       throw new Error(`Settings markup is incomplete: ${name}.`)
     }
   }
@@ -1502,6 +1526,85 @@ export function createSettingsPage(
     updatePreview(readForm())
   }
 
+  function setPasswordMessage(text: string, kind: 'error' | 'notice') {
+    if (elements.passwordError) {
+      elements.passwordError.textContent = kind === 'error' ? text : ''
+      elements.passwordError.hidden = kind !== 'error' || !text
+    }
+    if (elements.passwordNotice) {
+      elements.passwordNotice.textContent = kind === 'notice' ? text : ''
+      elements.passwordNotice.hidden = kind !== 'notice' || !text
+    }
+  }
+
+  async function handlePasswordSubmit(event: Event) {
+    event.preventDefault()
+    if (!elements.passwordForm || !elements.passwordCurrent || !elements.passwordNew || !elements.passwordConfirm) {
+      return
+    }
+
+    const currentPassword = elements.passwordCurrent.value
+    const newPassword = elements.passwordNew.value
+    const confirmPassword = elements.passwordConfirm.value
+
+    if (!currentPassword) {
+      setPasswordMessage('Enter your current password.', 'error')
+      elements.passwordCurrent.focus()
+      return
+    }
+
+    if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      setPasswordMessage('Password must be at least 8 characters and include a letter and a number.', 'error')
+      elements.passwordNew.focus()
+      return
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage('Passwords do not match.', 'error')
+      elements.passwordConfirm.focus()
+      return
+    }
+
+    setPasswordMessage('', 'error')
+    if (elements.passwordSubmit) {
+      elements.passwordSubmit.disabled = true
+    }
+
+    try {
+      const res = await fetch(`${serverBaseUrl()}/api/auth/change-password`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+      const payload = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        error?: { message?: string } | string
+      }
+
+      if (!res.ok || !payload.ok) {
+        const message =
+          typeof payload.error === 'string'
+            ? payload.error
+            : payload.error?.message ?? 'Could not update password.'
+        setPasswordMessage(message, 'error')
+        return
+      }
+
+      elements.passwordForm.reset()
+      setPasswordMessage('Password updated.', 'notice')
+    } catch (error) {
+      setPasswordMessage(
+        error instanceof Error ? error.message : 'Could not update password.',
+        'error',
+      )
+    } finally {
+      if (elements.passwordSubmit) {
+        elements.passwordSubmit.disabled = false
+      }
+    }
+  }
+
   function closeProfileDialog() {
     if (elements.profileDialog.open) {
       elements.profileDialog.close()
@@ -1632,6 +1735,7 @@ export function createSettingsPage(
   elements.profileDialog.addEventListener('cancel', handleProfileDialogCancel)
   elements.profileDialogConfirm.addEventListener('click', confirmProfileSwitch)
   elements.profileDialogCancel.addEventListener('click', cancelProfileSwitch)
+  elements.passwordForm?.addEventListener('submit', handlePasswordSubmit)
   elements.signatureDraw?.addEventListener('click', openSignaturePad)
   elements.signatureClear?.addEventListener('click', clearSignature)
   elements.signaturePadUndo?.addEventListener('click', () => {
@@ -1646,6 +1750,14 @@ export function createSettingsPage(
   elements.signaturePadCancel?.addEventListener('click', closeSignaturePad)
   for (const link of settingsNavLinks) {
     link.addEventListener('click', handleSettingsNavClick)
+  }
+
+  const securityAvailable = getAppMode() === 'selfhosted'
+  if (elements.securityNav) {
+    elements.securityNav.hidden = !securityAvailable
+  }
+  if (elements.securitySection) {
+    elements.securitySection.hidden = !securityAvailable
   }
   elements.taxCountry?.addEventListener('change', handleCountryChange)
   elements.taxPresetDialog?.addEventListener(
@@ -1708,7 +1820,11 @@ export function createSettingsPage(
     }
 
     for (const item of settingsSections) {
-      item.hidden = item !== section
+      if (item.id === 'settings-security') {
+        item.hidden = !securityAvailable || item !== section
+      } else {
+        item.hidden = item !== section
+      }
     }
 
     if (activeLink) {
@@ -1776,6 +1892,7 @@ export function createSettingsPage(
         'click',
         cancelProfileSwitch,
       )
+      elements.passwordForm?.removeEventListener('submit', handlePasswordSubmit)
       elements.signatureDraw?.removeEventListener('click', openSignaturePad)
       elements.signatureClear?.removeEventListener('click', clearSignature)
       elements.signaturePadUndo?.removeEventListener('click', () => ensureSignaturePad()?.undo())

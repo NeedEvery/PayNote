@@ -23,7 +23,8 @@
     "typecheck": "tsc -b",
     "lint": "guchho lint && guchho lint --config guchho.lint.node.config.json",
     "test": "guchho test --pool=forks",
-    "clean": "node scripts/clean.mjs"
+    "clean": "node scripts/clean.mjs",
+    "package:homedroid": "node scripts/package-homedroid.mjs"
   },
   "devDependencies": {
     "@guchho/test": "^0.0.2",

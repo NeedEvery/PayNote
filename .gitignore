@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 coverage
+release
+
 .guchho
 *.local
 data/

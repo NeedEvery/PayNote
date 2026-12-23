@@ -30,3 +30,7 @@ Self-hosted full stack:
 npm run build:full
 npm run start:full
 ```
+
+## License
+
+PayNote is licensed under **MIT**. Copyright © [CodeHemu](https://github.com/code-hemu).

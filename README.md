@@ -3,6 +3,9 @@
 
 <p align="center">PayNote is a browser-based workspace for tracking transactions, income, expenses, contacts, properties, and reports.<p align="center"></p>
 
+<p align="center"><a href="https://github.com/NeedEvery/PayNote"><img src="https://raw.githubusercontent.com/NeedEvery/PayNote/refs/heads/main/public/screenshot.png" width="100%"></a></p>
+
+
 ## Modes
 
 - **Offline**: local browser workspace, no server required.

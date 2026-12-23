@@ -789,9 +789,19 @@ export function createPaynoteServer(
   return { ...created, server }
 }
 
+function assertRuntimeSupport(): void {
+  const [majorRaw] = process.versions.node.split('.')
+  const major = Number(majorRaw)
+  if (!Number.isInteger(major) || major < 22) {
+    throw new Error(`PayNote server requires Node.js 22+ (found ${process.versions.node}).`)
+  }
+}
+
 if (process.argv[1] && (process.argv[1].endsWith('index.ts') || process.argv[1].endsWith('index.js'))) {
+  assertRuntimeSupport()
+  const host = process.env.PAYNOTE_HOST || process.env.HOST || '0.0.0.0'
   const { server, port } = createPaynoteServer()
-  server.listen(port, '0.0.0.0', () => {
-    console.log(`PayNote server listening on :${port}`)
+  server.listen(port, host, () => {
+    console.log(`PayNote server listening on ${host}:${port}`)
   })
 }

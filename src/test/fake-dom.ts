@@ -1,6 +1,21 @@
 type Listener = (event?: unknown) => void
 
+function dataKeyForAttribute(attribute: string): string | undefined {
+  if (!attribute.startsWith('data-')) {
+    return undefined
+  }
+
+  return attribute
+    .slice(5)
+    .replace(/-([a-z])/g, (_found, letter: string) => letter.toUpperCase())
+}
+
 function matchesSelector(element: FakeElement, selector: string): boolean {
+  const checked = selector.endsWith(':checked')
+  if (checked) {
+    selector = selector.slice(0, -':checked'.length)
+  }
+
   const match = /^\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(selector)
 
   if (!match) {
@@ -9,20 +24,14 @@ function matchesSelector(element: FakeElement, selector: string): boolean {
 
   const attribute = match[1] ?? ''
   const value = match[2]
-  const dataKey = attribute.startsWith('data-')
-    ? attribute
-        .slice(5)
-        .replace(/-([a-z])/g, (_found, letter: string) => letter.toUpperCase())
-    : undefined
+  const dataKey = dataKeyForAttribute(attribute)
 
-  if (dataKey && dataKey in element.dataset) {
-    return value === undefined || element.dataset[dataKey] === value
-  }
+  const matches = dataKey && dataKey in element.dataset
+    ? value === undefined || element.dataset[dataKey] === value
+    : element.attributes.has(attribute) &&
+      (value === undefined || element.attributes.get(attribute) === value)
 
-  return (
-    element.attributes.has(attribute) &&
-    (value === undefined || element.attributes.get(attribute) === value)
-  )
+  return checked ? matches && element.checked : matches
 }
 
 function collectDescendants(
@@ -102,14 +111,28 @@ export class FakeElement {
   }
 
   setAttribute(name: string, value: string) {
+    const dataKey = dataKeyForAttribute(name)
+    if (dataKey) {
+      this.dataset[dataKey] = value
+      return
+    }
     this.attributes.set(name, value)
   }
 
   getAttribute(name: string) {
+    const dataKey = dataKeyForAttribute(name)
+    if (dataKey && dataKey in this.dataset) {
+      return this.dataset[dataKey] ?? null
+    }
     return this.attributes.get(name) ?? null
   }
 
   removeAttribute(name: string) {
+    const dataKey = dataKeyForAttribute(name)
+    if (dataKey) {
+      delete this.dataset[dataKey]
+      return
+    }
     this.attributes.delete(name)
   }
 
@@ -218,10 +241,15 @@ export class FakeWindow {
       listener(event)
     }
   }
+
+  dispatchEvent(event: { type: string }) {
+    this.dispatch(event.type, event)
+  }
 }
 
 export class FakeDocument {
   readonly defaultView: FakeWindow
+  readonly documentElement = new FakeElement()
   readonly elements: FakeElement[] = []
   private readonly listeners = new Map<string, Set<Listener>>()
   title = ''

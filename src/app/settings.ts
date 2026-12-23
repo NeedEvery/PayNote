@@ -28,7 +28,7 @@ import {
 } from '../domain/tax.ts'
 import { getAppMode } from '../services/app-mode.ts'
 import { applyAppPreferences } from '../services/preferences.ts'
-import { switchProfile } from '../services/profile.ts'
+import { switchProfile as switchProfileService } from '../services/profile.ts'
 import * as settingsService from '../services/settings.ts'
 import { setFormValues, clearFormErrors, focusFirstField } from './form-dom.ts'
 import { confirmDialog } from './dialog.ts'
@@ -45,6 +45,8 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 export interface SettingsDeps {
   readSettings?: typeof settingsService.readSettings
   setSettings?: typeof settingsService.setSettings
+  confirm?: typeof confirmDialog
+  switchProfile?: typeof switchProfileService
 }
 
 export interface SettingsController {
@@ -85,10 +87,6 @@ interface SettingsElements {
   signaturePadClear: HTMLButtonElement | null
   signaturePadSave: HTMLButtonElement | null
   signaturePadCancel: HTMLButtonElement | null
-  profileDialog: HTMLDialogElement
-  profileDialogMessage: HTMLElement
-  profileDialogConfirm: HTMLButtonElement
-  profileDialogCancel: HTMLButtonElement
   taxCountry: HTMLSelectElement | null
   taxEnabled: HTMLSelectElement | null
   taxName: HTMLInputElement | null
@@ -429,18 +427,6 @@ function queryElements(doc: Document): SettingsElements {
     signaturePadCancel: doc.querySelector<HTMLButtonElement>(
       '[data-settings-signature-pad-cancel]',
     ),
-    profileDialog: doc.querySelector<HTMLDialogElement>(
-      '[data-settings-profile-dialog]',
-    )!,
-    profileDialogMessage: doc.querySelector<HTMLElement>(
-      '[data-settings-profile-dialog-message]',
-    )!,
-    profileDialogConfirm: doc.querySelector<HTMLButtonElement>(
-      '[data-settings-profile-dialog-confirm]',
-    )!,
-    profileDialogCancel: doc.querySelector<HTMLButtonElement>(
-      '[data-settings-profile-dialog-cancel]',
-    )!,
     taxCountry: doc.querySelector<HTMLSelectElement>(
       '[data-settings-tax-country]',
     ),
@@ -528,10 +514,12 @@ export function createSettingsPage(
   const elements = queryElements(doc)
   const read = deps.readSettings ?? settingsService.readSettings
   const write = deps.setSettings ?? settingsService.setSettings
+  const confirm = deps.confirm ?? confirmDialog
+  const switchProfile = deps.switchProfile ?? switchProfileService
   const view = doc.defaultView
   let formDirty = false
-  let pendingProfile: DbProfile | null = null
   let pendingTaxPreset: CountryTaxConfig | null = null
+  let confirmingProfile = false
   let switchingProfile = false
   let refreshRequestId = 0
   let taxConfig: CountryTaxConfig = DEFAULT_TAX_CONFIG
@@ -1293,6 +1281,14 @@ export function createSettingsPage(
     }
   }
 
+  function syncProfileTypeRadio(profile: DbProfile) {
+    for (const radio of doc.querySelectorAll<HTMLInputElement>(
+      '[data-settings-input="profileType"]',
+    )) {
+      radio.checked = radio.value === profile
+    }
+  }
+
   function applyValues(values: SettingsFormValues) {
     setFormValues(doc, 'settings', {
       fullName: values.fullName,
@@ -1321,11 +1317,9 @@ export function createSettingsPage(
       numberFormat: values.numberFormat,
     })
 
-    for (const radio of doc.querySelectorAll<HTMLInputElement>(
-      '[data-settings-input="profileType"]',
-    )) {
-      radio.checked = radio.value === values.profileType
-    }
+    syncProfileTypeRadio(
+      isDbProfile(values.profileType) ? values.profileType : getActiveProfile(),
+    )
 
     setTaxConfig(
       parseTaxConfig(values.taxConfig) ??
@@ -1336,6 +1330,10 @@ export function createSettingsPage(
   }
 
   async function refresh(): Promise<void> {
+    if (switchingProfile) {
+      return
+    }
+
     const current = ++refreshRequestId
     setError('')
 
@@ -1352,7 +1350,11 @@ export function createSettingsPage(
 
       if (!formDirty) {
         applyValues(values)
+        clearFormErrors(doc, 'settings')
+        elements.save.disabled = false
         setSaveState('saved', 'All changes saved')
+      } else {
+        elements.save.disabled = false
       }
       elements.theme.value = readTheme(doc)
     } catch (error) {
@@ -1360,6 +1362,7 @@ export function createSettingsPage(
         return
       }
 
+      elements.save.disabled = false
       setSaveState('error', 'Settings could not be loaded')
       setError(
         error instanceof Error ? error.message : 'Settings could not be loaded.',
@@ -1529,7 +1532,11 @@ export function createSettingsPage(
     applyTheme(doc, theme)
   }
 
-  function handleInput() {
+  function handleInput(event?: Event) {
+    const target = (event?.target as HTMLElement | null)
+    if (target?.getAttribute?.('data-settings-input') === 'profileType') {
+      return
+    }
     markDirty()
     updatePreview(readForm())
   }
@@ -1613,136 +1620,102 @@ export function createSettingsPage(
     }
   }
 
-  function closeProfileDialog() {
-    if (elements.profileDialog.open) {
-      elements.profileDialog.close()
-    } else {
-      elements.profileDialog.removeAttribute('open')
-    }
-  }
-
-  function showProfileDialog(next: DbProfile) {
-    const active = getActiveProfile()
+  async function performProfileSwitch(next: DbProfile) {
     const nextLabel = databaseConfigFor(next).label
-    const activeLabel = databaseConfigFor(active).label
-
-    pendingProfile = next
-    elements.profileDialogMessage.textContent = `Switch to the ${nextLabel} workspace? ${activeLabel} and ${nextLabel} keep separate records. The current view will refresh in place.`
-    elements.profileDialogConfirm.disabled = false
-    elements.profileDialogCancel.disabled = false
-
-    if (!elements.profileDialog.open) {
-      if (typeof elements.profileDialog.showModal === 'function') {
-        elements.profileDialog.showModal()
-      } else {
-        elements.profileDialog.setAttribute('open', '')
-      }
-    }
-
-    elements.profileDialogConfirm.focus()
-  }
-
-  function cancelProfileSwitch() {
-    if (switchingProfile) {
-      return
-    }
-
-    pendingProfile = null
-    elements.profileDialogConfirm.disabled = false
-    elements.profileDialogCancel.disabled = false
-    closeProfileDialog()
-
-    const active = getActiveProfile()
-
-    for (const radio of doc.querySelectorAll<HTMLInputElement>(
-      '[data-settings-input="profileType"]',
-    )) {
-      radio.checked = radio.value === active
-    }
-
-    updatePreview({ ...readForm(), profileType: active })
-  }
-
-  function handleProfileDialogCancel(event: Event) {
-    event.preventDefault()
-    cancelProfileSwitch()
-  }
-
-  async function confirmProfileSwitch() {
-    if (!pendingProfile || switchingProfile) {
-      return
-    }
-
-    const next = pendingProfile
-    const nextLabel = databaseConfigFor(next).label
-    pendingProfile = null
+    const wasDirty = formDirty
     switchingProfile = true
-    formDirty = false
+    elements.save.disabled = true
     setError('')
     setNotice('')
-    elements.profileDialogMessage.textContent = `Switching to the ${nextLabel} workspace…`
-    elements.profileDialogConfirm.disabled = true
-    elements.profileDialogCancel.disabled = true
+    clearFormErrors(doc, 'settings')
+    setSaveState('saving', `Switching to the ${nextLabel} workspace…`)
 
     try {
       await switchProfile(next)
       view?.dispatchEvent(
         new CustomEvent<DbProfile>('paynote:profile-changed', { detail: next }),
       )
-      closeProfileDialog()
-      switchingProfile = false
-      await refresh().catch(() => {})
+      formDirty = false
+      syncProfileTypeRadio(next)
+      updatePreview({ ...readForm(), profileType: next })
+      setSaveState('saved', 'All changes saved')
       setNotice(`Switched to the ${nextLabel} workspace.`)
+      await refresh().catch(() => {})
     } catch (error) {
+      formDirty = wasDirty
       const active = getActiveProfile()
-
-      for (const radio of doc.querySelectorAll<HTMLInputElement>(
-        '[data-settings-input="profileType"]',
-      )) {
-        radio.checked = radio.value === active
-      }
-
+      syncProfileTypeRadio(active)
       updatePreview({ ...readForm(), profileType: active })
-      pendingProfile = next
-      elements.profileDialogMessage.textContent = `Could not switch to the ${nextLabel} workspace. ${error instanceof Error ? error.message : 'Try again.'}`
-      elements.profileDialogConfirm.disabled = false
-      elements.profileDialogCancel.disabled = false
-      switchingProfile = false
+      setSaveState('error', 'Profile switch failed')
       setError(
         error instanceof Error
           ? error.message
           : 'The workspace could not be switched.',
       )
+    } finally {
+      switchingProfile = false
+      elements.save.disabled = false
     }
   }
 
-  function handleProfileTypeChange() {
+  async function handleProfileTypeChange() {
+    if (confirmingProfile || switchingProfile) {
+      const active = getActiveProfile()
+      syncProfileTypeRadio(active)
+      updatePreview({ ...readForm(), profileType: active })
+      return
+    }
+
     const values = readForm()
     const active = getActiveProfile()
     const next = values.profileType
 
     if (!isDbProfile(next) || next === active) {
-      updatePreview(values)
+      updatePreview({ ...values, profileType: active })
       return
     }
 
-    showProfileDialog(next)
+    const nextLabel = databaseConfigFor(next).label
+    const activeLabel = databaseConfigFor(active).label
+    confirmingProfile = true
+    syncProfileTypeRadio(active)
+    updatePreview({ ...readForm(), profileType: active })
+
+    let confirmed = false
+    try {
+      confirmed = await confirm({
+        title: 'Switch workspace',
+        message: `Switch to the ${nextLabel} workspace? ${activeLabel} and ${nextLabel} keep separate records. The current view will refresh in place.`,
+        confirmLabel: 'Switch workspace',
+        cancelLabel: 'Cancel',
+      })
+    } finally {
+      confirmingProfile = false
+    }
+
+    const current = getActiveProfile()
+    if (!confirmed || current !== active) {
+      syncProfileTypeRadio(current)
+      updatePreview({ ...readForm(), profileType: current })
+      return
+    }
+
+    await performProfileSwitch(next)
+  }
+
+  function handleFormChange(event: Event) {
+    const target = event.target as HTMLInputElement | null
+
+    if (target?.dataset.settingsInput === 'profileType') {
+      void handleProfileTypeChange()
+    }
   }
 
   elements.form.addEventListener('submit', handleSubmit)
   elements.reset.addEventListener('click', () => { void handleReset() })
   elements.theme.addEventListener('change', handleThemeChange)
   elements.form.addEventListener('input', handleInput)
-  elements.form.addEventListener('change', (event) => {
-    const target = event.target as HTMLInputElement | null
-
-    if (target?.dataset.settingsInput === 'profileType') {
-      handleProfileTypeChange()
-    }
-  })
-  elements.profileDialog.addEventListener('cancel', handleProfileDialogCancel)
-  elements.profileDialogConfirm.addEventListener('click', confirmProfileSwitch)
-  elements.profileDialogCancel.addEventListener('click', cancelProfileSwitch)
+  elements.form.addEventListener('change', handleFormChange)
   elements.passwordForm?.addEventListener('submit', handlePasswordSubmit)
   elements.signatureDraw?.addEventListener('click', openSignaturePad)
   elements.signatureClear?.addEventListener('click', clearSignature)
@@ -1888,18 +1861,7 @@ export function createSettingsPage(
     destroy() {
       elements.form.removeEventListener('submit', handleSubmit)
       elements.form.removeEventListener('input', handleInput)
-      elements.profileDialog.removeEventListener(
-        'cancel',
-        handleProfileDialogCancel,
-      )
-      elements.profileDialogConfirm.removeEventListener(
-        'click',
-        confirmProfileSwitch,
-      )
-      elements.profileDialogCancel.removeEventListener(
-        'click',
-        cancelProfileSwitch,
-      )
+      elements.form.removeEventListener('change', handleFormChange)
       elements.passwordForm?.removeEventListener('submit', handlePasswordSubmit)
       elements.signatureDraw?.removeEventListener('click', openSignaturePad)
       elements.signatureClear?.removeEventListener('click', clearSignature)

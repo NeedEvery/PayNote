@@ -1,4 +1,4 @@
-const CACHE_NAME = 'paynote-shell-v2'
+const CACHE_NAME = 'paynote-shell-v3'
 const CORE_ASSETS = [
   /* __BUILD_ASSETS__ */
 ]

@@ -197,12 +197,25 @@ export class RemoteDataStore implements DataStore {
     method: M,
     params: DbMethodMap[M]['params'],
   ): Promise<DbMethodMap[M]['result']> {
-    const response = await this.fetcher(`${this.baseUrl}/api/db`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ method, params, profile: this.profile }),
-    })
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+    const timer = controller ? globalThis.setTimeout(() => controller.abort(), 15000) : undefined
+    let response: Response
+    try {
+      response = await this.fetcher(`${this.baseUrl}/api/db`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ method, params, profile: this.profile }),
+        signal: controller?.signal,
+      })
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        throw new DbClientError('Request timed out. Check your connection and try again.')
+      }
+      throw error
+    } finally {
+      if (timer !== undefined) globalThis.clearTimeout(timer)
+    }
 
     let payload: RpcResponse
 

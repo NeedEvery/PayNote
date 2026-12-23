@@ -3441,41 +3441,6 @@
                     </div>
                   </section>
 
-                  <section class="card settings-card" hidden id="settings-security" data-settings-section data-settings-security-section aria-labelledby="settings-security-title">
-                    <div class="card-header">
-                      <div>
-                        <p class="settings-eyebrow">Account</p>
-                        <h2 class="card-title" id="settings-security-title">Change password</h2>
-                        <p class="card-description">Update the password for this signed-in account.</p>
-                      </div>
-                      <svg class="card-icon" aria-hidden="true"><use href="#icon-lock"></use></svg>
-                    </div>
-                    <div class="card-content">
-                      <form class="form settings-password-form" data-settings-password-form novalidate>
-                        <div class="form-grid">
-                          <label class="field span-2">
-                            <span class="field-label">Current password</span>
-                            <input class="input" type="password" autocomplete="current-password" data-settings-password-current required />
-                          </label>
-                          <label class="field">
-                            <span class="field-label">New password</span>
-                            <input class="input" type="password" autocomplete="new-password" data-settings-password-new required minlength="8" />
-                          </label>
-                          <label class="field">
-                            <span class="field-label">Confirm new password</span>
-                            <input class="input" type="password" autocomplete="new-password" data-settings-password-confirm required minlength="8" />
-                          </label>
-                        </div>
-                        <p class="field-hint">Use at least 8 characters, including a letter and a number.</p>
-                        <p class="form-error" data-settings-password-error role="alert" aria-live="polite" hidden></p>
-                        <p class="notice" data-settings-password-notice role="status" aria-live="polite" hidden></p>
-                        <div class="form-actions">
-                          <button class="button button-primary" type="submit" data-settings-password-submit>Change password</button>
-                        </div>
-                      </form>
-                    </div>
-                  </section>
-
                   <div class="settings-savebar">
                     <div class="settings-savebar-messages">
                       <p class="settings-save-state" data-settings-save-state data-state="saved" role="status" aria-live="polite">
@@ -3491,6 +3456,40 @@
                     </div>
                   </div>
                 </form>
+
+                <section class="card settings-card" hidden id="settings-security" data-settings-section data-settings-security-section aria-labelledby="settings-security-title">
+                  <div class="card-header">
+                    <div>
+                      <h2 class="card-title" id="settings-security-title">Security</h2>
+                      <p class="card-description">Change your password for this self-hosted account.</p>
+                    </div>
+                    <svg class="card-icon" aria-hidden="true"><use href="#icon-lock"></use></svg>
+                  </div>
+                  <div class="card-content">
+                    <form class="form settings-password-form" data-settings-password-form novalidate>
+                      <div class="form-grid">
+                        <label class="field span-2">
+                          <span class="field-label">Current password</span>
+                          <input class="input" type="password" autocomplete="current-password" data-settings-password-current required />
+                        </label>
+                        <label class="field">
+                          <span class="field-label">New password</span>
+                          <input class="input" type="password" autocomplete="new-password" data-settings-password-new required minlength="8" />
+                        </label>
+                        <label class="field">
+                          <span class="field-label">Confirm new password</span>
+                          <input class="input" type="password" autocomplete="new-password" data-settings-password-confirm required minlength="8" />
+                        </label>
+                      </div>
+                      <p class="field-hint">Use at least 8 characters, including a letter and a number.</p>
+                      <p class="form-error" data-settings-password-error role="alert" aria-live="polite" hidden></p>
+                      <p class="notice" data-settings-password-notice role="status" aria-live="polite" hidden></p>
+                      <div class="form-actions">
+                        <button class="button button-primary" type="submit" data-settings-password-submit>Change password</button>
+                      </div>
+                    </form>
+                  </div>
+                </section>
               </div>
 
               <aside class="settings-preview" aria-labelledby="settings-preview-title">
@@ -3953,33 +3952,6 @@
         </div>
       </div>
     </div>
-    <dialog
-      class="app-dialog"
-      data-settings-profile-dialog
-      aria-labelledby="settings-profile-dialog-title"
-    >
-      <div class="app-dialog-panel">
-        <h2 class="card-title" id="settings-profile-dialog-title">Switch workspace</h2>
-        <p class="card-description" data-settings-profile-dialog-message></p>
-        <div class="form-actions">
-          <button
-            class="button button-primary"
-            type="button"
-            data-settings-profile-dialog-confirm
-          >
-            Switch workspace
-          </button>
-          <button
-            class="button button-secondary"
-            type="button"
-            data-settings-profile-dialog-cancel
-          >
-            Cancel
-          </button>
-        </div>
-      </div>
-    </dialog>
-
     <dialog
       class="app-dialog"
       data-settings-tax-preset-dialog

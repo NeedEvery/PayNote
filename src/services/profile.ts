@@ -14,7 +14,28 @@ import {
   type ServerUser,
 } from './server-session.ts'
 
+const SWITCH_TIMEOUT_MS = 20000
+
 let pendingSwitch: Promise<void> | null = null
+
+function withTimeout<T>(promise: Promise<T>, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = globalThis.setTimeout(() => {
+      reject(new Error(message))
+    }, SWITCH_TIMEOUT_MS)
+
+    promise.then(
+      (value) => {
+        globalThis.clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        globalThis.clearTimeout(timer)
+        reject(error)
+      },
+    )
+  })
+}
 
 export function applyServerProfilePreference(user: ServerUser | null): void {
   if (!user?.activeProfile) return
@@ -30,19 +51,31 @@ export async function syncDatabaseClientProfile(profile: DbProfile): Promise<voi
 
 async function persistServerProfile(profile: DbProfile): Promise<void> {
   if (getAppMode() !== 'selfhosted' || !getCurrentServerUser()) return
-  const res = await fetch(`${serverBaseUrl()}/api/auth/profile`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ profile }),
-  })
-  const payload = await res.json().catch(() => null) as
-    | { ok?: boolean; error?: string; user?: ServerUser }
-    | null
-  if (!res.ok || !payload?.ok) {
-    throw new Error(payload?.error ?? 'Could not save profile preference.')
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const timer = controller ? globalThis.setTimeout(() => controller.abort(), 15000) : undefined
+  try {
+    const res = await fetch(`${serverBaseUrl()}/api/auth/profile`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ profile }),
+      signal: controller?.signal,
+    })
+    const payload = await res.json().catch(() => null) as
+      | { ok?: boolean; error?: string; user?: ServerUser }
+      | null
+    if (!res.ok || !payload?.ok) {
+      throw new Error(payload?.error ?? 'Could not save profile preference.')
+    }
+    if (payload.user) setCurrentServerUser(payload.user)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new Error('Profile switch timed out. Check your connection and try again.')
+    }
+    throw error
+  } finally {
+    if (timer !== undefined) globalThis.clearTimeout(timer)
   }
-  if (payload.user) setCurrentServerUser(payload.user)
 }
 
 export function switchProfile(profile: DbProfile): Promise<void> {
@@ -68,20 +101,25 @@ async function performSwitch(profile: DbProfile): Promise<void> {
     return
   }
 
+  let serverProfileUpdated = false
+
   try {
     await persistServerProfile(profile)
-    await client.switchProfile(profile)
+    serverProfileUpdated = true
+    await withTimeout(
+      client.switchProfile(profile),
+      'Profile switch timed out. Check your connection and try again.',
+    )
     setActiveProfile(profile)
-    await refreshAppPreferences()
   } catch (error) {
-    try {
-      await client.switchProfile(previousProfile)
-      setActiveProfile(previousProfile)
-      await refreshAppPreferences()
-    } catch {
-      setActiveProfile(previousProfile)
+    await client.switchProfile(previousProfile).catch(() => undefined)
+    setActiveProfile(previousProfile)
+    if (serverProfileUpdated) {
+      void persistServerProfile(previousProfile).catch(() => {})
     }
-
+    void refreshAppPreferences().catch(() => {})
     throw error
   }
+
+  void refreshAppPreferences().catch(() => {})
 }

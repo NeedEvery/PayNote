@@ -132,6 +132,8 @@ describe('index.html shell', () => {
     expect(indexHtml).toContain('data-settings-save-state')
     expect(indexHtml).toContain('All changes saved')
     expect(indexHtml).toContain('data-settings-password-form')
+    expect(indexHtml).toContain('data-settings-password-username')
+    expect(indexHtml).toContain('autocomplete="username"')
     expect(indexHtml).toContain('data-settings-password-current')
     expect(indexHtml).toContain('data-settings-password-new')
     expect(indexHtml).toContain('data-settings-password-confirm')

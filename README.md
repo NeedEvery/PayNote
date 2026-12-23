@@ -1,6 +1,7 @@
-# PayNote
+<p align="center"><a href="https://github.com/NeedEvery/PayNote"><img src="https://raw.githubusercontent.com/NeedEvery/PayNote/refs/heads/main/public/paynote.png" width="300"></a></p>
+<h3 align="center">Simple receipts and organized payments.</h3>
 
-Simple receipts and organized payments. PayNote is a browser-based workspace for tracking transactions, income, expenses, contacts, properties, and reports.
+<p align="center">PayNote is a browser-based workspace for tracking transactions, income, expenses, contacts, properties, and reports.<p align="center"></p>
 
 ## Modes
 

@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+### Added
+
+- Shared, queued modal dialog service (`confirmDialog`, `alertDialog`,
+  `promptDialog`) with tone-aware actions, focus restoration, and a single
+  top-level `<dialog data-app-dialog>`, replacing native browser
+  `confirm`/`prompt` across admin toggles, backup restore, finance and loan
+  actions, receipt editing and verification, and settings.
+- Security section in self-hosted settings for changing the account password.
+- Mobile stacked-card column labels for finance tables, with empty action cells
+  hidden on small screens.
+
+### Changed
+
+- Workspace switching uses the shared confirmation queue, disables Save while
+  switching, keeps unsaved form edits intact on failure, and no longer marks the
+  form dirty when toggling the profile radio.
+- Profile switches roll back the local and server active-profile preference on
+  failure, and database requests time out after 15 seconds instead of hanging.
+- Mobile navigation initializes consistently for both user and admin sessions.
+- Refreshed README with a project banner, screenshot, and license notice.
+
+### Fixed
+
+- Profile type toggle snapping back with no dialog when another modal was open:
+  the standalone profile `<dialog>` could be left non-modal and invisible when
+  `showModal()` was called while another dialog was already open.
+- Duplicate or lost confirmations when multiple dialogs were requested in quick
+  succession, now serialized by the shared dialog queue.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

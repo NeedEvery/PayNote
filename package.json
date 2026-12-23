@@ -1,7 +1,7 @@
 {
   "name": "paynote",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "PayNote — Simple Receipts. Organized Payments. Browser-based receipt manager.",
   "type": "module",
   "scripts": {

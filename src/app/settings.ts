@@ -29,6 +29,7 @@ import {
 import { getAppMode } from '../services/app-mode.ts'
 import { applyAppPreferences } from '../services/preferences.ts'
 import { switchProfile as switchProfileService } from '../services/profile.ts'
+import { getCurrentServerUser } from '../services/server-session.ts'
 import * as settingsService from '../services/settings.ts'
 import { setFormValues, clearFormErrors, focusFirstField } from './form-dom.ts'
 import { confirmDialog } from './dialog.ts'
@@ -102,6 +103,7 @@ interface SettingsElements {
   securityNav: HTMLButtonElement | null
   securitySection: HTMLElement | null
   passwordForm: HTMLFormElement | null
+  passwordUsername: HTMLInputElement | null
   passwordCurrent: HTMLInputElement | null
   passwordNew: HTMLInputElement | null
   passwordConfirm: HTMLInputElement | null
@@ -462,6 +464,7 @@ function queryElements(doc: Document): SettingsElements {
     securityNav: doc.querySelector<HTMLButtonElement>('[data-settings-security-nav]'),
     securitySection: doc.querySelector<HTMLElement>('[data-settings-security-section]'),
     passwordForm: doc.querySelector<HTMLFormElement>('[data-settings-password-form]'),
+    passwordUsername: doc.querySelector<HTMLInputElement>('[data-settings-password-username]'),
     passwordCurrent: doc.querySelector<HTMLInputElement>('[data-settings-password-current]'),
     passwordNew: doc.querySelector<HTMLInputElement>('[data-settings-password-new]'),
     passwordConfirm: doc.querySelector<HTMLInputElement>('[data-settings-password-confirm]'),
@@ -1739,6 +1742,11 @@ export function createSettingsPage(
   }
   if (elements.securitySection) {
     elements.securitySection.hidden = !securityAvailable
+  }
+  if (elements.passwordUsername) {
+    const username = getCurrentServerUser()?.email ?? ''
+    elements.passwordUsername.defaultValue = username
+    elements.passwordUsername.value = username
   }
   elements.taxCountry?.addEventListener('change', handleCountryChange)
   elements.taxPresetDialog?.addEventListener(

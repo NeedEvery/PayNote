@@ -79,9 +79,14 @@ export class RemoteDataStore implements DataStore {
   }
 
   async switchProfile(profile: DbProfile): Promise<DbInitResult> {
-    const result = await this.request('init', { profile })
+    const previous = this.profile
     this.profile = profile
-    return result
+    try {
+      return await this.request('init', { profile })
+    } catch (error) {
+      this.profile = previous
+      throw error
+    }
   }
 
   listCustomers(options?: CustomerListOptions): Promise<ListResult<Customer>> {

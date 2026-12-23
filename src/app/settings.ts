@@ -1686,11 +1686,12 @@ export function createSettingsPage(
 
     try {
       await switchProfile(next)
-      await refresh()
       view?.dispatchEvent(
         new CustomEvent<DbProfile>('paynote:profile-changed', { detail: next }),
       )
       closeProfileDialog()
+      switchingProfile = false
+      await refresh().catch(() => {})
       setNotice(`Switched to the ${nextLabel} workspace.`)
     } catch (error) {
       const active = getActiveProfile()
@@ -1706,13 +1707,12 @@ export function createSettingsPage(
       elements.profileDialogMessage.textContent = `Could not switch to the ${nextLabel} workspace. ${error instanceof Error ? error.message : 'Try again.'}`
       elements.profileDialogConfirm.disabled = false
       elements.profileDialogCancel.disabled = false
+      switchingProfile = false
       setError(
         error instanceof Error
           ? error.message
           : 'The workspace could not be switched.',
       )
-    } finally {
-      switchingProfile = false
     }
   }
 

@@ -69,6 +69,7 @@ import {
   loadReceiptDraft,
   saveReceiptDraft,
 } from './receipt-draft.ts'
+import { confirmDialog } from './dialog.ts'
 
 const DRAFT_DELAY_MS = 500
 
@@ -1344,9 +1345,16 @@ export function createReceiptForm(
     })()
   }
 
-  function handleCancel() {
-    if (dirty && !globalThis.confirm('Discard the unsaved transaction?')) {
-      return
+  async function handleCancel() {
+    if (dirty) {
+      const ok = await confirmDialog({
+        title: 'Discard unsaved transaction?',
+        message: 'Your unsaved changes will be lost.',
+        confirmLabel: 'Discard changes',
+        cancelLabel: 'Keep editing',
+        tone: 'warning',
+      })
+      if (!ok) return
     }
 
     dirty = false
@@ -1521,7 +1529,7 @@ export function createReceiptForm(
     last?.querySelector<HTMLInputElement>('[data-receipt-item-field="description"]')?.focus()
   })
   elements.form.addEventListener('submit', handleSubmit)
-  elements.cancel.addEventListener('click', handleCancel)
+  elements.cancel.addEventListener('click', () => { void handleCancel() })
   elements.customerNew?.addEventListener('click', () => {
     if (elements.customerPanel) {
       elements.customerPanel.hidden = false

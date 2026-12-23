@@ -1,5 +1,6 @@
 import { getCurrentServerUser } from '../services/server-session.ts'
 import { downloadTextFile, timestampedFilename, toCsv } from '../utils/csv.ts'
+import { confirmDialog } from './dialog.ts'
 
 function serverBaseUrl(): string {
   const env = (import.meta as unknown as { env?: Record<string, unknown> }).env
@@ -990,7 +991,13 @@ export async function createAdminPage(root: Document): Promise<void> {
 
   signupToggle?.addEventListener('change', async () => {
     const next = signupToggle.checked
-    if (!next && !window.confirm('Disable public account creation? Existing users are not affected.')) {
+    if (!next && !await confirmDialog({
+      title: 'Disable public sign-up?',
+      message: 'Disable public account creation? Existing users are not affected.',
+      confirmLabel: 'Disable sign-up',
+      cancelLabel: 'Keep enabled',
+      tone: 'warning',
+    })) {
       signupToggle.checked = true
       return
     }
@@ -1006,7 +1013,13 @@ export async function createAdminPage(root: Document): Promise<void> {
 
   verificationToggle?.addEventListener('change', async () => {
     const next = verificationToggle.checked
-    if (next && !window.confirm('Allow receipt verification QR codes? Only receipts explicitly enabled by users will be publicly verifiable.')) {
+    if (next && !await confirmDialog({
+      title: 'Enable receipt verification?',
+      message: 'Allow receipt verification QR codes? Only receipts explicitly enabled by users will be publicly verifiable.',
+      confirmLabel: 'Enable verification',
+      cancelLabel: 'Cancel',
+      tone: 'warning',
+    })) {
       verificationToggle.checked = false
       return
     }

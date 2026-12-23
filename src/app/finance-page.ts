@@ -1,5 +1,6 @@
 import { getDatabaseClient } from '../services/database.ts'
 import { formatCurrency } from '../utils/format.ts'
+import { confirmDialog, promptDialog } from './dialog.ts'
 
 import {
   ACCOUNTS_CHANGED_EVENT,
@@ -245,7 +246,14 @@ export function createTransactionsPage(document: Document, kind: Kind) {
       } catch(e:any){ showMessage(msg, e?.message||'Could not load record.', true) }
     }
     if (delId) {
-      if (!confirm(`Delete this ${kind} record?`)) return
+      const ok = await confirmDialog({
+        title: `Delete ${kind} record?`,
+        message: `Delete this ${kind} record? This action cannot be undone.`,
+        confirmLabel: 'Delete',
+        cancelLabel: 'Cancel',
+        tone: 'danger',
+      })
+      if (!ok) return
       try { await db.deleteTransaction(delId); hideMessage(msg); await refresh() } catch(e:any){ showMessage(msg, e?.message||'Could not delete.', true) }
     }
   })
@@ -369,8 +377,35 @@ export function createLoansPage(document: Document) {
     const payId = target.closest<HTMLElement>('[data-loan-pay]')?.getAttribute('data-loan-pay')
     const db = getDatabaseClient() as any
     if (editId){ try{ const d=await db.getLoan(editId); const l=d.loan; editingId=editId; (form.elements.namedItem('direction') as HTMLSelectElement).value=l.direction; (form.elements.namedItem('contactId') as HTMLSelectElement).value=l.contactId||''; (form.elements.namedItem('startDate') as HTMLInputElement).value=l.startDate; (form.elements.namedItem('amount') as HTMLInputElement).value=(l.principalPaise/100).toFixed(2); (form.elements.namedItem('dueDate') as HTMLInputElement).value=l.dueDate||''; (form.elements.namedItem('notes') as HTMLTextAreaElement).value=l.notes||''; openDialog() } catch(e:any){ showMessage(msg, e?.message||'Could not load loan.', true) } }
-    if (delId){ if(!confirm('Delete this loan and its payments?')) return; try{ await db.deleteLoan(delId); hideMessage(msg); await refresh() } catch(e:any){ showMessage(msg, e?.message||'Could not delete loan.', true) } }
-    if (payId){ const amount = prompt('Repayment amount (₹):'); if(!amount) return; try{ await db.addLoanPayment(payId,{amountPaise:Math.round(Number(amount)*100),paymentDate:today(),paymentMethod:'cash'}); hideMessage(msg); await refresh() } catch(e:any){ showMessage(msg, e?.message||'Could not add repayment.', true) } }
+    if (delId){
+      const ok = await confirmDialog({
+        title: 'Delete loan?',
+        message: 'Delete this loan and its payments? This action cannot be undone.',
+        confirmLabel: 'Delete loan',
+        cancelLabel: 'Cancel',
+        tone: 'danger',
+      })
+      if(!ok) return
+      try{ await db.deleteLoan(delId); hideMessage(msg); await refresh() } catch(e:any){ showMessage(msg, e?.message||'Could not delete loan.', true) }
+    }
+    if (payId){
+      const amount = await promptDialog({
+        title: 'Add repayment',
+        message: 'Enter the repayment amount to record for this loan.',
+        confirmLabel: 'Add repayment',
+        cancelLabel: 'Cancel',
+        inputLabel: 'Repayment amount (₹)',
+        inputPlaceholder: '0.00',
+        inputType: 'number',
+        validate: (value) => {
+          const n = Number(value)
+          if (!value.trim() || !Number.isFinite(n) || n <= 0) return 'Enter a valid amount greater than zero.'
+          return null
+        },
+      })
+      if(amount === null) return
+      try{ await db.addLoanPayment(payId,{amountPaise:Math.round(Number(amount)*100),paymentDate:today(),paymentMethod:'cash'}); hideMessage(msg); await refresh() } catch(e:any){ showMessage(msg, e?.message||'Could not add repayment.', true) }
+    }
   })
 
   function openDialog() {
@@ -656,7 +691,14 @@ export function createAccountsPage(document: Document) {
       await openEditDialog(editId)
     }
     if (delId) {
-      if (!confirm('Delete this account?')) return
+      const ok = await confirmDialog({
+        title: 'Delete account?',
+        message: 'Delete this account? This action cannot be undone.',
+        confirmLabel: 'Delete account',
+        cancelLabel: 'Cancel',
+        tone: 'danger',
+      })
+      if (!ok) return
       try { await db.deleteAccount(delId); hideMessage(msg); await refresh(); notifyAccountsChanged() } catch(e:any){ showMessage(msg, e?.message||'Could not delete account.', true) }
     }
     if (histId) {

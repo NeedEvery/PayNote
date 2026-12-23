@@ -38,6 +38,7 @@ import { createQrSvg } from '../services/qr.ts'
 import { createReceiptQrLink } from '../services/receipt-share.ts'
 import * as receiptService from '../services/receipts.ts'
 import { canUseVerificationQr } from '../domain/verification.ts'
+import { confirmDialog } from './dialog.ts'
 import {
   createVerificationUrl,
   loadVerificationConfig,
@@ -671,7 +672,14 @@ export function createReceiptPage(
   }
 
   async function removePayment(receiptId: string, paymentId: string) {
-    if (!globalThis.confirm('Delete this payment? The linked transaction will be removed.')) {
+    const ok = await confirmDialog({
+      title: 'Delete payment?',
+      message: 'Delete this payment? The linked transaction will be removed.',
+      confirmLabel: 'Delete payment',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    })
+    if (!ok) {
       return
     }
 
@@ -1009,15 +1017,21 @@ export function createReceiptPage(
       confirmDelete(detailId)
     }
   })
-  elements.verificationToggle.addEventListener('change', () => {
-    if (
-      elements.verificationToggle.checked &&
-      !window.confirm('Allow anyone with the verification link to see limited receipt details?')
-    ) {
-      elements.verificationToggle.checked = false
-      return
+  elements.verificationToggle.addEventListener('change', async () => {
+    if (elements.verificationToggle.checked) {
+      const ok = await confirmDialog({
+        title: 'Enable public verification?',
+        message: 'Allow anyone with the verification link to see limited receipt details?',
+        confirmLabel: 'Enable verification',
+        cancelLabel: 'Cancel',
+        tone: 'warning',
+      })
+      if (!ok) {
+        elements.verificationToggle.checked = false
+        return
+      }
     }
-    void changePublicVisibility(elements.verificationToggle.checked)
+    await changePublicVisibility(elements.verificationToggle.checked)
   })
   elements.detailDuplicate.addEventListener('click', handleAddFromDetail)
   elements.detailPrint.addEventListener('click', () => {

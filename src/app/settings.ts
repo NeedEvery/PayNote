@@ -31,6 +31,7 @@ import { applyAppPreferences } from '../services/preferences.ts'
 import { switchProfile } from '../services/profile.ts'
 import * as settingsService from '../services/settings.ts'
 import { setFormValues, clearFormErrors, focusFirstField } from './form-dom.ts'
+import { confirmDialog } from './dialog.ts'
 
 function serverBaseUrl(): string {
   return (window as unknown as { __PAYNOTE_SERVER_URL__?: string })
@@ -1505,8 +1506,15 @@ export function createSettingsPage(
     }
   }
 
-  function handleReset() {
-    if (!globalThis.confirm('Reset the form to default settings? Nothing is saved until you click Save.')) {
+  async function handleReset() {
+    const ok = await confirmDialog({
+      title: 'Load default settings?',
+      message: 'Reset the form to default settings? Nothing is saved until you click Save.',
+      confirmLabel: 'Load defaults',
+      cancelLabel: 'Cancel',
+      tone: 'warning',
+    })
+    if (!ok) {
       return
     }
 
@@ -1722,7 +1730,7 @@ export function createSettingsPage(
   }
 
   elements.form.addEventListener('submit', handleSubmit)
-  elements.reset.addEventListener('click', handleReset)
+  elements.reset.addEventListener('click', () => { void handleReset() })
   elements.theme.addEventListener('change', handleThemeChange)
   elements.form.addEventListener('input', handleInput)
   elements.form.addEventListener('change', (event) => {

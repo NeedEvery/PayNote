@@ -2091,6 +2091,15 @@ button {
   justify-content: flex-end;
 }
 
+.app-dialog-actions {
+  justify-content: flex-end;
+}
+
+.app-dialog-panel .field[hidden],
+.app-dialog-panel .field-error[hidden] {
+  display: none !important;
+}
+
 .table-cell-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2346,7 +2355,7 @@ button {
 }
 
 .field-hint {
-  margin: 0;
+  margin: 10px 0;
   color: var(--text-muted);
   font-size: 0.8125rem;
 }
@@ -6174,6 +6183,7 @@ dialog.modal::backdrop {
 
 .account-type-picker legend {
   margin: 0;
+  margin-bottom: .6rem;
   padding: 0;
   color: var(--text-muted);
   font-size: 0.75rem;

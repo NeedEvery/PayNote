@@ -9,6 +9,7 @@ import { getAppMode, type AppMode } from '../services/app-mode.ts'
 import * as backupService from '../services/backup.ts'
 import { listReceipts } from '../services/receipts.ts'
 import { downloadTextFile, timestampedFilename, toCsv } from '../utils/csv.ts'
+import { confirmDialog } from './dialog.ts'
 import { formatBytes, formatDate } from '../utils/format.ts'
 
 const MAX_BACKUP_BYTES = 50 * 1024 * 1024
@@ -300,10 +301,17 @@ export function createBackupPage(
     const mode = selectedMode()
     const warning =
       mode === 'replace'
-        ? 'Replace mode deletes every existing contact, property, and transaction before restoring. This cannot be undone. Continue?'
-        : 'Merge mode overwrites records with matching IDs and adds new records. Continue?'
+        ? 'Replace mode deletes every existing contact, property, and transaction before restoring. This cannot be undone.'
+        : 'Merge mode overwrites records with matching IDs and adds new records.'
 
-    if (!globalThis.confirm(warning)) {
+    const ok = await confirmDialog({
+      title: mode === 'replace' ? 'Replace existing data?' : 'Merge backup?',
+      message: warning,
+      confirmLabel: mode === 'replace' ? 'Replace and restore' : 'Merge backup',
+      cancelLabel: 'Cancel',
+      tone: mode === 'replace' ? 'danger' : 'warning',
+    })
+    if (!ok) {
       return
     }
 

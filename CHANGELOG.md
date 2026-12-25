@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
+### Added
+
+- Inline "New" account controls in the receipt, income, and expense forms that
+  open the shared account editor and select the created account automatically.
+
+### Changed
+
+- Shared account, transfer, and history dialogs now live outside hidden route
+  sections so they can be opened from any page.
+- Self-hosted server requires Node.js 22+ and honors `PAYNOTE_HOST` / `HOST`
+  for its listen address.
+- Mobile finance table action cells keep status text on a single line and hide
+  empty action cells consistently across striped rows.
+
+### Fixed
+
+- Inline account "New" buttons no longer appear unresponsive outside the
+  Accounts page: the shared account dialog was nested inside the hidden
+  `/accounts` route section, so `showModal()` could not display it.
+
+### Removed
+
+- "Manage accounts" hints/links and inline account "Edit" buttons from the
+  receipt, income, and expense forms.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

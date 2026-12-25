@@ -1014,7 +1014,6 @@
                             New
                           </button>
                         </div>
-                        <span class="field-hint">Choose a managed account, or add one here. <a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></span>
                         <span class="field-error" data-receipt-field-error="account" hidden></span>
                       </div>
                     </div>
@@ -1290,7 +1289,6 @@
                             Edit
                           </button>
                         </div>
-                        <span class="field-hint"><a class="field-link" href="#/accounts" data-manage-accounts-link>Manage accounts</a></span>
                       </div>
                       <label class="field">
                         <span class="field-label">Reference</span>
@@ -1778,147 +1776,6 @@
               </div>
             </div>
 
-            <dialog class="modal finance-dialog accounts-dialog" data-account-dialog aria-labelledby="account-dialog-title" aria-describedby="account-dialog-description">
-              <form class="form finance-form" data-account-form method="dialog" novalidate>
-                <div class="dialog-header finance-dialog-header">
-                  <div class="dialog-heading">
-                    <span class="dialog-icon dialog-icon-account" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span>
-                    <div>
-                      <p class="dialog-eyebrow">Account setup</p>
-                      <h2 class="card-title" id="account-dialog-title" data-account-dialog-title>Add account</h2>
-                      <p class="card-description" id="account-dialog-description" data-account-dialog-description>Create an account with an opening balance.</p>
-                    </div>
-                  </div>
-                  <button class="dialog-close" type="button" data-account-cancel aria-label="Close account dialog"><span aria-hidden="true">&times;</span></button>
-                </div>
-
-                <fieldset class="account-type-picker">
-                  <legend>Account type</legend>
-                  <div class="account-type-options">
-                    <label class="account-type-option">
-                      <input type="radio" name="accountType" value="cash" checked data-account-type-option>
-                      <span class="account-type-option-body">
-                        <span class="account-type-option-icon account-type-cash" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span>
-                        <span class="account-type-option-copy"><strong>Cash</strong><small>Physical cash on hand</small></span>
-                      </span>
-                    </label>
-                    <label class="account-type-option">
-                      <input type="radio" name="accountType" value="bank" data-account-type-option>
-                      <span class="account-type-option-body">
-                        <span class="account-type-option-icon account-type-bank" aria-hidden="true"><svg class="icon"><use href="#icon-bank"></use></svg></span>
-                        <span class="account-type-option-copy"><strong>Bank</strong><small>Current or business bank</small></span>
-                      </span>
-                    </label>
-                    <label class="account-type-option">
-                      <input type="radio" name="accountType" value="savings" data-account-type-option>
-                      <span class="account-type-option-body">
-                        <span class="account-type-option-icon account-type-savings" aria-hidden="true"><svg class="icon"><use href="#icon-layers"></use></svg></span>
-                        <span class="account-type-option-copy"><strong>Savings</strong><small>Reserved savings balance</small></span>
-                      </span>
-                    </label>
-                    <label class="account-type-option">
-                      <input type="radio" name="accountType" value="wallet" data-account-type-option>
-                      <span class="account-type-option-body">
-                        <span class="account-type-option-icon account-type-wallet" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span>
-                        <span class="account-type-option-copy"><strong>Wallet</strong><small>UPI or digital wallet</small></span>
-                      </span>
-                    </label>
-                    <label class="account-type-option">
-                      <input type="radio" name="accountType" value="other" data-account-type-option>
-                      <span class="account-type-option-body">
-                        <span class="account-type-option-icon account-type-other" aria-hidden="true"><svg class="icon"><use href="#icon-note"></use></svg></span>
-                        <span class="account-type-option-copy"><strong>Other</strong><small>Any other account</small></span>
-                      </span>
-                    </label>
-                  </div>
-                </fieldset>
-
-                <div class="account-dialog-preview" data-account-current hidden>
-                  <div><span>Current balance</span><strong data-account-current-balance>₹0.00</strong></div>
-                  <p>Includes all recorded income, expenses, and transfers.</p>
-                </div>
-
-                <div class="finance-form-section">
-                  <p class="finance-form-section-title">Account details</p>
-                  <div class="form-grid">
-                    <label class="field field-span-2"><span class="field-label">Account name</span><input class="input" name="name" type="text" required placeholder="e.g. Cash, HDFC Bank, Wallet"><span class="field-error" data-account-field-error="name" hidden></span></label>
-                  </div>
-                </div>
-
-                <div class="finance-form-section">
-                  <p class="finance-form-section-title">Opening balance &amp; notes</p>
-                  <div class="form-grid">
-                    <label class="field field-span-2"><span class="field-label">Opening balance</span><span class="account-input-affix"><span class="account-input-prefix" aria-hidden="true">₹</span><input class="input" name="openingBalance" type="number" step="0.01" value="0" inputmode="decimal" aria-describedby="account-opening-hint"></span><span class="field-hint" id="account-opening-hint">Starting balance before any transactions.</span></label>
-                    <label class="field field-span-2"><span class="field-label">Notes</span><textarea class="input input-textarea" name="notes" rows="3" placeholder="Optional notes about this account"></textarea></label>
-                  </div>
-                </div>
-
-                <p class="form-error" data-account-form-msg role="alert" hidden></p>
-                <div class="form-actions finance-form-actions account-dialog-actions dialog-footer">
-                  <button class="button button-secondary" type="button" data-account-cancel>Cancel</button>
-                  <button class="button button-primary" type="submit" data-account-submit>Save account</button>
-                </div>
-              </form>
-            </dialog>
-
-            <dialog class="modal finance-dialog" data-account-transfer-dialog aria-labelledby="account-transfer-title" aria-describedby="account-transfer-description">
-              <form class="form finance-form" data-account-transfer-form method="dialog" novalidate>
-                <div class="dialog-header finance-dialog-header">
-                  <div class="dialog-heading">
-                    <span class="dialog-icon dialog-icon-transfer" aria-hidden="true"><svg class="icon"><use href="#icon-arrow-up-right"></use></svg></span>
-                    <div>
-                      <p class="dialog-eyebrow">Transfer</p>
-                      <h2 class="card-title" id="account-transfer-title">Transfer between accounts</h2>
-                      <p class="card-description" id="account-transfer-description">Move money from one account to another.</p>
-                    </div>
-                  </div>
-                  <button class="dialog-close" type="button" data-account-transfer-cancel aria-label="Close transfer dialog"><span aria-hidden="true">&times;</span></button>
-                </div>
-                <div class="finance-form-section">
-                  <p class="finance-form-section-title">Accounts</p>
-                  <div class="form-grid">
-                    <label class="field"><span class="field-label">From account</span><select class="input" name="fromAccount" data-transfer-from required></select><span class="field-error" data-account-transfer-field-error="fromAccount" hidden></span></label>
-                    <label class="field"><span class="field-label">To account</span><select class="input" name="toAccount" data-transfer-to required></select><span class="field-error" data-account-transfer-field-error="toAccount" hidden></span></label>
-                  </div>
-                </div>
-                <div class="finance-form-section">
-                  <p class="finance-form-section-title">Transfer details</p>
-                  <div class="form-grid">
-                    <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required><span class="field-error" data-account-transfer-field-error="amount" hidden></span></label>
-                    <label class="field"><span class="field-label">Date</span><input class="input" name="transferDate" type="date" required data-transfer-date><span class="field-error" data-account-transfer-field-error="transferDate" hidden></span></label>
-                    <label class="field field-span-2"><span class="field-label">Notes</span><input class="input" name="notes" type="text" placeholder="Optional"></label>
-                  </div>
-                </div>
-                <p class="form-error" data-account-transfer-msg role="alert" hidden></p>
-                <div class="form-actions finance-form-actions dialog-footer">
-                  <button class="button button-secondary" type="button" data-account-transfer-cancel>Cancel</button>
-                  <button class="button button-primary" type="submit">Save transfer</button>
-                </div>
-              </form>
-            </dialog>
-
-            <dialog class="modal finance-dialog" data-account-history-dialog aria-labelledby="account-history-title" aria-describedby="account-history-meta">
-              <div class="finance-form dialog-shell">
-                <div class="dialog-header finance-dialog-header">
-                  <div class="dialog-heading">
-                    <span class="dialog-icon dialog-icon-history" aria-hidden="true"><svg class="icon"><use href="#icon-history"></use></svg></span>
-                    <div>
-                      <p class="dialog-eyebrow">Account history</p>
-                      <h2 class="card-title" id="account-history-title" data-account-history-title>Account history</h2>
-                      <p class="card-description" id="account-history-meta" data-account-history-meta></p>
-                    </div>
-                  </div>
-                  <button class="dialog-close" type="button" data-account-history-close aria-label="Close account history"><span aria-hidden="true">&times;</span></button>
-                </div>
-                <p class="form-error" data-account-history-msg role="alert" hidden></p>
-                <div class="table-wrap" data-mobile-table>
-                  <table class="data-table finance-table">
-                    <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Details</th><th class="align-right">Amount</th></tr></thead>
-                    <tbody data-account-history-rows><tr class="table-empty-row"><td colspan="5">No transactions for this account.</td></tr></tbody>
-                  </table>
-                </div>
-              </div>
-            </dialog>
           </section>
 
 <section class="page" id="page-loans" data-route="/loans" aria-labelledby="loans-title" hidden>
@@ -3551,6 +3408,148 @@
         </main>
       </div>
     </div>
+
+    <dialog class="modal finance-dialog accounts-dialog" data-account-dialog aria-labelledby="account-dialog-title" aria-describedby="account-dialog-description">
+      <form class="form finance-form" data-account-form method="dialog" novalidate>
+        <div class="dialog-header finance-dialog-header">
+          <div class="dialog-heading">
+            <span class="dialog-icon dialog-icon-account" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span>
+            <div>
+              <p class="dialog-eyebrow">Account setup</p>
+              <h2 class="card-title" id="account-dialog-title" data-account-dialog-title>Add account</h2>
+              <p class="card-description" id="account-dialog-description" data-account-dialog-description>Create an account with an opening balance.</p>
+            </div>
+          </div>
+          <button class="dialog-close" type="button" data-account-cancel aria-label="Close account dialog"><span aria-hidden="true">&times;</span></button>
+        </div>
+
+        <fieldset class="account-type-picker">
+          <legend>Account type</legend>
+          <div class="account-type-options">
+            <label class="account-type-option">
+              <input type="radio" name="accountType" value="cash" checked data-account-type-option>
+              <span class="account-type-option-body">
+                <span class="account-type-option-icon account-type-cash" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span>
+                <span class="account-type-option-copy"><strong>Cash</strong><small>Physical cash on hand</small></span>
+              </span>
+            </label>
+            <label class="account-type-option">
+              <input type="radio" name="accountType" value="bank" data-account-type-option>
+              <span class="account-type-option-body">
+                <span class="account-type-option-icon account-type-bank" aria-hidden="true"><svg class="icon"><use href="#icon-bank"></use></svg></span>
+                <span class="account-type-option-copy"><strong>Bank</strong><small>Current or business bank</small></span>
+              </span>
+            </label>
+            <label class="account-type-option">
+              <input type="radio" name="accountType" value="savings" data-account-type-option>
+              <span class="account-type-option-body">
+                <span class="account-type-option-icon account-type-savings" aria-hidden="true"><svg class="icon"><use href="#icon-layers"></use></svg></span>
+                <span class="account-type-option-copy"><strong>Savings</strong><small>Reserved savings balance</small></span>
+              </span>
+            </label>
+            <label class="account-type-option">
+              <input type="radio" name="accountType" value="wallet" data-account-type-option>
+              <span class="account-type-option-body">
+                <span class="account-type-option-icon account-type-wallet" aria-hidden="true"><svg class="icon"><use href="#icon-wallet"></use></svg></span>
+                <span class="account-type-option-copy"><strong>Wallet</strong><small>UPI or digital wallet</small></span>
+              </span>
+            </label>
+            <label class="account-type-option">
+              <input type="radio" name="accountType" value="other" data-account-type-option>
+              <span class="account-type-option-body">
+                <span class="account-type-option-icon account-type-other" aria-hidden="true"><svg class="icon"><use href="#icon-note"></use></svg></span>
+                <span class="account-type-option-copy"><strong>Other</strong><small>Any other account</small></span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="account-dialog-preview" data-account-current hidden>
+          <div><span>Current balance</span><strong data-account-current-balance>₹0.00</strong></div>
+          <p>Includes all recorded income, expenses, and transfers.</p>
+        </div>
+
+        <div class="finance-form-section">
+          <p class="finance-form-section-title">Account details</p>
+          <div class="form-grid">
+            <label class="field field-span-2"><span class="field-label">Account name</span><input class="input" name="name" type="text" required placeholder="e.g. Cash, HDFC Bank, Wallet"><span class="field-error" data-account-field-error="name" hidden></span></label>
+          </div>
+        </div>
+
+        <div class="finance-form-section">
+          <p class="finance-form-section-title">Opening balance &amp; notes</p>
+          <div class="form-grid">
+            <label class="field field-span-2"><span class="field-label">Opening balance</span><span class="account-input-affix"><span class="account-input-prefix" aria-hidden="true">₹</span><input class="input" name="openingBalance" type="number" step="0.01" value="0" inputmode="decimal" aria-describedby="account-opening-hint"></span><span class="field-hint" id="account-opening-hint">Starting balance before any transactions.</span></label>
+            <label class="field field-span-2"><span class="field-label">Notes</span><textarea class="input input-textarea" name="notes" rows="3" placeholder="Optional notes about this account"></textarea></label>
+          </div>
+        </div>
+
+        <p class="form-error" data-account-form-msg role="alert" hidden></p>
+        <div class="form-actions finance-form-actions account-dialog-actions dialog-footer">
+          <button class="button button-secondary" type="button" data-account-cancel>Cancel</button>
+          <button class="button button-primary" type="submit" data-account-submit>Save account</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="modal finance-dialog" data-account-transfer-dialog aria-labelledby="account-transfer-title" aria-describedby="account-transfer-description">
+      <form class="form finance-form" data-account-transfer-form method="dialog" novalidate>
+        <div class="dialog-header finance-dialog-header">
+          <div class="dialog-heading">
+            <span class="dialog-icon dialog-icon-transfer" aria-hidden="true"><svg class="icon"><use href="#icon-arrow-up-right"></use></svg></span>
+            <div>
+              <p class="dialog-eyebrow">Transfer</p>
+              <h2 class="card-title" id="account-transfer-title">Transfer between accounts</h2>
+              <p class="card-description" id="account-transfer-description">Move money from one account to another.</p>
+            </div>
+          </div>
+          <button class="dialog-close" type="button" data-account-transfer-cancel aria-label="Close transfer dialog"><span aria-hidden="true">&times;</span></button>
+        </div>
+        <div class="finance-form-section">
+          <p class="finance-form-section-title">Accounts</p>
+          <div class="form-grid">
+            <label class="field"><span class="field-label">From account</span><select class="input" name="fromAccount" data-transfer-from required></select><span class="field-error" data-account-transfer-field-error="fromAccount" hidden></span></label>
+            <label class="field"><span class="field-label">To account</span><select class="input" name="toAccount" data-transfer-to required></select><span class="field-error" data-account-transfer-field-error="toAccount" hidden></span></label>
+          </div>
+        </div>
+        <div class="finance-form-section">
+          <p class="finance-form-section-title">Transfer details</p>
+          <div class="form-grid">
+            <label class="field"><span class="field-label">Amount (₹)</span><input class="input" name="amount" type="number" min="0.01" step="0.01" required><span class="field-error" data-account-transfer-field-error="amount" hidden></span></label>
+            <label class="field"><span class="field-label">Date</span><input class="input" name="transferDate" type="date" required data-transfer-date><span class="field-error" data-account-transfer-field-error="transferDate" hidden></span></label>
+            <label class="field field-span-2"><span class="field-label">Notes</span><input class="input" name="notes" type="text" placeholder="Optional"></label>
+          </div>
+        </div>
+        <p class="form-error" data-account-transfer-msg role="alert" hidden></p>
+        <div class="form-actions finance-form-actions dialog-footer">
+          <button class="button button-secondary" type="button" data-account-transfer-cancel>Cancel</button>
+          <button class="button button-primary" type="submit">Save transfer</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="modal finance-dialog" data-account-history-dialog aria-labelledby="account-history-title" aria-describedby="account-history-meta">
+      <div class="finance-form dialog-shell">
+        <div class="dialog-header finance-dialog-header">
+          <div class="dialog-heading">
+            <span class="dialog-icon dialog-icon-history" aria-hidden="true"><svg class="icon"><use href="#icon-history"></use></svg></span>
+            <div>
+              <p class="dialog-eyebrow">Account history</p>
+              <h2 class="card-title" id="account-history-title" data-account-history-title>Account history</h2>
+              <p class="card-description" id="account-history-meta" data-account-history-meta></p>
+            </div>
+          </div>
+          <button class="dialog-close" type="button" data-account-history-close aria-label="Close account history"><span aria-hidden="true">&times;</span></button>
+        </div>
+        <p class="form-error" data-account-history-msg role="alert" hidden></p>
+        <div class="table-wrap" data-mobile-table>
+          <table class="data-table finance-table">
+            <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Details</th><th class="align-right">Amount</th></tr></thead>
+            <tbody data-account-history-rows><tr class="table-empty-row"><td colspan="5">No transactions for this account.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </dialog>
 
     <div class="app admin-app" data-admin-shell hidden>
       <div class="nav-backdrop" data-admin-nav-close aria-hidden="true"></div>

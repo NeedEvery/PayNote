@@ -585,7 +585,7 @@ describe('index.html shell', () => {
     expect(indexHtml).toContain('class="finance-form dialog-shell"')
   })
 
-  it('declares inline account New controls without removed income/expense Edit controls', () => {
+  it('declares inline account New controls without removed account hints or Edit controls', () => {
     for (const marker of [
       'data-receipt-account-new',
       'data-receipt-payment-account-new',
@@ -599,15 +599,25 @@ describe('index.html shell', () => {
       'data-receipt-account-edit',
       'data-income-account-edit',
       'data-expense-account-edit',
+      'Choose a managed account',
+      'Manage accounts',
+      'data-manage-accounts-link',
     ]) {
       expect(indexHtml).not.toContain(marker)
     }
-    for (const prefix of ['income', 'expense']) {
-      const start = indexHtml.indexOf(`<dialog class="modal finance-dialog" data-${prefix}-dialog`)
-      const end = indexHtml.indexOf('</dialog>', start)
-      const dialogHtml = indexHtml.slice(start, end)
-      expect(dialogHtml).not.toContain('Manage accounts')
-      expect(dialogHtml).not.toContain('data-manage-accounts-link')
+  })
+
+  it('places shared account dialogs outside hidden route sections', () => {
+    const start = indexHtml.indexOf('<section class="page accounts-page"')
+    const accountsPage = indexHtml.slice(start, indexHtml.indexOf('</section>', start))
+
+    for (const marker of [
+      'data-account-dialog',
+      'data-account-transfer-dialog',
+      'data-account-history-dialog',
+    ]) {
+      expect(indexHtml).toContain(marker)
+      expect(accountsPage).not.toContain(marker)
     }
   })
 })

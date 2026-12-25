@@ -1,7 +1,7 @@
 {
   "name": "paynote",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "PayNote — Simple Receipts. Organized Payments. Browser-based receipt manager.",
   "type": "module",
   "scripts": {
@@ -23,8 +23,7 @@
     "typecheck": "tsc -b",
     "lint": "guchho lint && guchho lint --config guchho.lint.node.config.json",
     "test": "guchho test --pool=forks",
-    "clean": "node scripts/clean.mjs",
-    "package:homedroid": "node scripts/package-homedroid.mjs"
+    "clean": "node scripts/clean.mjs"
   },
   "devDependencies": {
     "@guchho/test": "^0.0.2",

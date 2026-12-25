@@ -585,18 +585,29 @@ describe('index.html shell', () => {
     expect(indexHtml).toContain('class="finance-form dialog-shell"')
   })
 
-  it('declares inline account New/Edit controls in transaction forms', () => {
+  it('declares inline account New controls without removed income/expense Edit controls', () => {
     for (const marker of [
       'data-receipt-account-new',
       'data-receipt-payment-account-new',
       'data-receipt-payment-account-edit',
       'data-income-account-new',
-      'data-income-account-edit',
       'data-expense-account-new',
-      'data-expense-account-edit',
     ]) {
       expect(indexHtml).toContain(marker)
     }
-    expect(indexHtml).not.toContain('data-receipt-account-edit')
+    for (const marker of [
+      'data-receipt-account-edit',
+      'data-income-account-edit',
+      'data-expense-account-edit',
+    ]) {
+      expect(indexHtml).not.toContain(marker)
+    }
+    for (const prefix of ['income', 'expense']) {
+      const start = indexHtml.indexOf(`<dialog class="modal finance-dialog" data-${prefix}-dialog`)
+      const end = indexHtml.indexOf('</dialog>', start)
+      const dialogHtml = indexHtml.slice(start, end)
+      expect(dialogHtml).not.toContain('Manage accounts')
+      expect(dialogHtml).not.toContain('data-manage-accounts-link')
+    }
   })
 })

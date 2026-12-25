@@ -6520,6 +6520,10 @@ dialog.modal::backdrop {
   flex-wrap: wrap;
 }
 
+.finance-actions-cell .muted {
+  white-space: nowrap;
+}
+
 .align-right {
   text-align: right;
 }
@@ -7023,7 +7027,8 @@ dialog.accounts-dialog > form {
     display: none;
   }
 
-  [data-mobile-table] td.finance-actions-cell-empty {
+  [data-mobile-table] td.finance-actions-cell-empty,
+  [data-mobile-table] tbody tr:nth-child(even) td.finance-actions-cell-empty {
     display: none;
   }
 }

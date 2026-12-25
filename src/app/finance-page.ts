@@ -45,7 +45,6 @@ export function createTransactionsPage(document: Document, kind: Kind) {
   const accountFilter = document.querySelector<HTMLSelectElement>(`[data-${prefix}-account-filter]`)
   const accountInput = document.querySelector<HTMLSelectElement>(`[data-${prefix}-account]`)
   const accountNewBtn = document.querySelector<HTMLButtonElement>(`[data-${prefix}-account-new]`)
-  const accountEditBtn = document.querySelector<HTMLButtonElement>(`[data-${prefix}-account-edit]`)
   const titleEl = document.querySelector<HTMLElement>(`[data-${prefix}-dialog-title]`)
   const totalEl = document.querySelector<HTMLElement>(`[data-${prefix}-total]`)
   const countEl = document.querySelector<HTMLElement>(`[data-${prefix}-count]`)
@@ -131,16 +130,9 @@ export function createTransactionsPage(document: Document, kind: Kind) {
     if (previewEl) previewEl.hidden = true
   }
 
-  function syncAccountEditButton() {
-    if (accountEditBtn) {
-      accountEditBtn.disabled = !findAccountOptionByName(accountOptions, accountInput?.value || '')
-    }
-  }
-
   function selectSavedAccount(account: AccountOption) {
     void loadAccountOptions(true).then(() => {
       populateAccountSelect(accountInput, accountOptions, { selected: account.name, allowCustom: true })
-      syncAccountEditButton()
       updatePreview()
     })
   }
@@ -159,12 +151,10 @@ export function createTransactionsPage(document: Document, kind: Kind) {
       accountOptions = await listAccountOptions(force)
       populateAccountSelect(accountFilter, accountOptions, { includeEmpty: 'Any account', selected: accountFilter?.value || '', allowCustom: true })
       populateAccountSelect(accountInput, accountOptions, { selected: accountInput?.value || 'Cash', allowCustom: true })
-      syncAccountEditButton()
     } catch (e: any) {
       if (!accountOptions.length) {
         populateAccountSelect(accountFilter, [{ id: 'cash', name: 'Cash', accountType: 'cash', currentBalancePaise: 0 }], { includeEmpty: 'Any account', selected: accountFilter?.value || '' })
         populateAccountSelect(accountInput, [{ id: 'cash', name: 'Cash', accountType: 'cash', currentBalancePaise: 0 }], { selected: accountInput?.value || 'Cash' })
-        syncAccountEditButton()
       }
       showMessage(msg, e?.message || 'Could not load accounts.', true)
     }
@@ -236,7 +226,6 @@ export function createTransactionsPage(document: Document, kind: Kind) {
         ;(form.elements.namedItem('category') as HTMLInputElement).value = t.category
         ;(form.elements.namedItem('amount') as HTMLInputElement).value = (t.amountPaise/100).toFixed(2)
         populateAccountSelect(accountInput, accountOptions, { selected: t.account || 'Cash', allowCustom: true })
-        syncAccountEditButton()
         ;(form.elements.namedItem('paymentMethod') as HTMLSelectElement).value = t.paymentMethod || 'cash'
         ;(form.elements.namedItem('contactId') as HTMLSelectElement).value = t.contactId || ''
         ;(form.elements.namedItem('description') as HTMLInputElement).value = t.description || ''
@@ -304,9 +293,7 @@ export function createTransactionsPage(document: Document, kind: Kind) {
   searchInput?.addEventListener('input', ()=> { void refresh() })
   categoryFilter?.addEventListener('input', ()=> { void refresh() })
   accountFilter?.addEventListener('input', ()=> { void refresh() })
-  accountInput?.addEventListener('change', syncAccountEditButton)
   accountNewBtn?.addEventListener('click', () => { handleAccountEditor(false) })
-  accountEditBtn?.addEventListener('click', () => { handleAccountEditor(true) })
   form.addEventListener('input', () => {
     clearFieldErrors()
     updatePreview()
